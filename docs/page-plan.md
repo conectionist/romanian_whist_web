@@ -1209,8 +1209,8 @@ commit of code `6fc0a0c`).
     the Romanian is two files, the imported one and the page's own.
   - **Qt's plural rule and `Intl.PluralRules` agree** on every whole number, 101 included. §10 said
     they did not, and is corrected. The port of Qt's rule stays.
-  - **The page overrides two of the desktop's strings,** "Bot %1" and "Bot speed", to say "robot".
-    The desktop's issue #51 asks for the same there; the page then imports again and drops the two.
+  - **The page overrode two of the desktop's strings,** "Bot %1" and "Bot speed", to say "robot",
+    until the desktop said "robot" too (its issue #51). The page now imports both from the desktop.
   - **The flag on the main menu** is the page's own: the desktop's menu page has none.
   - **A card is said as the owner set it,** not as §11's example, "Ana plays the queen of hearts":
     the past tense, and in Romanian no article.

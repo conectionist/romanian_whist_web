@@ -1,5 +1,5 @@
 {
-  "desktopCommit": "21469c92b2fecac26deef9a1ff1b9eae39b08638",
+  "desktopCommit": "2a697ba5e8d09a6eddd3dea13d8ddb1fe69df6a9",
   "language": "ro",
   "entries": [
     {
@@ -255,7 +255,7 @@
     {
       "context": "NewGameDialog",
       "source": "Bot %1",
-      "translation": "Bot %1"
+      "translation": "Robot %1"
     },
     {
       "context": "NewGameDialog",
@@ -669,7 +669,7 @@
     {
       "context": "newgame",
       "source": "Bot speed",
-      "translation": "Viteza boților"
+      "translation": "Viteza roboților"
     },
     {
       "context": "newgame",

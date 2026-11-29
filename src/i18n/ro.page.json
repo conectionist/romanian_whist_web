@@ -722,16 +722,6 @@
       "translation": "Le așteptăm pe %1: %2 s"
     },
     {
-      "context": "NewGameDialog",
-      "source": "Bot %1",
-      "translation": "Robot %1"
-    },
-    {
-      "context": "newgame",
-      "source": "Bot speed",
-      "translation": "Viteza roboților"
-    },
-    {
       "context": "bidstrip",
       "source": "Your bid",
       "translation": "Licitația ta"

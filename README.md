@@ -4,6 +4,9 @@ The browser page for Romanian Whist: solo games against computer players, and on
 game is played on [the Romanian Whist server](https://github.com/conectionist/romanian_whist_server),
 which is a submodule here, in `libs/romanian_whist_server`.
 
+It is played at [online.ewhist.ro](https://online.ewhist.ro). The game's website, with the desktop
+and terminal versions, is [ewhist.ro](https://ewhist.ro).
+
 **Status:** the table, the sheets, the menus and the online lobby. It draws the table from what the
 server sends, in the desktop client's look. The main menu opens on New Game, with the desktop's
 fields, bounds and defaults, and on Play online, which makes a table or joins one by its code or its

@@ -527,13 +527,17 @@ describe("pictures fetched ahead", () => {
   });
 
   it("have no deadline once they have loaded, or failed", () => {
-    const { preloader, started, stalled } = wired();
+    const { preloader, started, stalled, urls } = wired();
     preloader.add(["a", "b"]);
     started[0].settled(true);
     started[1].settled(false);
-    vi.advanceTimersByTime(999);
+    // The failed one is asked for again after a second, and its twenty seconds count from then.
+    vi.advanceTimersByTime(1000);
+    expect(urls()).toEqual(["a", "b", "b"]);
+    vi.advanceTimersByTime(19_999);
     expect(stalled).toEqual([]);
-    expect(started[0].dropped || started[1].dropped).toBe(false);
+    vi.advanceTimersByTime(1);
+    expect(stalled).toEqual(["b"]);
   });
 
   it("count a picture that settles twice once", () => {

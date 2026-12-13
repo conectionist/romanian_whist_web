@@ -310,7 +310,7 @@ export function forgetPicture(image: HTMLImageElement): void {
 }
 
 // Whether the element is to be given this address back, a moment after letting go of a stalled request
-// for it. Setting it sooner could find the browser still holding that request.
+// for it.
 export function awaitsPicture(image: HTMLImageElement, url: string): boolean {
   return retries.awaited(image) === url;
 }

@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { place, rackOrigin } from "../../src/table/geometry/seats";
 import { flightStart } from "./flight";
+import { expectScoreboardAligned } from "./scoreboard";
 
 test("a second state keeps the panels and racks and changes what they show", async ({ page }) => {
   const problems: string[] = [];
@@ -30,6 +31,12 @@ test("a table with fewer seats hides the ones it no longer has, and keeps their 
   await expect(page.locator(".seat:not([hidden])")).toHaveCount(3);
   await expect(page.locator(".seat")).toHaveCount(6);
   await expect(page.locator(".rack:not([hidden])")).toHaveCount(2);
+});
+
+test("the scoreboard centres its number columns, and its names start at its left edge", async ({ page }) => {
+  await page.goto("/look.html?shot=table-4-players");
+  await page.waitForSelector("body[data-ready]");
+  await expectScoreboardAligned(page.locator(".score-grid"));
 });
 
 test("a card that is played flies to the felt, and a trick is swept to its winner", async ({ page }) => {

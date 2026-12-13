@@ -14,6 +14,18 @@ export function cardUrl(card: string): string {
   return url;
 }
 
+// The cards a deck can hold, the highest first: every deck holds the high cards, and only a table of
+// six the threes. The twos are in no deck.
+export function deckUrls(): string[] {
+  const urls: string[] = [];
+  for (const rank of "AKQJT9876543") {
+    for (const suit of "SHDC") {
+      urls.push(cardUrl(`${rank}${suit}`));
+    }
+  }
+  return urls;
+}
+
 export const cardBackUrl: string = manifest.back;
 export const woodUrl: string = manifest.textures.wood;
 export const feltUrl: string = manifest.textures.felt;

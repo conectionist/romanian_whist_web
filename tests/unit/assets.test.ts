@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import manifest from "../../src/assets/manifest.json";
-import { cardBackUrl, cardUrl, desktopCommit, portraitUrl } from "../../src/assets/assets";
+import { cardBackUrl, cardUrl, deckUrls, desktopCommit, portraitUrl } from "../../src/assets/assets";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const PUBLIC = join(ROOT, "public");
@@ -35,6 +35,16 @@ describe("the asset manifest", () => {
       expect(cardUrl(`2${suit}`)).toBe(`/cards/2${suit}.webp`);
     }
     expect(Object.keys(manifest.cards)).toHaveLength(52);
+  });
+
+  it("lists the cards a deck can hold, the highest first and no twos", () => {
+    const urls = deckUrls();
+    expect(new Set(urls).size).toBe(48);
+    expect(urls.slice(0, 4).sort()).toEqual(["AC", "AD", "AH", "AS"].map(cardUrl));
+    expect(urls.slice(-4).sort()).toEqual(["3C", "3D", "3H", "3S"].map(cardUrl));
+    for (const suit of "HDSC") {
+      expect(urls).not.toContain(cardUrl(`2${suit}`));
+    }
   });
 
   it("has a file for every URL, and no data: URL", () => {

@@ -60,8 +60,8 @@ FONTS = {
 }
 
 BUDGET = 2 * 1024 * 1024
-# What the first load fetches: every font, both textures, the back, about 15 cards and 6 portraits.
-FIRST_LOAD_CARDS = 15
+# What the first load fetches: every font, both textures, the back, the deck and 6 portraits. The page
+# fetches the whole deck when a table opens; the twos are in no deck.
 FIRST_LOAD_PORTRAITS = 6
 
 
@@ -143,10 +143,10 @@ def first_load_bytes(manifest):
     fonts = sum(size(url) for faces in manifest['fonts'].values() for url in faces.values())
     textures = sum(size(url) for url in manifest['textures'].values())
     back = size(manifest['back'])
-    cards = sorted(size(url) for url in manifest['cards'].values())[-FIRST_LOAD_CARDS:]
+    deck = [size(url) for card, url in manifest['cards'].items() if not card.startswith('2')]
     portraits = sorted(size(url) for url in manifest['portraits'].values())[-FIRST_LOAD_PORTRAITS:]
     parts = {'fonts': fonts, 'textures': textures, 'card back': back,
-             f'{FIRST_LOAD_CARDS} cards (the largest)': sum(cards),
+             f'the deck ({len(deck)} cards)': sum(deck),
              f'{FIRST_LOAD_PORTRAITS} portraits (the largest)': sum(portraits)}
     return parts
 

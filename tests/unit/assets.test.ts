@@ -102,7 +102,11 @@ describe("the asset manifest", () => {
       fonts.map(size).reduce((sum, bytes) => sum + bytes, 0) +
       Object.values(manifest.textures).map(size).reduce((sum, bytes) => sum + bytes, 0) +
       size(manifest.back) +
-      largest(Object.values(manifest.cards), 15) +
+      // The whole deck, which the page fetches when a table opens. The twos are in no deck.
+      Object.entries(manifest.cards)
+        .filter(([card]) => !card.startsWith("2"))
+        .map(([, file]) => size(file))
+        .reduce((sum, bytes) => sum + bytes, 0) +
       largest(Object.values(manifest.portraits), 6);
     expect(total).toBeLessThan(2 * 1024 * 1024);
   });

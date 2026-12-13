@@ -15,7 +15,7 @@ import { PlaybackQueue } from "./play/queue";
 import { NO_CHANGE, Store } from "./play/store";
 import { Announcer } from "./dom/announcer";
 import { el } from "./dom/el";
-import { preload, watchPictures } from "./dom/pictures";
+import { preload, retryWhenOnline } from "./dom/pictures";
 import { cardBackUrl, deckUrls } from "./assets/assets";
 import { holdNote } from "./sheets/roundSheet";
 import { rotateHint } from "./table/rotateHint";
@@ -73,7 +73,7 @@ function status(value: string): void {
   }
 }
 
-watchPictures();
+retryWhenOnline();
 
 const frame = el("div", { class: "window" });
 document.getElementById("app")?.append(frame);

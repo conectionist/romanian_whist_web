@@ -323,7 +323,9 @@ tool prints the size of a first load against its budget of 2 MiB.
 
 The cards are built into `/assets`, each under a name that holds its content's hash, so a browser keeps
 them for good and never asks the server about one it has. The page fetches the whole deck as soon as
-you are at a table, ahead of the deals, and asks again for any picture whose request failed.
+you are at a table, ahead of the deals. A card or a portrait whose request fails is asked for again, and
+one whose request stalls is given up after twenty seconds and asked for again. The table's textures and
+the fonts are not asked for again.
 
 ## Keyboard, screen readers and touch
 

@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Route } from "@playwright/test";
+import { sheet } from "./online";
 
 // A card's picture, under the name the build gave it, and which card it is of.
 const CARD = /\/assets\/([2-9TJQKA][CDHS])-[\w-]+\.webp$/;
@@ -30,6 +31,76 @@ test("a card whose picture is lost on the way is asked for again, and drawn", as
   for (const card of hand) {
     expect(asked.get(card), card).toBeGreaterThanOrEqual(2);
   }
+});
+
+test("a card whose request stalls is let go of when its time is up, asked for again, and drawn", async ({ page }) => {
+  test.setTimeout(60_000);
+  const asked = new Map<string, number>();
+  // The first request for each card is never answered; every later one goes through.
+  await page.route(CARD, async (route) => {
+    const card = cardOf(route.request().url()) ?? "";
+    const before = asked.get(card) ?? 0;
+    asked.set(card, before + 1);
+    if (before > 0) {
+      await route.continue();
+    }
+  });
+
+  await page.goto("/?solo=4&seed=42&speed=4");
+  await page.locator(".hand .hcard").first().waitFor();
+  expect(await handDrawn(page)).toBe(false);
+  // A request has twenty seconds the first time.
+  await expect.poll(() => handDrawn(page), { timeout: 30_000 }).toBe(true);
+
+  const hand = await page.locator(".hand .hcard:not([hidden])").evaluateAll((cards) => cards.map((card) => (card as HTMLElement).dataset.card ?? ""));
+  for (const card of hand) {
+    expect(asked.get(card), card).toBeGreaterThanOrEqual(2);
+  }
+});
+
+test.describe("on the scaled table", () => {
+  test.use({ viewport: { width: 832, height: 384 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+
+  test("a picture whose request fails while its sheet is closed is drawn when the sheet opens again", async ({ page }) => {
+    await page.addInitScript(() => window.localStorage.setItem("whist.pace", "off"));
+    const asked = new Set<string>();
+    const held: Route[] = [];
+    let holding = true;
+    // The first request for each card is held, to fail when the test says, or fails at once after that.
+    await page.route(CARD, async (route) => {
+      const card = cardOf(route.request().url()) ?? "";
+      if (asked.has(card)) {
+        await route.continue();
+        return;
+      }
+      asked.add(card);
+      if (holding) {
+        held.push(route);
+      } else {
+        await route.abort("connectionreset");
+      }
+    });
+    const drawn = (selector: string) =>
+      page.locator(selector).evaluate((picture) => (picture as HTMLImageElement).complete && (picture as HTMLImageElement).naturalWidth > 0);
+
+    await page.goto("/?solo=3&seed=7&speed=4&wait=1");
+    await page.locator(".bidstrip:not([hidden]) .opt:not(:disabled):not([hidden])").first().waitFor();
+    // The scores' sheet has a trump card of its own, which is taken out of the document when the sheet closes.
+    await page.locator('.stage [data-round-button="scores"]').tap();
+    await expect(sheet(page, "scores")).toBeVisible();
+    await expect(sheet(page, "scores").locator(".score-trump-card")).toHaveAttribute("src", CARD);
+    await sheet(page, "scores").locator('[data-action="close"]').tap();
+    await expect(page.locator(".sheet:not([hidden])")).toHaveCount(0);
+
+    holding = false;
+    await Promise.all(held.map((route) => route.abort("connectionreset")));
+    // The table's own trump card is asked for again, and so is the one the closed sheet keeps.
+    await expect.poll(() => drawn(".stage .trump-card"), { timeout: 10_000 }).toBe(true);
+
+    await page.locator('.stage [data-round-button="scores"]').tap();
+    await expect(sheet(page, "scores")).toBeVisible();
+    await expect.poll(() => drawn(".sheet:not([hidden]) .score-trump-card"), { timeout: 5000 }).toBe(true);
+  });
 });
 
 test("the whole deck is fetched when the table opens, ahead of the deals", async ({ page }) => {

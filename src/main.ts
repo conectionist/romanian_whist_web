@@ -15,6 +15,8 @@ import { PlaybackQueue } from "./play/queue";
 import { NO_CHANGE, Store } from "./play/store";
 import { Announcer } from "./dom/announcer";
 import { el } from "./dom/el";
+import { preload, retryWhenOnline } from "./dom/pictures";
+import { cardBackUrl, deckUrls } from "./assets/assets";
 import { holdNote } from "./sheets/roundSheet";
 import { rotateHint } from "./table/rotateHint";
 import { seatingOf } from "./sheets/seating";
@@ -65,7 +67,13 @@ startIn(languageFromSearch(window.location.search) ?? storedLanguage() ?? (await
 
 function status(value: string): void {
   body.dataset.status = value;
+  if (value === "at a table") {
+    // The whole deck, ahead of the deals that show it.
+    preload([cardBackUrl, ...deckUrls()]);
+  }
 }
+
+retryWhenOnline();
 
 const frame = el("div", { class: "window" });
 document.getElementById("app")?.append(frame);

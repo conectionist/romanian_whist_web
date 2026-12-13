@@ -160,7 +160,7 @@
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--muted);
-  text-align: right;
+  text-align: center;
   padding-left: 12px;
 }
 
@@ -173,7 +173,7 @@
   padding: 3px 0 3px 12px;
   font-size: 17px;
   line-height: var(--lh-body);
-  text-align: right;
+  text-align: center;
   color: var(--cream);
   white-space: nowrap;
 }

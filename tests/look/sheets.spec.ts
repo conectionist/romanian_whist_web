@@ -2,6 +2,7 @@ import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
+import { expectScoreboardAligned } from "./scoreboard";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../..");
 // The sheets and pages on the scaled table, one folder for each size and language.
@@ -199,6 +200,11 @@ for (const [width, height] of SIZES) {
         }
       });
     }
+
+    test("the scores tab centres the number columns, and the names start at the left edge, across the width of the sheet", async ({ page }) => {
+      await open(page, "sheet-scores", "en");
+      await expectScoreboardAligned(page.locator(".sheet:not([hidden]) .score-grid"));
+    });
 
     for (const [language, suffix] of LANGUAGES) {
       test(`the main menu in ${language} has the logo beside its buttons, Settings, Rules and the language, all inside the window`, async ({ page }) => {

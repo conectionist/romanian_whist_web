@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Romanian Whist: the table below the desktop's least size (mock-up)</title>
+<style>
+@font-face { font-family: "Belleza"; src: url("../../public/fonts/belleza/Belleza-Regular.woff2") format("woff2"); }
+@font-face { font-family: "Alegreya Sans"; font-weight: 400; src: url("../../public/fonts/alegreya-sans/AlegreyaSans-Regular.woff2") format("woff2"); }
+@font-face { font-family: "Alegreya Sans"; font-weight: 500; src: url("../../public/fonts/alegreya-sans/AlegreyaSans-Medium.woff2") format("woff2"); }
+@font-face { font-family: "Alegreya Sans"; font-weight: 700; src: url("../../public/fonts/alegreya-sans/AlegreyaSans-Bold.woff2") format("woff2"); }
+
+:root {
+  --gold: #c9a45c; --gold-bright: #f2d38c; --cream: #f1e6cc; --muted: #bba783;
+  --good: #86c98f; --bad: #e5806d; --border: #806137;
+  --f-head: "Belleza", Georgia, serif; --f-body: "Alegreya Sans", "Gill Sans", "Segoe UI", sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #050302; color: var(--cream); font-family: var(--f-body); overflow: hidden; }
+
+/* ---- the mock-up's own controls, not part of the design ---- */
+#bar { position: fixed; left: 0; right: 0; top: 0; z-index: 1000; display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center;
+  padding: 6px 10px; background: #14213a; color: #e8eefc; font: 13px/1.3 system-ui, sans-serif; border-bottom: 1px solid #3a5391; }
+#bar label { display: inline-flex; gap: 5px; align-items: center; white-space: nowrap; }
+#bar select, #bar button { font: inherit; padding: 2px 6px; background: #223463; color: inherit; border: 1px solid #4b66ad; border-radius: 4px; }
+#bar .info { flex: 1 1 260px; color: #b9c8ee; min-width: 200px; }
+#bar .info b { color: #fff; }
+body.fit #bar { display: none; }
+#quick { position: fixed; right: 4px; bottom: 4px; z-index: 1001; display: none; gap: 4px; }
+#quick button { height: 28px; min-width: 28px; padding: 0 9px; border-radius: 14px; border: 1px solid #4b66ad;
+  background: rgba(20, 33, 58, 0.88); color: #e8eefc; font: 12px/1 system-ui; }
+body.fit #quick { display: flex; }
+body.noui #quick { display: none; }
+
+#host { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+#frame { position: relative; overflow: hidden; outline: 1px solid #3a5391; flex: none; transform-origin: center; }
+body.fit #frame { outline: none; }
+
+/* ---- the design ---- */
+#stage { position: absolute; left: 0; top: 0; transform-origin: 0 0;
+  background: radial-gradient(ellipse at 50% 45%, #3b2414 0%, #1c110a 55%, #0b0704 100%); overflow: hidden; }
+.abs { position: absolute; }
+.panel { position: absolute; border: 1px solid var(--border); border-radius: 8px;
+  background: linear-gradient(rgba(40, 29, 19, 0.96), rgba(19, 13, 8, 0.96));
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55), inset 0 0 0 3px rgba(18, 12, 7, 0.9), inset 0 0 0 4px rgba(201, 164, 92, 0.3); }
+.menubar { position: absolute; left: 0; right: 0; top: 0; display: flex; align-items: center; gap: 0;
+  background: linear-gradient(#2e1c10, #1a1009); border-bottom: 1px solid var(--border); }
+.menubar span { padding: 0 1.1em; color: var(--cream); }
+.wood { position: absolute; border-radius: 50%; background: radial-gradient(circle, #7a4c27 60%, #5a331a 80%, #2a160a 100%);
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.75); }
+.felt { position: absolute; border-radius: 50%; background: radial-gradient(circle at 50% 42%, #2a7a52 0%, #1d5a3a 55%, #123a25 100%);
+  box-shadow: inset 0 0 30px rgba(0, 0, 0, 0.55); }
+.card { position: absolute; border-radius: 6%; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5); background: #fff; overflow: hidden; }
+.card img { width: 100%; height: 100%; display: block; }
+.back { position: absolute; border-radius: 3px; background: repeating-linear-gradient(45deg, #8b2a2a 0 3px, #7a2222 3px 6px); border: 1px solid #c9a45c88;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5); }
+.tray { position: absolute; border-radius: 6px; background: linear-gradient(#3b210f, #24140a); border: 1px solid var(--border);
+  box-shadow: inset 0 0 8px rgba(0, 0, 0, 0.8), 0 3px 10px rgba(0, 0, 0, 0.5); }
+.sash { position: absolute; right: -22%; bottom: 9%; width: 90%; text-align: center; transform: rotate(-45deg); background: #8f2424; color: #f6dfb0;
+  font-weight: 700; letter-spacing: 0.18em; line-height: 1.5; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5); }
+.seat { display: flex; align-items: center; }
+.seat.turn { border-color: var(--gold-bright); box-shadow: 0 0 0 2px rgba(242, 211, 140, 0.5), 0 4px 14px rgba(0, 0, 0, 0.55); }
+.seat .face { flex: none; border-radius: 5px; border: 1px solid #17100a; background: #2c2118 center/cover; }
+.seat .who { min-width: 0; display: flex; flex-direction: column; justify-content: center; }
+.seat .name { font-family: var(--f-head); color: var(--cream); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.seat.turn .name { color: var(--gold-bright); }
+.pill { display: inline-block; align-self: flex-start; border: 1px solid rgba(201, 164, 92, 0.4); border-radius: 99px; color: var(--cream); white-space: nowrap; }
+.seat.row .who { flex-direction: row; align-items: center; flex: 1 1 auto; justify-content: space-between; }
+.btn { position: absolute; display: flex; align-items: center; justify-content: center; gap: 0.5em; color: var(--cream); }
+.btn svg { flex: none; stroke: var(--gold-bright); fill: none; stroke-width: 1.6; }
+.round { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.round .r1 { font-family: var(--f-head); color: var(--cream); }
+.round .r2, .round .r3 { color: var(--muted); }
+.round b { color: var(--cream); }
+.chip { display: flex; align-items: center; justify-content: center; gap: 0.6em; white-space: nowrap; color: var(--muted); }
+.chip .r1 { font-family: var(--f-head); color: var(--cream); }
+.chip b { color: var(--cream); }
+.strip { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.strip .q { font-family: var(--f-head); color: var(--cream); white-space: nowrap; }
+.bids { display: flex; align-items: center; }
+.bid { flex: none; display: flex; align-items: center; justify-content: center; border-radius: 6px; border: 1px solid #a3824a; color: var(--cream);
+  background: linear-gradient(#2a6142, #17402a); font-family: var(--f-head); }
+.bid.no { opacity: 0.4; text-decoration: line-through; }
+.tab { position: absolute; display: flex; align-items: center; justify-content: center; color: var(--gold-bright); cursor: pointer; }
+.sb { color: var(--cream); }
+.sb table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+.sb th { color: var(--muted); font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; border-bottom: 1px solid rgba(201, 164, 92, 0.3); text-align: center; }
+.sb th:first-child, .sb td:first-child { text-align: left; }
+.sb td { text-align: center; }
+.sb .w { color: var(--good); } .sb .l { color: var(--bad); } .sb .t td:first-child { color: var(--gold-bright); }
+.tp .t1 { font-family: var(--f-head); color: var(--cream); }
+.tp .t2 { color: var(--muted); } .tp .t2 b { color: var(--cream); }
+.tp .t3 { color: var(--gold-bright); border-top: 1px solid rgba(201, 164, 92, 0.3); }
+.prompt { position: absolute; border-radius: 99px; white-space: nowrap; color: var(--gold-bright); display: flex; align-items: center; justify-content: center; }
+.fs { position: absolute; display: flex; align-items: center; justify-content: center; gap: 0.5em; border-radius: 99px; cursor: pointer; white-space: nowrap;
+  background: linear-gradient(#f2d38c, #c9a45c); color: #20140a; font-weight: 700; border: 1px solid #fff3; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.6); }
+.lead { position: absolute; background: var(--gold-bright); transform: rotate(45deg); box-shadow: 0 0 4px rgba(0, 0, 0, 0.6); }
+</style>
+</head>
+<body>
+<div id="bar">
+  <label>Window <select id="size"></select></label>
+  <label>Players <select id="players"><option>2</option><option>3</option><option>4</option><option>5</option><option selected>6</option></select></label>
+  <label>Moment <select id="phase"><option value="bid">Your bid</option><option value="play">Your card</option></select></label>
+  <label>Device <select id="device"><option value="auto">This one</option><option value="mouse">Laptop (mouse)</option><option value="touch">Tablet or phone (touch)</option></select></label>
+  <label>Just under the line <select id="under"><option value="text">Text keeps its size</option><option value="scale">All of it shrinks</option></select></label>
+  <span class="info" id="info"></span>
+</div>
+<div id="quick"><button id="qPhase"></button><button id="gear" title="Show the mock-up's controls">&#9881;</button></div>
+<div id="host"><div id="frame"><div id="stage"></div></div></div>
+
+<script>
+"use strict";
+// A mock-up, not the page: it draws the table for a window of any size, by one list of forms that
+// goes on where the desktop's stops. Nothing here is the page's code.
+
+const LEAST = { w: 1366, h: 686 };      // the desktop's least window: its 1366 x 640 viewport and the menu bar
+const UNDER_FLOOR = 0.85;               // down to this share of it, the desktop's table goes on, with a Full screen button
+const PHONE_BELOW = 540;                // a window shorter than this takes the phone's forms
+const DESIGN_H = 360;                   // the phone's forms are drawn for this height, and scaled whole
+const SIZES = [
+  ["fit", "This window"],
+  ["1920x1080", "1920 × 1080  desktop"],
+  ["1366x686", "1366 × 686  the desktop's least"],
+  ["1366x630", "1366 × 630  laptop, in a browser"],
+  ["1280x600", "1280 × 600  laptop at 150%"],
+  ["1180x720", "1180 × 720  tablet"],
+  ["1024x690", "1024 × 690  small tablet"],
+  ["915x412", "915 × 412  large phone"],
+  ["800x360", "800 × 360  phone, full screen"],
+  ["754x247", "754 × 247  phone, in a browser"],
+];
+const PEOPLE = [
+  { name: "Player", face: "man-hat-mustache.svg" },
+  { name: "Ana", face: "woman-long-brown-hair.svg" },
+  { name: "Bogdan", face: "man-black-hair-beard.svg" },
+  { name: "Cristina", face: "woman-long-red-hair.svg" },
+  { name: "Dan", face: "man-white-hair-hat.svg" },
+  { name: "Elena", face: "woman-wavy-black-hair.webp" },
+];
+// Each opponent's direction from the table's middle, in degrees, for two to six players: where the
+// desktop's seat spots lie.
+const DIRECTIONS = { 2: [90], 3: [142.8, 37.2], 4: [180, 90, 0], 5: [193.6, 142.8, 37.2, -13.6], 6: [201.5, 142.8, 90, 37.2, -21.5] };
+const HAND = ["7C", "AC", "9D", "QD", "TH", "KH", "JS"];
+const PLAYED = ["9S", "KS", "4S", "JD", "AS"];
+const TRUMP = "QH";
+const CARD = 310 / 450;
+
+const state = { size: "fit", players: 6, phase: "bid", trump: "felt", device: "auto", under: "text", open: { scores: null, trick: null } };
+const $ = (id) => document.getElementById(id);
+const stage = $("stage");
+
+function el(cls, x, y, w, h, html) {
+  const node = document.createElement("div");
+  node.className = cls;
+  node.style.cssText = `left:${x}px;top:${y}px;` + (w === null ? "" : `width:${w}px;`) + (h === null ? "" : `height:${h}px;`);
+  if (html !== undefined) node.innerHTML = html;
+  stage.appendChild(node);
+  return node;
+}
+const clamp = (value, least, most) => Math.max(least, Math.min(most, value));
+const rad = (degrees) => (degrees * Math.PI) / 180;
+const cardImg = (name) => `<img alt="" src="../../src/assets/cards/${name}.webp">`;
+const ICONS = {
+  menu: '<svg viewBox="0 0 20 20"><path d="M3 5h14M3 10h14M3 15h14"/></svg>',
+  history: '<svg viewBox="0 0 20 20"><rect x="3" y="3" width="14" height="14" rx="1"/><path d="M3 8h14M3 12.5h14M8 3v14"/></svg>',
+  last: '<svg viewBox="0 0 20 20"><rect x="3" y="6" width="9" height="11" rx="1"/><path d="M7 6V3h10v11h-5"/></svg>',
+  full: '<svg viewBox="0 0 20 20" style="stroke:#20140a;stroke-width:2;fill:none"><path d="M3 8V3h5M12 3h5v5M17 12v5h-5M8 17H3v-5"/></svg>',
+};
+
+function pillFor(index) {
+  if (state.phase === "bid") return index === 0 ? "Bidding…" : index % 2 === 1 ? "0/1" : "?/?";
+  return ["0/1", "1/2", "0/0", "1/1", "0/2", "1/1"][index];
+}
+
+// Keeps the players' cards in the window, out of the two top corners, and a few pixels off each other.
+function settle(rects, bounds, corners) {
+  for (let pass = 0; pass < 16; pass++) {
+    for (const r of rects) {
+      r.x = clamp(r.x, bounds.left, bounds.right - r.w);
+      r.y = clamp(r.y, bounds.top, bounds.bottom - r.h);
+      if (r.y < corners.below) r.x = clamp(r.x, corners.left, Math.max(corners.left, corners.right - r.w));
+    }
+    for (const a of rects) for (const b of rects) {
+      if (a === b) continue;
+      const overX = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) + 5;
+      const overY = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) + 5;
+      if (overX <= 0 || overY <= 0) continue;
+      if (overY < overX && a.fixedY !== true) { const push = (overY / 2) * (a.y <= b.y ? -1 : 1); a.y += push; b.y -= push; }
+      else { const push = (overX / 2) * (a.x <= b.x ? -1 : 1); a.x += push; b.x -= push; }
+    }
+  }
+}
+const meets = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+// ---------------------------------------------------------------- which forms a window takes
+function formsFor(w, h) {
+  const k = Math.min(w / LEAST.w, h / LEAST.h);
+  if (k >= 1) {
+    return { kind: "desktop", label: "The desktop's table", k: Math.min(k, 1.5), notes: ["the desktop's own rules: nothing new"] };
+  }
+  const finger = state.device === "touch" || (state.device === "auto" && window.matchMedia("(pointer: coarse)").matches);
+  if (k >= UNDER_FLOOR && !finger) {
+    const keep = state.under === "text";
+    return { kind: "under", label: "Just under the desktop's least size", k, s: keep ? 1 : k,
+      notes: [keep ? "the text, the panels and the players' cards keep the size they have at the desktop's least window; the table and the playing cards take what is left"
+                   : `the desktop's least layout drawn at ${k.toFixed(2)}, text included`, "a Full screen button in the menu bar"] };
+  }
+  if (h >= PHONE_BELOW) {
+    const kc = clamp(Math.min(w / 1024, h / 690), 0.9, 1.15);
+    return { kind: "compact", label: "Compact (tablets, narrow windows)", k: kc,
+      notes: ["the menu bar is a button", "every player's card is slim", "the buttons are icons", "the round panel is one line",
+              "the scores and the trick's details are open where they fit, and behind their tabs where they do not", "touch-sized bids"] };
+  }
+  let u = h / DESIGN_H;
+  if (w / u < 640) u = w / 640;
+  const notes = ["players are plates: a name and taken/bid", "no racks, no card of your own", "the trump is a bare card",
+                 "the bids are a row with no question", "your hand shows its top, the rest is below the edge",
+                 "the scores and the trick's details are open beside the table where a wide screen leaves room, and behind their edge tabs where it does not"];
+  if (u < 1) notes.push(`all of it drawn at ${u.toFixed(2)}, with a Full screen button`);
+  return { kind: "phone", label: u < 1 ? "Phone, drawn smaller than designed" : "Phone", u, notes };
+}
+
+// ---------------------------------------------------------------- shared pieces
+function seatCard(x, y, w, h, person, index, form, s) {
+  const turn = index === 0;
+  const node = el("panel seat" + (turn ? " turn" : "") + (form === "plate" ? " row" : ""), x, y, w, h);
+  const pad = form === "full" ? 10 * s : form === "slim" ? 7 * s : 5 * s;
+  node.style.padding = `${pad}px`;
+  node.style.gap = `${form === "plate" ? 6 * s : 10 * s}px`;
+  const faceSize = h - 2 * pad;
+  const nameSize = form === "full" ? 22 * s : form === "slim" ? 19 * s : 15 * s;
+  const pillSize = form === "full" ? 15 * s : form === "slim" ? 13.5 * s : 13 * s;
+  node.innerHTML =
+    `<div class="face" style="width:${faceSize}px;height:${faceSize}px;background-image:url(../../public/portraits/${person.face})"></div>` +
+    `<div class="who"><div class="name" style="font-size:${nameSize}px">${turn ? "▸ " : ""}${person.name}</div>` +
+    `<div class="pill" style="font-size:${pillSize}px;padding:${1 * s}px ${8 * s}px;margin-top:${form === "plate" ? 0 : 3 * s}px">${pillFor(index)}</div></div>`;
+  return node;
+}
+
+function scoreboardHtml(size) {
+  const rows = PEOPLE.slice(0, state.players).map((person, index) => {
+    const run = ["L2", "W3", "W1", "W2", "L1", "W3"][index];
+    return `<tr class="${index === 0 ? "t" : ""}"><td>${index === 0 ? "▸" : ""}${person.name}</td><td>${index % 2 ? 0 : "–"}</td><td>–</td>` +
+      `<td>${[18, 45, 41, 33, 20, 47][index]}</td><td class="${run[0] === "W" ? "w" : "l"}">${run}</td></tr>`;
+  }).join("");
+  return `<div class="sb" style="font-size:${size}px;padding:${size * 0.7}px ${size * 0.85}px"><table>` +
+    `<tr><th style="font-size:${size * 0.7}px">Player</th><th style="font-size:${size * 0.7}px">B</th><th style="font-size:${size * 0.7}px">T</th>` +
+    `<th style="font-size:${size * 0.7}px">Pts</th><th style="font-size:${size * 0.7}px">Run</th></tr>${rows}</table></div>`;
+}
+
+function trickPanelHtml(size) {
+  const bid = state.phase === "bid";
+  return `<div class="tp" style="font-size:${size}px;padding:${size * 0.8}px ${size}px">` +
+    `<div class="t1" style="font-size:${size * 1.35}px">${bid ? "Bidding" : "Trick 2 of 7"}</div>` +
+    `<div class="t2">${bid ? "First to bid" : "Led by"}: <b>Dan</b></div>` +
+    `<div class="t3" style="margin-top:${size * 0.5}px;padding-top:${size * 0.45}px">${bid ? "Your bid. How many tricks?" : "Your turn. Play a card."}</div></div>`;
+}
+
+function fan(cx, top, cw, ch, room, turnStep) {
+  const count = HAND.length;
+  const step = Math.min(0.62 * cw, (room - cw) / (count - 1));
+  HAND.forEach((name, index) => {
+    const from = index - (count - 1) / 2;
+    const node = el("card", cx + from * step - cw / 2, top + Math.abs(from) * Math.abs(from) * ch * 0.012, cw, ch, cardImg(name));
+    node.style.transform = `rotate(${from * turnStep}deg)`;
+    node.style.transformOrigin = "50% 120%";
+  });
+}
+
+function fullScreenButton(x, y, w, h, fontSize) {
+  const node = el("fs", x, y, w, h, `${ICONS.full}<span>Full screen</span>`);
+  node.style.fontSize = `${fontSize}px`;
+  node.querySelector("svg").style.width = `${fontSize * 1.1}px`;
+  node.title = "The table is drawn smaller than it reads best. Full screen gives it room.";
+  node.onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.());
+  return node;
+}
+
+// ---------------------------------------------------------------- the desktop's table, and its compact forms
+function drawTable(w, h, forms) {
+  const s = forms.s ?? forms.k;
+  const compact = forms.kind === "compact";
+  const bar = compact ? 0 : 46 * s;
+  const edge = 8;
+  const opponents = DIRECTIONS[state.players];
+
+  if (!compact) {
+    const menu = el("menubar", 0, 0, null, bar, "<span>New Game</span><span>Settings</span><span>Rules</span><span>Exit</span>");
+    menu.style.fontSize = `${17 * s}px`;
+    menu.style.height = `${bar}px`;
+    if (forms.kind === "under") fullScreenButton(w - 190 * s - 12, 7 * s, 190 * s, bar - 14 * s, 16 * s);
+  }
+
+  // The corner buttons: with their words, or as icons with the menu beside them.
+  let buttonsRight;
+  if (compact) {
+    const side = 48;
+    ["menu", "history", "last"].forEach((icon, index) => {
+      const node = el("panel btn", edge + index * (side + 6), edge, side, side, ICONS[icon]);
+      node.querySelector("svg").style.width = "24px";
+    });
+    buttonsRight = edge + 3 * (side + 6);
+  } else {
+    const high = 58 * s;
+    const first = el("panel btn", edge, bar + edge, 152 * s, high, `${ICONS.history}<span>Round history</span>`);
+    const second = el("panel btn", edge + 160 * s, bar + edge, 122 * s, high, `${ICONS.last}<span>Last trick</span>`);
+    for (const node of [first, second]) { node.style.fontSize = `${16 * s}px`; node.querySelector("svg").style.width = `${18 * s}px`; }
+    buttonsRight = edge + 282 * s;
+  }
+
+  // The round: a panel of three lines, or one line.
+  let roundLeft;
+  if (compact) {
+    const narrow = w < 1150;
+    const wide = (narrow ? 226 : 372) * s;
+    const node = el("panel chip", w - edge - wide, edge, wide, narrow ? 56 : 48, narrow
+      ? `<div style="text-align:center;line-height:1.25"><div class="r1" style="font-size:${19 * s}px">Round 12 of 32</div><div>7 cards · Bids <b>1</b> of 7</div></div>`
+      : `<span class="r1" style="font-size:${19 * s}px">Round 12 of 32</span><span>7 cards · Normal</span><span>Bids <b>1</b> of 7</span>`);
+    node.style.fontSize = `${15 * s}px`;
+    roundLeft = w - edge - wide;
+  } else {
+    const wide = 244 * s;
+    const node = el("panel round", w - edge - wide, bar + edge, wide, 102 * s,
+      `<div class="r1" style="font-size:${24 * s}px">Round 12 of 32</div><div class="r2" style="font-size:${15 * s}px">7 cards dealt · Normal</div>` +
+      `<div class="r3" style="font-size:${14.5 * s}px;margin-top:${6 * s}px">Bids so far: <b>1</b> of 7 tricks</div>`);
+    roundLeft = w - edge - wide;
+  }
+
+  // Your hand and the table between it and the top.
+  const cardHigh = clamp(0.2 * h, 115 * s, 300);
+  const cardWide = cardHigh * CARD;
+  const handTop = h - cardHigh * 0.74;
+  const topCard = compact ? { w: 178 * s, h: 62 * s } : { w: 180 * s, h: 64 * s };
+  const sideCard = compact ? { w: 178 * s, h: 62 * s } : { w: 204 * s, h: 92 * s };
+  const tableTop = bar + edge + topCard.h + 26 * s;
+  const radius = Math.min((handTop + cardHigh * 0.1 - tableTop) / 2, w * (compact ? 0.235 : 0.2));
+  const cx = w / 2;
+  const cy = tableTop + radius;
+  el("wood", cx - radius, cy - radius, 2 * radius, 2 * radius);
+  const felt = radius * 0.9;
+  el("felt", cx - felt, cy - felt, 2 * felt, 2 * felt);
+
+  // The racks and the players' cards round the table.
+  const seats = [];
+  opponents.forEach((degrees, at) => {
+    const index = at + 1;
+    const dx = Math.cos(rad(degrees));
+    const dy = -Math.sin(rad(degrees));
+    const top = degrees === 90;
+    const size = top ? topCard : sideCard;
+    for (let back = -3; back <= 3; back++) {
+      const bw = 20 * s, bh = 30 * s;
+      const px = cx + dx * (radius + 4 * s) - dy * back * 11 * s;
+      const py = cy + dy * (radius + 4 * s) + dx * back * 11 * s;
+      const node = el("back", px - bw / 2, py - bh / 2, bw, bh);
+      node.style.transform = `rotate(${90 - degrees + back * 5}deg)`;
+    }
+    const reach = radius + 26 * s + Math.abs(dx) * size.w / 2 + Math.abs(dy) * size.h / 2;
+    seats.push({ x: cx + dx * reach - size.w / 2, y: cy + dy * reach - size.h / 2, w: size.w, h: size.h, index, form: top || compact ? "slim" : "full" });
+  });
+  settle(seats, { left: edge, right: w - edge, top: bar + edge, bottom: handTop - 6 },
+    { below: bar + edge + 62 * s, left: buttonsRight + 6, right: roundLeft - 6 });
+  for (const seat of seats) seatCard(seat.x, seat.y, seat.w, seat.h, PEOPLE[seat.index], seat.index, seat.form, s);
+
+  // The trump in its tray, and the cards played round it.
+  const played = { w: 62 * s, h: 88 * s };
+  const tray = { w: played.w + 12 * s, h: played.h + 12 * s };
+  el("tray", cx - tray.w / 2, cy - tray.h / 2, tray.w, tray.h);
+  const trump = el("card", cx - played.w / 2, cy - played.h / 2, played.w, played.h, cardImg(TRUMP) + `<div class="sash" style="font-size:${7.5 * s}px">TRUMP</div>`);
+  trump.style.position = "absolute";
+  if (state.phase === "play") {
+    opponents.forEach((degrees, at) => {
+      const reach = tray.w / 2 + 12 * s + played.h / 2 + (Math.abs(Math.cos(rad(degrees))) < 0.5 ? 10 * s : 0);
+      const node = el("card", cx + Math.cos(rad(degrees)) * reach * 1.25 - played.w / 2, cy - Math.sin(rad(degrees)) * reach - played.h / 2, played.w, played.h, cardImg(PLAYED[at]));
+      node.style.transform = `rotate(${(at % 2 ? 1 : -1) * 4}deg)`;
+    });
+  }
+
+  // The bid strip between the tray and your hand.
+  if (state.phase === "bid") {
+    // A bid keeps the size it has at the desktop's least window: the table round it is what shrinks.
+    const side = compact ? 44 : Math.max(32 * s, forms.kind === "under" ? 32 : 0);
+    const gap = compact ? 7 : 5 * s;
+    const count = HAND.length + 1;
+    const wide = count * side + (count - 1) * gap + 40 * s;
+    const high = side + 52 * s;
+    const top = Math.min(cy + tray.h / 2 + 10 * s, handTop - high - 4);
+    const node = el("panel strip", cx - wide / 2, top, wide, high,
+      `<div class="q" style="font-size:${22 * s}px;margin-bottom:${7 * s}px">How many tricks will you take?</div>` +
+      `<div class="bids" style="gap:${gap}px">` + Array.from({ length: count }, (_, bid) =>
+        `<div class="bid${bid === 6 ? " no" : ""}" style="width:${side}px;height:${side}px;font-size:${side * 0.62}px">${bid}</div>`).join("") + "</div>");
+    node.style.zIndex = 5;
+  }
+
+  fan(cx, handTop, cardWide, cardHigh, Math.min(w * 0.42, 620 * s), 2.4);
+  const you = compact ? { w: 200 * s, h: 62 * s } : { w: 204 * s, h: 92 * s };
+  const yours = seatCard(cx - you.w / 2, h - you.h - 6, you.w, you.h, PEOPLE[0], 0, compact ? "slim" : "full", s);
+  yours.style.zIndex = 6;
+
+  // The edge panels: beside the table where there is room, behind their tabs where there is not.
+  const body = 15 * s;
+  const trick = { w: 236 * s, h: 112 * s };
+  const scores = { w: 208 * s, h: (34 + 23.5 * state.players) * s };
+  const tab = { w: compact ? 30 : 24 * s, h: compact ? 72 : 64 * s };
+  const low = h - edge - 12 * s;
+  const handRoom = Math.min(w * 0.42, 620 * s);
+  const taken = [...seats, { x: cx - handRoom / 2 - 6, y: handTop, w: handRoom + 12, h: h - handTop }];
+  const trickAt = { x: compact ? tab.w + 2 : edge, y: low - trick.h, w: trick.w, h: trick.h };
+  const scoresAt = { x: w - (compact ? tab.w + 2 : edge) - scores.w, y: low - scores.h, w: scores.w, h: scores.h };
+  const fits = (rect) => !taken.some((other) => meets(rect, other));
+  const openTrick = compact ? (state.open.trick ?? fits(trickAt)) : true;
+  const openScores = compact ? (state.open.scores ?? fits(scoresAt)) : true;
+  if (openTrick) {
+    const node = el("panel", trickAt.x, trickAt.y, trickAt.w, trickAt.h, trickPanelHtml(body));
+    node.style.zIndex = 8;
+  }
+  if (openScores) {
+    const node = el("panel", scoresAt.x, scoresAt.y, scoresAt.w, scoresAt.h, scoreboardHtml(body));
+    node.style.zIndex = 8;
+  }
+  const leftTab = el("panel tab", compact ? 0 : edge + trick.w + 2, low - (compact ? 150 : trick.h / 2 + tab.h / 2), tab.w, tab.h, openTrick ? "‹" : "›");
+  const rightTab = el("panel tab", compact ? w - tab.w : w - edge - scores.w - 2 - tab.w, low - (compact ? 150 : scores.h / 2 + tab.h / 2), tab.w, tab.h, openScores ? "›" : "‹");
+  for (const node of [leftTab, rightTab]) { node.style.fontSize = `${compact ? 22 : 20 * s}px`; node.style.zIndex = 9; }
+  if (compact) {
+    leftTab.title = "The trick's details"; rightTab.title = "The scores";
+    leftTab.onclick = () => { state.open.trick = !openTrick; draw(); };
+    rightTab.onclick = () => { state.open.scores = !openScores; draw(); };
+  }
+}
+
+// ---------------------------------------------------------------- the phone's forms, in design units
+function drawPhone(W, H, forms) {
+  const edge = 6;
+  const opponents = DIRECTIONS[state.players];
+  const side = 40;
+
+  ["menu", "history", "last"].forEach((icon, index) => {
+    const node = el("panel btn", edge + index * (side + 5), edge, side, side, ICONS[icon]);
+    node.querySelector("svg").style.width = "20px";
+  });
+  const buttonsRight = edge + 3 * (side + 5);
+
+  const inChip = state.trump === "chip";
+  const chipWide = inChip ? 214 : 178;
+  const chip = el("panel chip", W - edge - chipWide, edge, chipWide, side + 4,
+    (inChip ? `<div class="card" style="position:relative;width:26px;height:38px;flex:none">${cardImg(TRUMP)}</div>` : "") +
+    `<div style="text-align:left;line-height:1.25"><div class="r1" style="font-size:14.5px">Round 12/32 · 7 cards</div>` +
+    `<div style="font-size:13px">Bids <b>1</b> of 7${inChip ? " · trump" : ""}</div></div>`);
+  chip.style.cursor = "pointer";
+  chip.title = "Opens the scores";
+  const chipLeft = W - edge - chipWide;
+
+  // Your hand: the top of each card shows, the rest is under the edge.
+  const cw = 74, ch = cw / CARD;
+  const handTop = H - 66;
+  const cy = (4 + handTop + 6) / 2;
+  const radius = (handTop + 6 - 4) / 2;
+  const cx = W / 2;
+  el("wood", cx - radius, cy - radius, 2 * radius, 2 * radius);
+  const felt = radius * 0.91;
+  el("felt", cx - felt, cy - felt, 2 * felt, 2 * felt);
+
+  // The plates: a name and taken/bid on one line, coming in over the wood.
+  const plate = { w: 132, h: 36 };
+  const placed = opponents.map((degrees) => {
+    const dx = Math.cos(rad(degrees)), dy = -Math.sin(rad(degrees));
+    const reach = radius * 0.86 + Math.abs(dx) * plate.w / 2 + Math.abs(dy) * plate.h / 2;
+    return { x: cx + dx * reach - plate.w / 2, y: cy + dy * reach - plate.h / 2, degrees };
+  });
+  for (let pass = 0; pass < 12; pass++) {
+    for (const one of placed) {
+      one.x = clamp(one.x, edge, W - edge - plate.w);
+      one.y = clamp(one.y, 4, handTop - plate.h - (state.phase === "bid" ? 62 : 4));
+      if (one.y < edge + side + 6) one.x = clamp(one.x, buttonsRight + 4, chipLeft - 4 - plate.w);
+    }
+    for (const a of placed) for (const b of placed) {
+      if (a === b || Math.abs(a.y - b.y) >= plate.h + 3) continue;
+      const overlap = plate.w + 4 - Math.abs(a.x - b.x);
+      if (overlap > 0) { const push = overlap / 2 * (a.x <= b.x ? -1 : 1); a.x += push; b.x -= push; }
+    }
+  }
+  placed.forEach((one, at) => seatCard(one.x, one.y, plate.w, plate.h, PEOPLE[at + 1], at + 1, "plate", 1));
+
+  // The trump, bare, and the cards played round it.
+  const played = { w: 37, h: 54 };
+  if (!inChip) {
+    el("card", cx - played.w / 2, cy - played.h / 2 - 6, played.w, played.h, cardImg(TRUMP) + '<div class="sash" style="font-size:5.5px">TRUMP</div>');
+  }
+  if (state.phase === "play") {
+    opponents.forEach((degrees, at) => {
+      const reach = inChip ? 56 : 62;
+      const node = el("card", cx + Math.cos(rad(degrees)) * reach * 1.3 - played.w / 2, cy - 6 - Math.sin(rad(degrees)) * reach * 1.1 - played.h / 2, played.w, played.h, cardImg(PLAYED[at]));
+      node.style.transform = `rotate(${(at % 2 ? 1 : -1) * 4}deg)`;
+    });
+    const prompt = el("panel prompt", cx - 95, handTop - 30, 190, 26, "Your turn. Play a card.");
+    prompt.style.fontSize = "14px";
+    prompt.style.zIndex = 5;
+  }
+
+  // The bids: one row of touch-sized buttons, with two words in place of the question.
+  if (state.phase === "bid") {
+    const count = HAND.length + 1;
+    const bidSide = 40, gap = 6;
+    const wide = count * bidSide + (count - 1) * gap + 92;
+    const node = el("panel strip", cx - wide / 2, handTop - bidSide - 16, wide, bidSide + 10,
+      `<div class="bids" style="gap:${gap}px"><span style="font-family:var(--f-head);font-size:16px;margin-right:6px;color:var(--gold-bright)">Your bid</span>` +
+      Array.from({ length: count }, (_, bid) =>
+        `<div class="bid${bid === 6 ? " no" : ""}" style="width:${bidSide}px;height:${bidSide}px;font-size:24px">${bid}</div>`).join("") + "</div>");
+    node.style.zIndex = 5;
+  }
+
+  fan(cx, handTop, cw, ch, Math.min(W - 2 * buttonsRight, 470), 2.2);
+  const you = el("panel seat row turn", cx - 92, H - 30, 184, 28,
+    `<div class="face" style="width:22px;height:22px;margin-right:7px;background-image:url(../../public/portraits/${PEOPLE[0].face})"></div>` +
+    `<div class="who"><div class="name" style="font-size:14px">▸ You</div><div class="pill" style="font-size:12.5px;padding:0 8px">${pillFor(0)}</div></div>`);
+  you.style.padding = "0 10px 0 4px";
+  you.style.zIndex = 6;
+
+  // The edge panels: open beside the table where a wide screen leaves room, behind their tabs where it does not.
+  // A tab opens its panel over the table; the tab, or the panel itself, closes it again.
+  const free = Math.min(...placed.filter((one) => one.y + plate.h > edge + side + 12).map((one) => Math.min(one.x, W - one.x - plate.w)), cx - 250) - 2 * edge;
+  const tab = { w: 24, h: 60 };
+  const beside = free - tab.w >= 150;
+  const openTrick = state.open.trick ?? beside;
+  const openScores = state.open.scores ?? beside;
+  const text = beside ? 12.5 : 14.5;
+  const wide = beside ? Math.min(214, free - tab.w) : 236;
+  const panelTop = edge + side + 12;
+  const flip = (which, open) => () => { state.open[which] = !open; draw(); };
+  if (openTrick) {
+    const node = el("panel", tab.w + 2, panelTop, wide, text * 6.6, trickPanelHtml(text));
+    node.style.zIndex = 20;
+    node.onclick = flip("trick", true);
+  }
+  if (openScores) {
+    const node = el("panel", W - tab.w - 2 - wide, panelTop, wide, text * (2.5 + 1.48 * state.players), scoreboardHtml(text));
+    node.style.zIndex = 20;
+    node.onclick = flip("scores", true);
+  }
+  const leftTab = el("panel tab", 0, panelTop + 8, tab.w, tab.h, openTrick ? "‹" : "›");
+  const rightTab = el("panel tab", W - tab.w, panelTop + 8, tab.w, tab.h, openScores ? "›" : "‹");
+  leftTab.title = "The trick's details"; rightTab.title = "The scores";
+  leftTab.onclick = flip("trick", openTrick);
+  rightTab.onclick = flip("scores", openScores);
+  for (const node of [leftTab, rightTab]) { node.style.fontSize = "19px"; node.style.zIndex = 21; }
+  chip.onclick = flip("scores", openScores);
+  if (forms.u < 1) {
+    const node = fullScreenButton(edge, H - 44, 150, 38, 15.5);
+    node.style.zIndex = 30;
+  }
+}
+
+// ---------------------------------------------------------------- the frame, and the mock-up's controls
+function frameSize() {
+  const bar = document.body.classList.contains("fit") ? 0 : $("bar").offsetHeight;
+  if (state.size === "fit") return { w: window.innerWidth, h: window.innerHeight - bar, bar, zoom: 1 };
+  const [w, h] = state.size.split("x").map(Number);
+  const zoom = Math.min(1, (window.innerWidth - 16) / w, (window.innerHeight - bar - 16) / h);
+  return { w, h, bar, zoom };
+}
+
+function draw() {
+  const size = frameSize();
+  const frame = $("frame");
+  $("host").style.top = `${size.bar}px`;
+  frame.style.width = `${size.w}px`;
+  frame.style.height = `${size.h}px`;
+  frame.style.transform = size.zoom === 1 ? "" : `scale(${size.zoom})`;
+  frame.style.margin = size.zoom === 1 ? "" : `${-(size.h * (1 - size.zoom)) / 2}px ${-(size.w * (1 - size.zoom)) / 2}px`;
+
+  stage.replaceChildren();
+  const forms = formsFor(size.w, size.h);
+  if (forms.kind === "phone") {
+    stage.style.width = `${size.w / forms.u}px`;
+    stage.style.height = `${size.h / forms.u}px`;
+    stage.style.transform = `scale(${forms.u})`;
+    drawPhone(size.w / forms.u, size.h / forms.u, forms);
+  } else {
+    stage.style.width = `${size.w}px`;
+    stage.style.height = `${size.h}px`;
+    stage.style.transform = "";
+    drawTable(size.w, size.h, forms);
+  }
+  $("info").innerHTML = `<b>${size.w} × ${Math.round(size.h)}</b>${size.zoom < 1 ? ` (shown at ${Math.round(size.zoom * 100)}%)` : ""} · <b>${forms.label}</b>: ${forms.notes.join("; ")}.`;
+  document.body.dataset.forms = forms.kind;
+  $("qPhase").textContent = state.phase === "bid" ? "Bidding" : "Playing";
+}
+
+function setUp() {
+  const params = new URLSearchParams(location.search);
+  for (const key of ["size", "phase", "trump", "device", "under"]) if (params.has(key)) state[key] = params.get(key);
+  if (params.has("players")) state.players = Number(params.get("players"));
+  if (params.has("open")) state.open.scores = state.open.trick = true;
+  if (params.has("fit")) document.body.classList.add("fit");
+  if (params.has("noui")) document.body.classList.add("noui");
+
+  $("size").innerHTML = SIZES.map(([value, label]) => `<option value="${value}">${label}</option>`).join("");
+  $("size").value = state.size;
+  $("players").value = String(state.players);
+  $("phase").value = state.phase;
+  $("device").value = state.device;
+  $("under").value = state.under;
+  $("size").onchange = (event) => { state.size = event.target.value; draw(); };
+  $("players").onchange = (event) => { state.players = Number(event.target.value); draw(); };
+  $("phase").onchange = (event) => { state.phase = event.target.value; draw(); };
+  $("device").onchange = (event) => { state.device = event.target.value; draw(); };
+  $("under").onchange = (event) => { state.under = event.target.value; draw(); };
+  $("qPhase").onclick = () => { state.phase = state.phase === "bid" ? "play" : "bid"; $("phase").value = state.phase; draw(); };
+  $("gear").onclick = () => { document.body.classList.remove("fit"); draw(); };
+  $("bar").ondblclick = () => { document.body.classList.add("fit"); draw(); };
+  window.addEventListener("resize", draw);
+  document.addEventListener("fullscreenchange", draw);
+  document.fonts.ready.then(draw);
+  draw();
+}
+setUp();
+</script>
+</body>
+</html>

@@ -18,7 +18,7 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: #050302; color: var(--cream); font-family: var(--f-body); overflow: hidden; }
 
-/* ---- the mock-up's own controls, not part of the design ---- */
+/* The mock-up's own controls: not part of the design. */
 #bar { position: fixed; left: 0; right: 0; top: 0; z-index: 1000; display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center;
   padding: 6px 10px; background: #14213a; color: #e8eefc; font: 13px/1.3 system-ui, sans-serif; border-bottom: 1px solid #3a5391; }
 #bar label { display: inline-flex; gap: 5px; align-items: center; white-space: nowrap; }
@@ -36,7 +36,7 @@ body.noui #quick { display: none; }
 #frame { position: relative; overflow: hidden; outline: 1px solid #3a5391; flex: none; transform-origin: center; }
 body.fit #frame { outline: none; }
 
-/* ---- the design ---- */
+/* The design. */
 #stage { position: absolute; left: 0; top: 0; transform-origin: 0 0;
   background: radial-gradient(ellipse at 50% 45%, #3b2414 0%, #1c110a 55%, #0b0704 100%); overflow: hidden; }
 .abs { position: absolute; }
@@ -168,32 +168,43 @@ const ICONS = {
   full: '<svg viewBox="0 0 20 20" style="stroke:#20140a;stroke-width:2;fill:none"><path d="M3 8V3h5M12 3h5v5M17 12v5h-5M8 17H3v-5"/></svg>',
 };
 
+// One made-up round, so that every panel tells the same story: Ana bids first and you last, the
+// others' bids add up to 1 (which is why you may not bid 6 of 7), you bid 2, and Ana takes the
+// first trick and leads the second.
+const bidOf = (index) => (index === 0 ? (state.phase === "bid" ? null : 2) : index === 1 ? 1 : 0);
+const takenBy = (index) => (state.phase === "play" && index === 1 ? 1 : 0);
+const bidsMade = () => (state.phase === "bid" ? 1 : 3);
 function pillFor(index) {
-  if (state.phase === "bid") return index === 0 ? "Bidding…" : index % 2 === 1 ? "0/1" : "?/?";
-  return ["0/1", "1/2", "0/0", "1/1", "0/2", "1/1"][index];
+  return bidOf(index) === null ? "Bidding…" : `${takenBy(index)}/${bidOf(index)}`;
 }
 
-// Keeps the players' cards in the window, out of the two top corners, and a few pixels off each other.
-function settle(rects, bounds, corners) {
+// The seat spots are the desktop's, set for its least window. In a smaller one a card gives way to
+// the other cards, to the boxes in `avoid`, to the panel in each top corner, and last to the window,
+// so that whatever cannot be had, the card is at least in view.
+function settle(rects, bounds, corners, avoid) {
   for (let pass = 0; pass < 16; pass++) {
-    for (const r of rects) {
-      r.x = clamp(r.x, bounds.left, bounds.right - r.w);
-      r.y = clamp(r.y, bounds.top, bounds.bottom - r.h);
-      if (r.y < corners.below) r.x = clamp(r.x, corners.left, Math.max(corners.left, corners.right - r.w));
-    }
     for (const a of rects) for (const b of rects) {
       if (a === b) continue;
       const overX = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) + 5;
       const overY = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) + 5;
       if (overX <= 0 || overY <= 0) continue;
-      if (overY < overX && a.fixedY !== true) { const push = (overY / 2) * (a.y <= b.y ? -1 : 1); a.y += push; b.y -= push; }
+      if (overY < overX) { const push = (overY / 2) * (a.y <= b.y ? -1 : 1); a.y += push; b.y -= push; }
       else { const push = (overX / 2) * (a.x <= b.x ? -1 : 1); a.x += push; b.x -= push; }
+    }
+    for (const r of rects) {
+      for (const box of avoid) {
+        if (!meets(r, { x: box.x - 5, y: box.y - 5, w: box.w + 10, h: box.h + 10 })) continue;
+        r.x = r.x + r.w / 2 < box.x + box.w / 2 ? box.x - 5 - r.w : box.x + box.w + 5;
+      }
+      if (r.y < corners.left.below) r.x = Math.max(r.x, corners.left.x);
+      if (r.y < corners.right.below) r.x = Math.min(r.x, Math.max(corners.left.x, corners.right.x - r.w));
+      r.x = clamp(r.x, bounds.left, bounds.right - r.w);
+      r.y = clamp(r.y, bounds.top, bounds.bottom - r.h);
     }
   }
 }
 const meets = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
-// ---------------------------------------------------------------- which forms a window takes
 function formsFor(w, h) {
   const k = Math.min(w / LEAST.w, h / LEAST.h);
   if (k >= 1) {
@@ -204,7 +215,7 @@ function formsFor(w, h) {
     const keep = state.under === "text";
     return { kind: "under", label: "Just under the desktop's least size", k, s: keep ? 1 : k,
       notes: [keep ? "the text, the panels and the players' cards keep the size they have at the desktop's least window; the table and the playing cards take what is left"
-                   : `the desktop's least layout drawn at ${k.toFixed(2)}, text included`, "a Full screen button in the menu bar"] };
+                   : `the desktop's least layout drawn at ${k.toFixed(2)}, text included`, "an edge panel closes where it would cover a player's card", "a Full screen button in the menu bar"] };
   }
   if (h >= PHONE_BELOW) {
     const kc = clamp(Math.min(w / 1024, h / 690), 0.9, 1.15);
@@ -221,7 +232,6 @@ function formsFor(w, h) {
   return { kind: "phone", label: u < 1 ? "Phone, drawn smaller than designed" : "Phone", u, notes };
 }
 
-// ---------------------------------------------------------------- shared pieces
 function seatCard(x, y, w, h, person, index, form, s) {
   const turn = index === 0;
   const node = el("panel seat" + (turn ? " turn" : "") + (form === "plate" ? " row" : ""), x, y, w, h);
@@ -241,7 +251,7 @@ function seatCard(x, y, w, h, person, index, form, s) {
 function scoreboardHtml(size) {
   const rows = PEOPLE.slice(0, state.players).map((person, index) => {
     const run = ["L2", "W3", "W1", "W2", "L1", "W3"][index];
-    return `<tr class="${index === 0 ? "t" : ""}"><td>${index === 0 ? "▸" : ""}${person.name}</td><td>${index % 2 ? 0 : "–"}</td><td>–</td>` +
+    return `<tr class="${index === 0 ? "t" : ""}"><td>${index === 0 ? "▸" : ""}${person.name}</td><td>${bidOf(index) ?? "–"}</td><td>${bidOf(index) === null ? "–" : takenBy(index)}</td>` +
       `<td>${[18, 45, 41, 33, 20, 47][index]}</td><td class="${run[0] === "W" ? "w" : "l"}">${run}</td></tr>`;
   }).join("");
   return `<div class="sb" style="font-size:${size}px;padding:${size * 0.7}px ${size * 0.85}px"><table>` +
@@ -253,7 +263,7 @@ function trickPanelHtml(size) {
   const bid = state.phase === "bid";
   return `<div class="tp" style="font-size:${size}px;padding:${size * 0.8}px ${size}px">` +
     `<div class="t1" style="font-size:${size * 1.35}px">${bid ? "Bidding" : "Trick 2 of 7"}</div>` +
-    `<div class="t2">${bid ? "First to bid" : "Led by"}: <b>Dan</b></div>` +
+    `<div class="t2">${bid ? "First to bid" : "Led by"}: <b>Ana</b></div>` +
     `<div class="t3" style="margin-top:${size * 0.5}px;padding-top:${size * 0.45}px">${bid ? "Your bid. How many tricks?" : "Your turn. Play a card."}</div></div>`;
 }
 
@@ -268,16 +278,18 @@ function fan(cx, top, cw, ch, room, turnStep) {
   });
 }
 
+// Offered only where it can do something: not in full screen already, and not where the browser has
+// none, as on an iPhone.
 function fullScreenButton(x, y, w, h, fontSize) {
+  if (document.fullscreenElement || !document.documentElement.requestFullscreen) return;
   const node = el("fs", x, y, w, h, `${ICONS.full}<span>Full screen</span>`);
   node.style.fontSize = `${fontSize}px`;
   node.querySelector("svg").style.width = `${fontSize * 1.1}px`;
   node.title = "The table is drawn smaller than it reads best. Full screen gives it room.";
-  node.onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.());
-  return node;
+  node.style.zIndex = 30;
+  node.onclick = () => document.documentElement.requestFullscreen();
 }
 
-// ---------------------------------------------------------------- the desktop's table, and its compact forms
 function drawTable(w, h, forms) {
   const s = forms.s ?? forms.k;
   const compact = forms.kind === "compact";
@@ -292,8 +304,7 @@ function drawTable(w, h, forms) {
     if (forms.kind === "under") fullScreenButton(w - 190 * s - 12, 7 * s, 190 * s, bar - 14 * s, 16 * s);
   }
 
-  // The corner buttons: with their words, or as icons with the menu beside them.
-  let buttonsRight;
+  let buttonsRight, buttonsLow;
   if (compact) {
     const side = 48;
     ["menu", "history", "last"].forEach((icon, index) => {
@@ -301,33 +312,35 @@ function drawTable(w, h, forms) {
       node.querySelector("svg").style.width = "24px";
     });
     buttonsRight = edge + 3 * (side + 6);
+    buttonsLow = edge + side;
   } else {
     const high = 58 * s;
     const first = el("panel btn", edge, bar + edge, 152 * s, high, `${ICONS.history}<span>Round history</span>`);
     const second = el("panel btn", edge + 160 * s, bar + edge, 122 * s, high, `${ICONS.last}<span>Last trick</span>`);
     for (const node of [first, second]) { node.style.fontSize = `${16 * s}px`; node.querySelector("svg").style.width = `${18 * s}px`; }
     buttonsRight = edge + 282 * s;
+    buttonsLow = bar + edge + high;
   }
 
-  // The round: a panel of three lines, or one line.
-  let roundLeft;
+  let roundLeft, roundLow;
   if (compact) {
     const narrow = w < 1150;
     const wide = (narrow ? 226 : 372) * s;
     const node = el("panel chip", w - edge - wide, edge, wide, narrow ? 56 : 48, narrow
-      ? `<div style="text-align:center;line-height:1.25"><div class="r1" style="font-size:${19 * s}px">Round 12 of 32</div><div>7 cards · Bids <b>1</b> of 7</div></div>`
-      : `<span class="r1" style="font-size:${19 * s}px">Round 12 of 32</span><span>7 cards · Normal</span><span>Bids <b>1</b> of 7</span>`);
+      ? `<div style="text-align:center;line-height:1.25"><div class="r1" style="font-size:${19 * s}px">Round 12 of 32</div><div>7 cards · Bids <b>${bidsMade()}</b> of 7</div></div>`
+      : `<span class="r1" style="font-size:${19 * s}px">Round 12 of 32</span><span>7 cards · Normal</span><span>Bids <b>${bidsMade()}</b> of 7</span>`);
     node.style.fontSize = `${15 * s}px`;
     roundLeft = w - edge - wide;
+    roundLow = edge + (narrow ? 56 : 48);
   } else {
     const wide = 244 * s;
     const node = el("panel round", w - edge - wide, bar + edge, wide, 102 * s,
       `<div class="r1" style="font-size:${24 * s}px">Round 12 of 32</div><div class="r2" style="font-size:${15 * s}px">7 cards dealt · Normal</div>` +
-      `<div class="r3" style="font-size:${14.5 * s}px;margin-top:${6 * s}px">Bids so far: <b>1</b> of 7 tricks</div>`);
+      `<div class="r3" style="font-size:${14.5 * s}px;margin-top:${6 * s}px">${state.phase === "bid" ? "Bids so far" : "Bids"}: <b>${bidsMade()}</b> of 7 tricks</div>`);
     roundLeft = w - edge - wide;
+    roundLow = bar + edge + 102 * s;
   }
 
-  // Your hand and the table between it and the top.
   const cardHigh = clamp(0.2 * h, 115 * s, 300);
   const cardWide = cardHigh * CARD;
   const handTop = h - cardHigh * 0.74;
@@ -340,8 +353,29 @@ function drawTable(w, h, forms) {
   el("wood", cx - radius, cy - radius, 2 * radius, 2 * radius);
   const felt = radius * 0.9;
   el("felt", cx - felt, cy - felt, 2 * felt, 2 * felt);
+  const played = { w: 62 * s, h: 88 * s };
+  const tray = { w: played.w + 12 * s, h: played.h + 12 * s };
 
-  // The racks and the players' cards round the table.
+  let strip = null;
+  if (state.phase === "bid") {
+    // A bid keeps the size it has at the desktop's least window: the table round it is what shrinks.
+    const side = compact ? 44 : Math.max(32 * s, forms.kind === "under" ? 32 : 0);
+    const gap = compact ? 7 : 5 * s;
+    const count = HAND.length + 1;
+    const wide = count * side + (count - 1) * gap + 40 * s;
+    const high = side + 52 * s;
+    strip = { x: cx - wide / 2, y: Math.min(cy + tray.h / 2 + 10 * s, handTop - high - 4), w: wide, h: high, side, gap, count };
+  }
+
+  const body = 15 * s;
+  const trick = { w: 236 * s, h: 112 * s };
+  const scores = { w: 208 * s, h: (34 + 23.5 * state.players) * s };
+  const tab = { w: compact ? 30 : 24 * s, h: compact ? 72 : 64 * s };
+  const low = h - edge - 12 * s;
+  const trickAt = { x: compact ? tab.w + 2 : edge, y: low - trick.h, w: trick.w, h: trick.h };
+  const scoresAt = { x: w - (compact ? tab.w + 2 : edge) - scores.w, y: low - scores.h, w: scores.w, h: scores.h };
+  const avoid = [...(strip ? [strip] : []), ...(forms.kind === "desktop" ? [trickAt, scoresAt] : [])];
+
   const seats = [];
   opponents.forEach((degrees, at) => {
     const index = at + 1;
@@ -360,12 +394,9 @@ function drawTable(w, h, forms) {
     seats.push({ x: cx + dx * reach - size.w / 2, y: cy + dy * reach - size.h / 2, w: size.w, h: size.h, index, form: top || compact ? "slim" : "full" });
   });
   settle(seats, { left: edge, right: w - edge, top: bar + edge, bottom: handTop - 6 },
-    { below: bar + edge + 62 * s, left: buttonsRight + 6, right: roundLeft - 6 });
+    { left: { x: buttonsRight + 6, below: buttonsLow + 4 }, right: { x: roundLeft - 6, below: roundLow + 4 } }, avoid);
   for (const seat of seats) seatCard(seat.x, seat.y, seat.w, seat.h, PEOPLE[seat.index], seat.index, seat.form, s);
 
-  // The trump in its tray, and the cards played round it.
-  const played = { w: 62 * s, h: 88 * s };
-  const tray = { w: played.w + 12 * s, h: played.h + 12 * s };
   el("tray", cx - tray.w / 2, cy - tray.h / 2, tray.w, tray.h);
   const trump = el("card", cx - played.w / 2, cy - played.h / 2, played.w, played.h, cardImg(TRUMP) + `<div class="sash" style="font-size:${7.5 * s}px">TRUMP</div>`);
   trump.style.position = "absolute";
@@ -377,19 +408,11 @@ function drawTable(w, h, forms) {
     });
   }
 
-  // The bid strip between the tray and your hand.
-  if (state.phase === "bid") {
-    // A bid keeps the size it has at the desktop's least window: the table round it is what shrinks.
-    const side = compact ? 44 : Math.max(32 * s, forms.kind === "under" ? 32 : 0);
-    const gap = compact ? 7 : 5 * s;
-    const count = HAND.length + 1;
-    const wide = count * side + (count - 1) * gap + 40 * s;
-    const high = side + 52 * s;
-    const top = Math.min(cy + tray.h / 2 + 10 * s, handTop - high - 4);
-    const node = el("panel strip", cx - wide / 2, top, wide, high,
+  if (strip) {
+    const node = el("panel strip", strip.x, strip.y, strip.w, strip.h,
       `<div class="q" style="font-size:${22 * s}px;margin-bottom:${7 * s}px">How many tricks will you take?</div>` +
-      `<div class="bids" style="gap:${gap}px">` + Array.from({ length: count }, (_, bid) =>
-        `<div class="bid${bid === 6 ? " no" : ""}" style="width:${side}px;height:${side}px;font-size:${side * 0.62}px">${bid}</div>`).join("") + "</div>");
+      `<div class="bids" style="gap:${strip.gap}px">` + Array.from({ length: strip.count }, (_, bid) =>
+        `<div class="bid${bid === 6 ? " no" : ""}" style="width:${strip.side}px;height:${strip.side}px;font-size:${strip.side * 0.62}px">${bid}</div>`).join("") + "</div>");
     node.style.zIndex = 5;
   }
 
@@ -398,19 +421,13 @@ function drawTable(w, h, forms) {
   const yours = seatCard(cx - you.w / 2, h - you.h - 6, you.w, you.h, PEOPLE[0], 0, compact ? "slim" : "full", s);
   yours.style.zIndex = 6;
 
-  // The edge panels: beside the table where there is room, behind their tabs where there is not.
-  const body = 15 * s;
-  const trick = { w: 236 * s, h: 112 * s };
-  const scores = { w: 208 * s, h: (34 + 23.5 * state.players) * s };
-  const tab = { w: compact ? 30 : 24 * s, h: compact ? 72 : 64 * s };
-  const low = h - edge - 12 * s;
+  // Below the desktop's least size an edge panel starts open only where it covers nothing. A tab click
+  // is the player's own choice, and is kept.
   const handRoom = Math.min(w * 0.42, 620 * s);
   const taken = [...seats, { x: cx - handRoom / 2 - 6, y: handTop, w: handRoom + 12, h: h - handTop }];
-  const trickAt = { x: compact ? tab.w + 2 : edge, y: low - trick.h, w: trick.w, h: trick.h };
-  const scoresAt = { x: w - (compact ? tab.w + 2 : edge) - scores.w, y: low - scores.h, w: scores.w, h: scores.h };
   const fits = (rect) => !taken.some((other) => meets(rect, other));
-  const openTrick = compact ? (state.open.trick ?? fits(trickAt)) : true;
-  const openScores = compact ? (state.open.scores ?? fits(scoresAt)) : true;
+  const openTrick = state.open.trick ?? (forms.kind === "desktop" || fits(trickAt));
+  const openScores = state.open.scores ?? (forms.kind === "desktop" || fits(scoresAt));
   if (openTrick) {
     const node = el("panel", trickAt.x, trickAt.y, trickAt.w, trickAt.h, trickPanelHtml(body));
     node.style.zIndex = 8;
@@ -419,17 +436,15 @@ function drawTable(w, h, forms) {
     const node = el("panel", scoresAt.x, scoresAt.y, scoresAt.w, scoresAt.h, scoreboardHtml(body));
     node.style.zIndex = 8;
   }
-  const leftTab = el("panel tab", compact ? 0 : edge + trick.w + 2, low - (compact ? 150 : trick.h / 2 + tab.h / 2), tab.w, tab.h, openTrick ? "‹" : "›");
-  const rightTab = el("panel tab", compact ? w - tab.w : w - edge - scores.w - 2 - tab.w, low - (compact ? 150 : scores.h / 2 + tab.h / 2), tab.w, tab.h, openScores ? "›" : "‹");
+  const leftTab = el("panel tab", compact ? 0 : openTrick ? edge + trick.w + 2 : edge, low - (compact ? 150 : trick.h / 2 + tab.h / 2), tab.w, tab.h, openTrick ? "‹" : "›");
+  const rightTab = el("panel tab", compact ? w - tab.w : openScores ? w - edge - scores.w - 2 - tab.w : w - edge - tab.w, low - (compact ? 150 : scores.h / 2 + tab.h / 2), tab.w, tab.h, openScores ? "›" : "‹");
   for (const node of [leftTab, rightTab]) { node.style.fontSize = `${compact ? 22 : 20 * s}px`; node.style.zIndex = 9; }
-  if (compact) {
-    leftTab.title = "The trick's details"; rightTab.title = "The scores";
-    leftTab.onclick = () => { state.open.trick = !openTrick; draw(); };
-    rightTab.onclick = () => { state.open.scores = !openScores; draw(); };
-  }
+  leftTab.title = "The trick's details"; rightTab.title = "The scores";
+  leftTab.onclick = () => { state.open.trick = !openTrick; draw(); };
+  rightTab.onclick = () => { state.open.scores = !openScores; draw(); };
 }
 
-// ---------------------------------------------------------------- the phone's forms, in design units
+// The phone's table is drawn in its own units, for a height of 360, and scaled whole by the caller.
 function drawPhone(W, H, forms) {
   const edge = 6;
   const opponents = DIRECTIONS[state.players];
@@ -446,12 +461,12 @@ function drawPhone(W, H, forms) {
   const chip = el("panel chip", W - edge - chipWide, edge, chipWide, side + 4,
     (inChip ? `<div class="card" style="position:relative;width:26px;height:38px;flex:none">${cardImg(TRUMP)}</div>` : "") +
     `<div style="text-align:left;line-height:1.25"><div class="r1" style="font-size:14.5px">Round 12/32 · 7 cards</div>` +
-    `<div style="font-size:13px">Bids <b>1</b> of 7${inChip ? " · trump" : ""}</div></div>`);
+    `<div style="font-size:13px">Bids <b>${bidsMade()}</b> of 7${inChip ? " · trump" : ""}</div></div>`);
   chip.style.cursor = "pointer";
   chip.title = "Opens the scores";
   const chipLeft = W - edge - chipWide;
 
-  // Your hand: the top of each card shows, the rest is under the edge.
+  // Only the tops of the hand's cards are in view: a rank and a suit are enough to choose by.
   const cw = 74, ch = cw / CARD;
   const handTop = H - 66;
   const cy = (4 + handTop + 6) / 2;
@@ -461,28 +476,31 @@ function drawPhone(W, H, forms) {
   const felt = radius * 0.91;
   el("felt", cx - felt, cy - felt, 2 * felt, 2 * felt);
 
-  // The plates: a name and taken/bid on one line, coming in over the wood.
   const plate = { w: 132, h: 36 };
   const placed = opponents.map((degrees) => {
     const dx = Math.cos(rad(degrees)), dy = -Math.sin(rad(degrees));
     const reach = radius * 0.86 + Math.abs(dx) * plate.w / 2 + Math.abs(dy) * plate.h / 2;
     return { x: cx + dx * reach - plate.w / 2, y: cy + dy * reach - plate.h / 2, degrees };
   });
+  // Between the buttons and the round chip there is room for so many plates. When the top row has
+  // more, the ones beside the top player drop under the corners, where the whole width is free.
+  const rowLow = edge + side + 6;
+  const inRow = placed.filter((one) => one.y < rowLow);
+  if (inRow.length * (plate.w + 4) - 4 > chipLeft - buttonsRight - 8) for (const one of inRow) if (one.degrees !== 90) one.y = rowLow;
   for (let pass = 0; pass < 12; pass++) {
-    for (const one of placed) {
-      one.x = clamp(one.x, edge, W - edge - plate.w);
-      one.y = clamp(one.y, 4, handTop - plate.h - (state.phase === "bid" ? 62 : 4));
-      if (one.y < edge + side + 6) one.x = clamp(one.x, buttonsRight + 4, chipLeft - 4 - plate.w);
-    }
     for (const a of placed) for (const b of placed) {
       if (a === b || Math.abs(a.y - b.y) >= plate.h + 3) continue;
       const overlap = plate.w + 4 - Math.abs(a.x - b.x);
       if (overlap > 0) { const push = overlap / 2 * (a.x <= b.x ? -1 : 1); a.x += push; b.x -= push; }
     }
+    for (const one of placed) {
+      one.x = clamp(one.x, edge, W - edge - plate.w);
+      one.y = clamp(one.y, 4, handTop - plate.h - (state.phase === "bid" ? 62 : 4));
+      if (one.y < rowLow) one.x = clamp(one.x, buttonsRight + 4, chipLeft - 4 - plate.w);
+    }
   }
   placed.forEach((one, at) => seatCard(one.x, one.y, plate.w, plate.h, PEOPLE[at + 1], at + 1, "plate", 1));
 
-  // The trump, bare, and the cards played round it.
   const played = { w: 37, h: 54 };
   if (!inChip) {
     el("card", cx - played.w / 2, cy - played.h / 2 - 6, played.w, played.h, cardImg(TRUMP) + '<div class="sash" style="font-size:5.5px">TRUMP</div>');
@@ -498,7 +516,7 @@ function drawPhone(W, H, forms) {
     prompt.style.zIndex = 5;
   }
 
-  // The bids: one row of touch-sized buttons, with two words in place of the question.
+  // Two words stand in for the question: a phone has no height for a line of its own over the bids.
   if (state.phase === "bid") {
     const count = HAND.length + 1;
     const bidSide = 40, gap = 6;
@@ -545,13 +563,9 @@ function drawPhone(W, H, forms) {
   rightTab.onclick = flip("scores", openScores);
   for (const node of [leftTab, rightTab]) { node.style.fontSize = "19px"; node.style.zIndex = 21; }
   chip.onclick = flip("scores", openScores);
-  if (forms.u < 1) {
-    const node = fullScreenButton(edge, H - 44, 150, 38, 15.5);
-    node.style.zIndex = 30;
-  }
+  if (forms.u < 1) fullScreenButton(edge, H - 44, 150, 38, 15.5);
 }
 
-// ---------------------------------------------------------------- the frame, and the mock-up's controls
 function frameSize() {
   const bar = document.body.classList.contains("fit") ? 0 : $("bar").offsetHeight;
   if (state.size === "fit") return { w: window.innerWidth, h: window.innerHeight - bar, bar, zoom: 1 };
@@ -590,9 +604,9 @@ function draw() {
 function setUp() {
   const params = new URLSearchParams(location.search);
   for (const key of ["size", "phase", "trump", "device", "under"]) if (params.has(key)) state[key] = params.get(key);
-  if (params.has("players")) state.players = Number(params.get("players"));
+  if (params.has("players")) state.players = clamp(Math.round(Number(params.get("players"))) || 6, 2, 6);
   if (params.has("open")) state.open.scores = state.open.trick = true;
-  if (params.has("fit")) document.body.classList.add("fit");
+  if (params.has("fit") || params.has("noui")) document.body.classList.add("fit");
   if (params.has("noui")) document.body.classList.add("noui");
 
   $("size").innerHTML = SIZES.map(([value, label]) => `<option value="${value}">${label}</option>`).join("");
@@ -608,7 +622,7 @@ function setUp() {
   $("under").onchange = (event) => { state.under = event.target.value; draw(); };
   $("qPhase").onclick = () => { state.phase = state.phase === "bid" ? "play" : "bid"; $("phase").value = state.phase; draw(); };
   $("gear").onclick = () => { document.body.classList.remove("fit"); draw(); };
-  $("bar").ondblclick = () => { document.body.classList.add("fit"); draw(); };
+  $("bar").ondblclick = () => { document.body.classList.add("fit"); state.size = $("size").value = "fit"; draw(); };
   window.addEventListener("resize", draw);
   document.addEventListener("fullscreenchange", draw);
   document.fonts.ready.then(draw);

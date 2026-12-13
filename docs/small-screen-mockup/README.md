@@ -28,8 +28,9 @@ To the right of them the bar says which step the window is in and which forms it
 Double-clicking the bar hides it and draws for the window's real size. The buttons at the bottom
 right then switch the moment and bring the bar back.
 
-In the compact and the phone steps the edge tabs can be pressed, and so can the phone's round
-chip: they open and close the trick panel and the scores. The Full screen button works too.
+The edge tabs can be pressed, and so can the phone's round chip: they open and close the trick
+panel and the scores. The Full screen button works where the browser has full screen. An iPhone's
+has none, and there the button is not shown; nor is it shown once the page is in full screen.
 
 The same choices can be given in the address: `size` (`fit` or `1024x690`), `players`, `phase`
 (`bid` or `play`), `device` (`auto`, `mouse` or `touch`), `under` (`text` or `scale`), `open` (both
@@ -55,8 +56,12 @@ The numbers 0.85, 540 and 360 are the mock-up's, chosen by eye.
 - The desktop step is drawn from the desktop's layout constants and screenshots, not by its
   layout code. The players are at the desktop's seat spots.
 - The lead mark is not drawn.
-- Near the bottom of the "just under" step, with six players, the edge panels begin to touch the
-  side players' cards. The desktop's layout closes a panel there; the mock-up does not.
+- An edge panel closes when it would cover a player's card or your hand. The desktop's layout has
+  an order for that (both open, the scores only, the trick panel only, neither), which the mock-up
+  does not follow.
+- The players' cards are moved off each other, off the corner panels and off the bid strip by a
+  simple rule of the mock-up's own, not by the desktop's layout.
+- It was looked at in Chromium only.
 - The sheets, the menu, New Game and the end of a round are not in it.
 
 ## The pictures

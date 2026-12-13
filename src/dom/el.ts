@@ -1,4 +1,4 @@
-import { followPicture, forgetPicture } from "./pictures";
+import { awaitsPicture, followPicture, forgetPicture } from "./pictures";
 
 // Element builders. Text goes in only as text nodes, so a name a stranger chose is never read as
 // markup, and styles are set through the style object, which the page's content-security-policy
@@ -88,7 +88,7 @@ export function setSrc(node: HTMLImageElement, url: string | null): void {
     }
     // Also one whose address was taken off to let go of a stalled request, which would be put back.
     forgetPicture(node);
-  } else if (node.getAttribute("src") !== url) {
+  } else if (node.getAttribute("src") !== url && !awaitsPicture(node, url)) {
     node.setAttribute("src", url);
     followPicture(node);
   }

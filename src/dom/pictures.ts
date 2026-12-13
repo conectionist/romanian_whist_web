@@ -19,21 +19,66 @@ export function retryWait(failures: number): number {
   return Math.min(FIRST_WAIT * 2 ** (failures - 1), LONGEST_WAIT);
 }
 
-// How long a request may take before it is given up as stalled, after so many in a row have failed. A
-// picture's element does not say how far its load has got, so a slow one cannot be told from a stalled
-// one: the time doubles, and a connection that is only slow is given enough of it in the end.
-export function deadlineFor(failures: number): number {
-  return Math.min(FIRST_DEADLINE * 2 ** failures, LONGEST_DEADLINE);
+// How long a request may take before it is given up as stalled, after so many for its address in a row
+// have been. A picture's element does not say how far its load has got, so a slow one cannot be told
+// from a stalled one: the time doubles, and a connection that is only slow is given enough in the end.
+export function deadlineFor(stalls: number): number {
+  return Math.min(FIRST_DEADLINE * 2 ** stalls, LONGEST_DEADLINE);
+}
+
+// What tells the page that an address's request has stalled, or that the address has loaded.
+export interface RequestEvents {
+  stalled(url: string): void;
+  arrived(url: string): void;
+}
+
+// The request for each address that is being loaded, whoever loads it. A browser shares one request
+// among every element that shows an address, so the address has one deadline, which starts with its
+// first holder: an element that joins late must not cut short a request that was given longer.
+export class Requests {
+  private readonly stalls = new Map<string, number>();
+  private readonly loading = new Map<string, { holders: Set<unknown>; timer: Timer }>();
+
+  constructor(private readonly events: Partial<RequestEvents> = {}) {}
+
+  begin(url: string, holder: unknown): void {
+    let entry = this.loading.get(url);
+    if (entry === undefined) {
+      entry = { holders: new Set(), timer: setTimeout(() => this.expire(url), deadlineFor(this.stalls.get(url) ?? 0)) };
+      this.loading.set(url, entry);
+    }
+    entry.holders.add(holder);
+  }
+
+  // The holder waits on the address no longer: its request failed, or it shows something else.
+  end(url: string, holder: unknown): void {
+    const entry = this.loading.get(url);
+    if (entry !== undefined && entry.holders.delete(holder) && entry.holders.size === 0) {
+      clearTimeout(entry.timer);
+      this.loading.delete(url);
+    }
+  }
+
+  // The address has loaded for someone, so the browser has it for everyone.
+  arrived(url: string): void {
+    this.stalls.delete(url);
+    this.events.arrived?.(url);
+  }
+
+  private expire(url: string): void {
+    this.loading.delete(url);
+    this.stalls.set(url, (this.stalls.get(url) ?? 0) + 1);
+    this.events.stalled?.(url);
+  }
 }
 
 interface Pending {
   url: string;
   failures: number;
-  // Between requests, and not in one.
-  resting: boolean;
-  // Its address was taken off the element here, to let go of a stalled request.
-  dropped: boolean;
-  timer: Timer;
+  // loading: its request is on its way. waiting: between requests, after a failure. dropped: its address
+  // was taken off the element here, to let go of a stalled request.
+  state: "loading" | "waiting" | "dropped";
+  timer?: Timer;
 }
 
 // Asks again for a picture whose request failed or stalled, which a browser never does by itself. The
@@ -42,25 +87,37 @@ interface Pending {
 export class Retries {
   private readonly pending = new Map<Picture, Pending>();
 
-  // onStall is told the address of a request given up here, for whatever else waits on it.
-  constructor(private readonly onStall: (url: string) => void = () => undefined) {}
+  constructor(private readonly requests: Requests = new Requests()) {}
 
   // The element has just been given an address, and its request is on its way.
   started(picture: Picture): void {
     this.stopped(picture);
     const url = picture.getAttribute("src");
     if (url !== null && url !== "") {
-      this.pending.set(picture, { url, failures: 0, resting: false, dropped: false, timer: this.deadline(picture, 0) });
+      this.pending.set(picture, { url, failures: 0, state: "loading" });
+      this.requests.begin(url, picture);
     }
   }
 
-  // The picture has loaded, or the element is to show none.
+  // The element is to show no picture, or another.
   stopped(picture: Picture): void {
     const pending = this.pending.get(picture);
     if (pending !== undefined) {
       clearTimeout(pending.timer);
+      this.requests.end(pending.url, picture);
       this.pending.delete(picture);
     }
+  }
+
+  loaded(picture: Picture): void {
+    const pending = this.pending.get(picture);
+    // A load heard after the address was taken off is of the request let go of: the address is put
+    // back when the moment is over, and loads then.
+    if (pending === undefined || pending.state === "dropped") {
+      return;
+    }
+    this.stopped(picture);
+    this.requests.arrived(pending.url);
   }
 
   failed(picture: Picture): void {
@@ -71,46 +128,48 @@ export class Retries {
     const before = this.pending.get(picture);
     if (before !== undefined) {
       clearTimeout(before.timer);
+      this.requests.end(before.url, picture);
     }
     const failures = (before !== undefined && before.url === url ? before.failures : 0) + 1;
     const timer = setTimeout(() => this.ask(picture), retryWait(failures));
-    this.pending.set(picture, { url, failures, resting: true, dropped: false, timer });
+    this.pending.set(picture, { url, failures, state: "waiting", timer });
   }
 
-  // Gives up the request for an address as stalled, and asks again. A browser shares one request among
-  // every element that shows the address, and drops it only when all of them have let go: an element
-  // that set its address again would wait on the same stalled request.
+  // Lets go of the request for an address that has stalled, and asks again a moment later. The browser
+  // drops the request only when every element that shows the address has let go: one that set its
+  // address again would wait on the same stalled request.
   stalled(url: string): void {
     for (const [picture, pending] of this.pending) {
-      if (pending.url === url && !pending.resting) {
-        clearTimeout(pending.timer);
-        pending.failures += 1;
-        pending.resting = true;
-        pending.dropped = true;
+      if (pending.url === url && pending.state === "loading") {
+        pending.state = "dropped";
         picture.removeAttribute("src");
         pending.timer = setTimeout(() => this.ask(picture), LET_GO);
       }
     }
   }
 
-  // Asks now for every picture that is waiting out a failure. Not one that has just let go of a stalled
-  // request, which the browser has yet to drop.
-  retryAll(): void {
+  // Asks now for every picture that is waiting out a failure of this address, which the browser now has.
+  arrived(url: string): void {
     for (const [picture, pending] of [...this.pending]) {
-      if (pending.resting && !pending.dropped) {
+      if (pending.url === url && pending.state === "waiting") {
         this.ask(picture);
       }
     }
   }
 
-  private deadline(picture: Picture, failures: number): Timer {
-    return setTimeout(() => {
-      const pending = this.pending.get(picture);
-      if (pending !== undefined) {
-        this.stalled(pending.url);
-        this.onStall(pending.url);
+  // Asks now for every picture that is waiting out a failure.
+  retryAll(): void {
+    for (const [picture, pending] of [...this.pending]) {
+      if (pending.state === "waiting") {
+        this.ask(picture);
       }
-    }, deadlineFor(failures));
+    }
+  }
+
+  // The address that was taken off the element to let go of a stalled request, and is to be put back.
+  awaited(picture: Picture): string | null {
+    const pending = this.pending.get(picture);
+    return pending !== undefined && pending.state === "dropped" ? pending.url : null;
   }
 
   private ask(picture: Picture): void {
@@ -120,16 +179,15 @@ export class Retries {
     }
     clearTimeout(pending.timer);
     const shown = picture.getAttribute("src");
-    if (shown !== pending.url && !(pending.dropped && shown === null)) {
+    if (shown !== pending.url && !(pending.state === "dropped" && shown === null)) {
       // The element shows another picture now, which has a request of its own.
       this.pending.delete(picture);
       return;
     }
     // After a failure, setting the address the element already has starts the load again.
     picture.setAttribute("src", pending.url);
-    pending.resting = false;
-    pending.dropped = false;
-    pending.timer = this.deadline(picture, pending.failures);
+    pending.state = "loading";
+    this.requests.begin(pending.url, picture);
   }
 }
 
@@ -145,12 +203,11 @@ export class Preloader {
   private readonly loading = new Map<string, () => void>();
 
   // start begins one picture's load, calls settled when it has loaded or failed, and returns what
-  // drops the request. onStall is told the address of a request given up here, for whatever else
-  // waits on it.
+  // drops the request.
   constructor(
     private readonly start: (url: string, settled: (loaded: boolean) => void) => () => void,
+    private readonly requests: Requests = new Requests(),
     private readonly atOnce = 3,
-    private readonly onStall: (url: string) => void = () => undefined,
   ) {}
 
   add(urls: readonly string[]): void {
@@ -173,7 +230,7 @@ export class Preloader {
     this.pump();
   }
 
-  // Gives up the request for an address as stalled, if one is on its way here.
+  // Lets go of the request for an address that has stalled, if one is on its way here.
   stalled(url: string): void {
     this.loading.get(url)?.();
   }
@@ -191,16 +248,16 @@ export class Preloader {
   private load(url: string): void {
     const failures = this.failures.get(url) ?? 0;
     let settled = false;
-    let deadline: Timer | undefined;
     const settle = (loaded: boolean): void => {
       if (settled) {
         return;
       }
       settled = true;
-      clearTimeout(deadline);
       this.loading.delete(url);
+      this.requests.end(url, this);
       if (loaded) {
         this.failures.delete(url);
+        this.requests.arrived(url);
       } else {
         this.failures.set(url, failures + 1);
         this.resting.set(
@@ -220,17 +277,19 @@ export class Preloader {
       drop();
       settle(false);
     });
+    this.requests.begin(url, this);
     drop = this.start(url, settle);
-    if (!settled) {
-      deadline = setTimeout(() => {
-        this.stalled(url);
-        this.onStall(url);
-      }, deadlineFor(failures));
-    }
   }
 }
 
-const retries: Retries = new Retries((url) => preloader.stalled(url));
+const requests = new Requests({
+  stalled: (url) => {
+    retries.stalled(url);
+    preloader.stalled(url);
+  },
+  arrived: (url) => retries.arrived(url),
+});
+const retries: Retries = new Retries(requests);
 const watched = new WeakSet<HTMLImageElement>();
 
 // Follows the request an element has just been given an address for. The element is listened to
@@ -239,7 +298,7 @@ const watched = new WeakSet<HTMLImageElement>();
 export function followPicture(image: HTMLImageElement): void {
   if (!watched.has(image)) {
     watched.add(image);
-    image.addEventListener("load", () => retries.stopped(image));
+    image.addEventListener("load", () => retries.loaded(image));
     image.addEventListener("error", () => retries.failed(image));
   }
   retries.started(image);
@@ -250,10 +309,16 @@ export function forgetPicture(image: HTMLImageElement): void {
   retries.stopped(image);
 }
 
+// Whether the element is to be given this address back, a moment after letting go of a stalled request
+// for it. Setting it sooner could find the browser still holding that request.
+export function awaitsPicture(image: HTMLImageElement, url: string): boolean {
+  return retries.awaited(image) === url;
+}
+
 // The elements are kept, so the browser holds what they loaded and hands it to the table's own.
 const preloaded = new Map<string, HTMLImageElement>();
 
-const preloader: Preloader = new Preloader(startPreload, 3, (url) => retries.stalled(url));
+const preloader: Preloader = new Preloader(startPreload, requests);
 
 function startPreload(url: string, settled: (loaded: boolean) => void): () => void {
   let image = preloaded.get(url);

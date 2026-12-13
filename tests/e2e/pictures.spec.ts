@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
-// A card's picture, and which card it is of.
-const CARD = /\/cards\/([2-9TJQKA][CDHS])\.webp$/;
+// A card's picture, under the name the build gave it, and which card it is of.
+const CARD = /\/assets\/([2-9TJQKA][CDHS])-[\w-]+\.webp$/;
 
 const cardOf = (url: string): string | null => CARD.exec(new URL(url).pathname)?.[1] ?? null;
 

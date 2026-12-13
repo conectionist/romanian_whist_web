@@ -982,7 +982,7 @@ commit of code `2e100c4`).
     asks before leaving it. The trick panel says "Computer playing for Ana".
   - **What the page keeps:** the animation speed, the last New Game and the online profile, in the
     browser's storage.
-  - **The twos,** in `public/cards/`, for the hand under the desktop's sheet pictures.
+  - **The twos,** in `src/assets/cards/`, for the hand under the desktop's sheet pictures.
   - **The look tool:** eight new captures, from fixtures in `tests/look/fixtures/` that
     `tools/sheet_fixtures.py` writes from the numbers of the desktop's `tests/ScreenshotTool.cpp`.
     `tools/measure_shots.py` measures where each element lands against the desktop's pictures.

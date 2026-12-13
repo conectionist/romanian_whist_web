@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Import the desktop client's art into public/, in the forms the page serves.
+"""Import the desktop client's art into public/ and src/assets/, in the forms the page serves.
 
     python3 tools/import_assets.py [--desktop PATH]
 
@@ -9,15 +9,17 @@ imported. The output is committed, so the tool runs again only when the desktop'
 
 What it writes:
 
-    public/cards/<code>.webp        the 48 cards the protocol deals, and the four twos no deck deals,
+    src/assets/cards/<code>.webp    the 48 cards the protocol deals, and the four twos no deck deals,
                                     at twice the hand's card height
     public/portraits/<id>.webp|svg  the portraits avatars.json lists
     public/table/wood.webp, felt.webp
     public/fonts/<family>/*.woff2   with each family's OFL.txt
     public/avatars.json, player_names.json
-    src/assets/manifest.json        the desktop commit, and every file's URL
+    src/assets/manifest.json        the desktop commit, and every file's URL, or for a card its file
+                                    under src/assets
 
-The card back is public/cards/back.svg, written by hand: the desktop paints it.
+The cards are under src/assets so that the build gives each a name that holds its content's hash, which a
+browser keeps for good. The card back is src/assets/cards/back.svg, written by hand: the desktop paints it.
 
 Needs Pillow, fontTools and brotli (tools/requirements.txt).
 """
@@ -34,7 +36,8 @@ from PIL import Image
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PUBLIC = ROOT / 'public'
-MANIFEST = ROOT / 'src' / 'assets' / 'manifest.json'
+ASSETS = ROOT / 'src' / 'assets'
+MANIFEST = ASSETS / 'manifest.json'
 
 # The twos are in no deck, but the pictures of the sheets are taken over a hand that holds one.
 RANK_FILES = {'2': '2', '3': '3', '4': '4', '5': '5', '6': '6', '7': '7', '8': '8', '9': '9', 'T': '10',
@@ -78,10 +81,10 @@ def import_cards(resources, manifest):
         for suit, suit_name in SUIT_FILES.items():
             source = resources / 'images' / 'cards' / 'png' / f'{rank_name}_of_{suit_name}.png'
             image = Image.open(source).convert('RGBA').resize(CARD_SIZE, Image.LANCZOS)
-            webp(image, PUBLIC / 'cards' / f'{rank}{suit}.webp', CARD_QUALITY)
-            cards[f'{rank}{suit}'] = f'/cards/{rank}{suit}.webp'
+            webp(image, ASSETS / 'cards' / f'{rank}{suit}.webp', CARD_QUALITY)
+            cards[f'{rank}{suit}'] = f'cards/{rank}{suit}.webp'
     manifest['cards'] = cards
-    manifest['back'] = '/cards/back.svg'
+    manifest['back'] = 'cards/back.svg'
 
 
 def import_portraits(resources, manifest):
@@ -133,8 +136,9 @@ def import_fonts(resources, manifest):
 
 
 def first_load_bytes(manifest):
-    def size(url):
-        return (PUBLIC / url.lstrip('/')).stat().st_size
+    # A URL is a file of public/; a card is named by its file under src/assets.
+    def size(name):
+        return (PUBLIC / name[1:] if name.startswith('/') else ASSETS / name).stat().st_size
 
     fonts = sum(size(url) for faces in manifest['fonts'].values() for url in faces.values())
     textures = sum(size(url) for url in manifest['textures'].values())

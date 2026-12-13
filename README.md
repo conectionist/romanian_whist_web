@@ -309,8 +309,8 @@ Everything under `build/`, `dist-look/` and `test-results/` is git-ignored.
 
 ## The pictures and the fonts
 
-They are the desktop client's, imported once by `tools/import_assets.py` into `public/`, with the
-desktop's commit written into `src/assets/manifest.json`:
+They are the desktop client's, imported once by `tools/import_assets.py` into `public/`, and the cards
+into `src/assets/cards/`, with the desktop's commit written into `src/assets/manifest.json`:
 
 ```
 pip install -r tools/requirements.txt
@@ -318,8 +318,12 @@ python3 tools/import_assets.py --desktop ../romanian_whist_desktop
 ```
 
 The cards, the portraits and the table's textures become WebP, the fonts WOFF2 (each with its OFL
-licence), and the catalogues are copied. The card back is `public/cards/back.svg`, drawn by hand. The
+licence), and the catalogues are copied. The card back is `src/assets/cards/back.svg`, drawn by hand. The
 tool prints the size of a first load against its budget of 2 MiB.
+
+The cards are built into `/assets`, each under a name that holds its content's hash, so a browser keeps
+them for good and never asks the server about one it has. The page fetches the whole deck as soon as
+you are at a table, ahead of the deals, and asks again for any picture whose request failed.
 
 ## Keyboard, screen readers and touch
 

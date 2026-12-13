@@ -6,12 +6,25 @@ export const desktopCommit: string = manifest.desktopCommit;
 const cards: Record<string, string> = manifest.cards;
 const portraits: Record<string, string> = manifest.portraits;
 
-export function cardUrl(card: string): string {
-  const url = cards[card];
+// The cards are built into /assets, under names that hold their content's hash, where the server lets a
+// browser keep a file for good. A card the browser has is then never asked about again, so no request
+// stands between it and the table.
+const built = import.meta.glob<string>("./cards/*", { eager: true, query: "?url", import: "default" });
+
+function builtUrl(file: string): string {
+  const url = built[`./${file}`];
   if (url === undefined) {
-    throw new Error(`There is no picture of the card ${card}`);
+    throw new Error(`There is no picture at ${file}`);
   }
   return url;
+}
+
+export function cardUrl(card: string): string {
+  const file = cards[card];
+  if (file === undefined) {
+    throw new Error(`There is no picture of the card ${card}`);
+  }
+  return builtUrl(file);
 }
 
 // The cards a deck can hold, the highest first: every deck holds the high cards, and only a table of
@@ -26,7 +39,7 @@ export function deckUrls(): string[] {
   return urls;
 }
 
-export const cardBackUrl: string = manifest.back;
+export const cardBackUrl: string = builtUrl(manifest.back);
 export const woodUrl: string = manifest.textures.wood;
 export const feltUrl: string = manifest.textures.felt;
 

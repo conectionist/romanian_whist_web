@@ -40,8 +40,8 @@ async function measure(grid: Locator): Promise<Measures> {
       numbers.push({ what: label(cell), offset: (text.left + text.right) / 2 - middle });
     }
 
-    // Where the words of a cell start: the turn marker where the row has one, and not the ghost that
-    // stands in its place on the other rows.
+    // Where the words of a cell start: the turn marker on the row to move, and the name on the others.
+    // A marker that is not shown has no boxes; the ghost after the name has them, and is hidden.
     const startOf = (cell: Element) => {
       const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
       for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
@@ -64,7 +64,7 @@ async function measure(grid: Locator): Promise<Measures> {
 }
 
 // The scoreboard grid has its number columns centred, headings and cells alike, and its
-// heading Player and its names at the grid's left edge. Every one off by more than a pixel is named.
+// heading Player and its names at the grid's left edge. Every one off by more than half a pixel is named.
 export async function expectScoreboardAligned(grid: Locator): Promise<void> {
   const { rows, numbers, starts } = await measure(grid);
 
@@ -72,6 +72,8 @@ export async function expectScoreboardAligned(grid: Locator): Promise<void> {
   expect(rows).toBeGreaterThan(0);
   expect(numbers.length).toBeGreaterThanOrEqual(4 + 3 * rows);
 
-  const off = [...numbers, ...starts].filter(({ offset }) => Math.abs(offset) > 1).map(({ what, offset }) => `${what}: ${offset.toFixed(1)}px`);
+  // Half a pixel, because the B and T columns are hardly wider than a digit: right-aligned, they are
+  // less than a pixel from the middle.
+  const off = [...numbers, ...starts].filter(({ offset }) => Math.abs(offset) > 0.5).map(({ what, offset }) => `${what}: ${offset.toFixed(1)}px`);
   expect(off).toEqual([]);
 }

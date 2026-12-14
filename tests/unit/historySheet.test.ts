@@ -87,7 +87,7 @@ describe("the history's fields", () => {
     expect(body[0][6]).toEqual({ text: "−1", marks: [{ text: "1", struck: true }, { text: "0" }] });
   });
 
-  it("ends on the totals: the last round's cells read what the sheet's total row used to", () => {
+  it("ends on the players' totals, which are the scores after the last round", () => {
     // The screenshot tool's twelve rounds: the last row of its picture reads 72, 81, 56, 51, 19 and 57.
     expect(body[11].slice(2).map((cell) => cell.text)).toEqual(["72", "81", "56", "51", "19", "57"]);
   });

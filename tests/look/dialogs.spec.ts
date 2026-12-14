@@ -338,8 +338,41 @@ test.describe("the dialogs at 1920 by 1034 under a mouse", () => {
     texts.forEach((text, at) => {
       expect(text, `cell ${at}`).toMatch(at % 8 < 2 ? /^\d+$/ : /^(\d|–) \d −?\d+$/);
     });
-    // Round 1 of one card: Ana bid 1 and took it, Dan bid 1 and took none, and nobody else bid. The score after it is 6, −1 and 5.
+    // Round 1 of one card: Ana bid 1 and took it, Dan bid 1 and took none, and the other four bid 0 and took none. The score after
+    // it is 6, −1 and 5.
     expect(texts.slice(0, 8)).toEqual(["1", "1", "0 0 5", "1 1 6", "0 0 5", "0 0 5", "1 0 −1", "0 0 5"]);
+  });
+
+  // The text of a cell as it is drawn and as it is copied: one plain space between the parts, and not a line for each.
+  test("sheet-history's marked cells read '2 1 40' as drawn and as copied, with single plain spaces", async ({ page, context }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await open(page, "sheet-history");
+    const cells = page.locator(".sheet:not([hidden]) .sheet-table .td.marked");
+    const drawn = await cells.evaluateAll((nodes) => nodes.map((node) => (node as HTMLElement).innerText));
+    expect(drawn).toHaveLength(6 * 12);
+    for (const text of drawn) {
+      expect(text).toMatch(/^(\d|–) \d −?\d+$/);
+    }
+    expect(drawn.slice(0, 6)).toEqual(["0 0 5", "1 1 6", "0 0 5", "0 0 5", "1 0 −1", "0 0 5"]);
+
+    const copy = async () => {
+      await page.keyboard.press("Control+C");
+      return page.evaluate(() => navigator.clipboard.readText());
+    };
+    // Dan's cell of round 1, selected and copied.
+    await cells.nth(4).evaluate((node) => getSelection()!.selectAllChildren(node));
+    expect(await page.evaluate(() => getSelection()!.toString())).toBe("1 0 −1");
+    expect(await copy()).toBe("1 0 −1");
+    // The whole of round 1: its cells are lines, and each marked one is one line.
+    await page.evaluate(() => {
+      const children = Array.from(document.querySelector(".sheet:not([hidden]) .sheet-table")!.children);
+      const range = document.createRange();
+      range.setStartBefore(children[8]);
+      range.setEndAfter(children[15]);
+      getSelection()!.removeAllRanges();
+      getSelection()!.addRange(range);
+    });
+    expect((await copy()).split("\n").filter((line) => line !== "")).toEqual(["1", "1", "0 0 5", "1 1 6", "0 0 5", "0 0 5", "1 0 −1", "0 0 5"]);
   });
 
   // An exact bid has both figures green; a miss has them plain, with a red line struck across the bid, and the score after the round

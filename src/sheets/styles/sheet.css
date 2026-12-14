@@ -308,30 +308,27 @@
   color: var(--muted);
 }
 
-/* A cell with marks, the history's "2 1 40": the marks 0.6 of a figure apart, then a figure's gap and the score, which is
-   right-aligned in a slot as wide as the column's longest, so the rows line up. The group stands where the column's
-   text does. A figure is a ch, the width of the zero, as the desktop spaces by it. */
-.sheet-table .td.marked {
-  display: flex;
+/* A cell with marks, the history's "2 1 40": the marks 0.6 of a figure apart, then a figure's gap before the score. A figure
+   is a ch, the width of the zero, as the desktop spaces by it. Each gap is a box that keeps its space: the space is drawn
+   and copied, and the box, not the face's space, gives the gap its width. */
+.sheet-table .mark,
+.sheet-table .slot,
+.sheet-table .gap {
+  display: inline-block;
 }
 
-.sheet-table .td.marked.center {
-  justify-content: center;
+.sheet-table .gap {
+  width: 0.6ch;
+  white-space: pre;
 }
 
-.sheet-table .td.marked.right {
-  justify-content: flex-end;
+.sheet-table .gap.before-slot {
+  width: 1ch;
 }
 
-.sheet-table .mark + .mark {
-  margin-left: 0.6ch;
-}
-
-/* The longest score of the column, drawn with no height and unseen, gives every slot its width in the same figures as
-   the score. */
+/* The scores stand right-aligned in a slot as wide as the column's longest, so that the marks of every row line up. The
+   slot takes that width from the longest score, drawn with no height and unseen. */
 .sheet-table .slot {
-  flex: none;
-  margin-left: 1ch;
   text-align: right;
 }
 

@@ -91,8 +91,7 @@ export interface Cell {
   // Plain text before and after the text, which alone has the tone: "34 +6 → 40".
   lead?: string;
   tail?: string;
-  // Marks before the text, which then stands right-aligned in a slot as wide as its column's longest: "2 1 40".
-  // A marked cell has no lead or tail.
+  // Marks before the text: "2 1 40". A marked cell has no lead or tail.
   marks?: Mark[];
   // A cell of a row that is taller than one line of figures.
   tall?: boolean;
@@ -182,8 +181,8 @@ export class SheetTable {
 
   // The dialog gives the table its columns' natural width, as the desktop's SheetTable::naturalWidth adds it
   // up: the widest cell or whole heading of each, and COLUMN_AIR more. Where the sheet has less room, nothing
-  // is cut while the whole headings fit; then the headings that elide give way, then all of them, and past
-  // that the table scrolls.
+  // is cut while the whole headings fit; under a mouse the headings that elide then give way, then all of them,
+  // and past that the table scrolls, as it does at once under a finger.
   settle(): void {
     const table = this.element;
     const sheet = table.closest<HTMLElement>(".sheet");
@@ -278,8 +277,7 @@ function alignClass(column: Column | undefined): string {
   return column === undefined || column.align === "left" ? "" : column.align;
 }
 
-// The longest score of each column that has marked cells, as the text that gives its slot its width: the scores stand
-// right-aligned in a slot as wide as it, so that the marks of every row line up.
+// The longest score of each column that has marked cells, as the text its slots take their width from.
 function slotsOf(fields: TableFields): string[] {
   const slots = fields.columns.map(() => "");
   for (const row of fields.rows) {
@@ -334,14 +332,17 @@ function cellFor(cell: Cell, column: Column | undefined, first: boolean, slot: s
   return node;
 }
 
-// The marks and then the text, a space between the parts for a reader or a test that takes the cell's text; the
-// stylesheet spaces them by the figure, and a space between flex items is not drawn.
+// The marks and then the text, a space between the parts, so that the copied text reads "2 1 40".
 function markedCell(classes: string, cell: Cell, tone: Tone | undefined, slot: string): HTMLElement {
   const parts: Child[] = [];
-  for (const mark of cell.marks ?? []) {
+  const marks = cell.marks ?? [];
+  marks.forEach((mark, at) => {
     const markTone = mark.tone === undefined || mark.tone === "plain" ? "" : ` ${mark.tone}`;
-    parts.push(el("span", { class: `mark${markTone}${mark.struck === true ? " struck" : ""}`, text: mark.text }), " ");
-  }
+    parts.push(
+      el("span", { class: `mark${markTone}${mark.struck === true ? " struck" : ""}`, text: mark.text }),
+      el("span", { class: at === marks.length - 1 ? "gap before-slot" : "gap", text: " " }),
+    );
+  });
   parts.push(el("span", { class: tone === undefined ? "slot" : `slot ${tone}`, data: { slot }, text: cell.text }));
   return el("div", { class: classes }, ...parts);
 }

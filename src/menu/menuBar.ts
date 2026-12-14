@@ -5,9 +5,9 @@ import { canExit } from "../play/sheets";
 import type { MenuShortcut } from "../play/keys";
 import type { StoreState } from "../play/store";
 
-// The menu bar, src/ui/MenuBar.cpp: New Game, Settings and Rules at the left and Exit at the right,
-// 46 pixels high in screen pixels, never scaled with the table. The desktop's View menu, which holds
-// its log and its card art, is the developer's, and a page has none.
+// The menu bar, drawn as the desktop's src/ui/MenuBar.cpp, 46 pixels high in screen pixels and never
+// scaled with the table, with src/ui/WindowMenus.cpp's items but Exit for Quit: here it pauses or
+// leaves the table. The desktop's View menu, its log and card art, is the developer's; a page has none.
 
 export interface MenuState {
   newGame: boolean;

@@ -156,6 +156,12 @@ export class AboutSheet implements Sheet {
   }
 
   private ask(asking: boolean, focus = true): void {
+    // The buttons may be what sets the sheet's width, so it keeps that width while the question stands in their place.
+    if (asking) {
+      this.element.style.setProperty("--held", `${this.element.getBoundingClientRect().width}px`);
+    } else {
+      this.element.style.removeProperty("--held");
+    }
     this.confirm.hidden = !asking;
     this.choices.hidden = asking;
     if (focus) {

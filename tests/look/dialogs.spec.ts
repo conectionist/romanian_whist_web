@@ -95,6 +95,37 @@ async function measure(page: Page): Promise<Measured> {
 const middle = (line: { left: number; right: number }) => (line.left + line.right) / 2;
 const first = (lines: Line[], role: string) => lines.find((line) => line.role === role);
 
+// What the desktop's SheetTable::naturalWidth adds up, read from the table's own text: each column as wide as its
+// widest cell or its whole heading, and 16 more.
+async function table(page: Page) {
+  return page.evaluate(() => {
+    const node = document.querySelector<HTMLElement>(".sheet:not([hidden]) .sheet-table")!;
+    const columns = Number(node.style.getPropertyValue("--columns"));
+    const words = (cell: Element) => {
+      const range = document.createRange();
+      range.selectNodeContents(cell);
+      return range.getBoundingClientRect().width;
+    };
+    const need: number[] = Array.from({ length: columns }, () => 0);
+    const cells = Array.from(node.children).filter((cell) => !cell.classList.contains("span"));
+    cells.forEach((cell, at) => {
+      need[at % columns] = Math.max(need[at % columns], words(cell) + 16);
+    });
+    const widths = cells.slice(0, columns).map((cell) => cell.getBoundingClientRect().width);
+    return {
+      natural: need.reduce((sum, width) => sum + width + 16, 0),
+      set: parseFloat(node.style.getPropertyValue("--natural")),
+      width: node.getBoundingClientRect().width,
+      left: node.getBoundingClientRect().left,
+      need,
+      widths,
+      cut: cells.filter((cell) => cell.classList.contains("td") && cell.scrollWidth > cell.clientWidth).map((cell) => cell.textContent),
+      headingsCut: cells.slice(0, columns).filter((cell) => cell.scrollWidth > cell.clientWidth).map((cell) => cell.textContent),
+      classes: node.className,
+    };
+  });
+}
+
 test.describe("the dialogs at 1920 by 1034 under a mouse", () => {
   test.use({ viewport: { width: 1920, height: 1034 }, hasTouch: false, isMobile: false });
 
@@ -124,12 +155,25 @@ test.describe("the dialogs at 1920 by 1034 under a mouse", () => {
     });
   }
 
-  for (const name of ["sheet-rules", "sheet-new-game", "sheet-online", "sheet-create-table", "sheet-lobby"]) {
+  for (const name of ["sheet-rules", "sheet-new-game", "sheet-online", "sheet-create-table", "sheet-lobby", "sheet-scores"]) {
     test(`${name} keeps the full 720`, async ({ page }) => {
       await open(page, name);
       expect((await measure(page)).width).toBe(720);
     });
   }
+
+  test("the scores' tabs, in the dialog a phone turned upright makes of them, each keep to one line", async ({ page }) => {
+    await open(page, "sheet-scores");
+    const lines = await page.locator(".sheet:not([hidden]) .sheet-tab").evaluateAll((tabs) =>
+      tabs.map((tab) => {
+        const range = document.createRange();
+        range.selectNodeContents(tab);
+        return new Set(Array.from(range.getClientRects()).map((box) => Math.round(box.top))).size;
+      }),
+    );
+    expect(lines.length).toBeGreaterThan(1);
+    expect(new Set(lines)).toEqual(new Set([1]));
+  });
 
   for (const name of ["sheet-round", "sheet-history", "sheet-game-over", "sheet-last-trick", "sheet-pause", "sheet-settings", "sheet-rules", "sheet-about", "sheet-new-game", "sheet-online", "sheet-create-table", "sheet-lobby"]) {
     test(`${name} has its title in the middle`, async ({ page }) => {
@@ -201,37 +245,6 @@ test.describe("the dialogs at 1920 by 1034 under a mouse", () => {
     expect(row.right).toBeCloseTo(sheet.contentRight, 0);
   });
 
-  // What the desktop's SheetTable::naturalWidth adds up, read from the page's own text: each column as wide as its
-  // widest cell or its whole heading, and 16 more.
-  async function table(page: Page) {
-    return page.evaluate(() => {
-      const node = document.querySelector<HTMLElement>(".sheet:not([hidden]) .sheet-table")!;
-      const columns = Number(node.style.getPropertyValue("--columns"));
-      const words = (cell: Element) => {
-        const range = document.createRange();
-        range.selectNodeContents(cell);
-        return range.getBoundingClientRect().width;
-      };
-      const need: number[] = Array.from({ length: columns }, () => 0);
-      const cells = Array.from(node.children).filter((cell) => !cell.classList.contains("span"));
-      cells.forEach((cell, at) => {
-        need[at % columns] = Math.max(need[at % columns], words(cell) + 16);
-      });
-      const widths = cells.slice(0, columns).map((cell) => cell.getBoundingClientRect().width);
-      return {
-        natural: need.reduce((sum, width) => sum + width + 16, 0),
-        set: parseFloat(node.style.getPropertyValue("--natural")),
-        width: node.getBoundingClientRect().width,
-        left: node.getBoundingClientRect().left,
-        need,
-        widths,
-        cut: cells.filter((cell) => cell.classList.contains("td") && cell.scrollWidth > cell.clientWidth).map((cell) => cell.textContent),
-        headingsCut: cells.slice(0, columns).filter((cell) => cell.scrollWidth > cell.clientWidth).map((cell) => cell.textContent),
-        classes: node.className,
-      };
-    });
-  }
-
   for (const name of ["sheet-round", "sheet-game-over", "sheet-history", "sheet-history-5"]) {
     test(`${name}'s table is its columns' words and 16 a column wide, shared out equally, with nothing cut`, async ({ page }) => {
       await open(page, name);
@@ -245,6 +258,7 @@ test.describe("the dialogs at 1920 by 1034 under a mouse", () => {
       expect(found.left).toBeGreaterThanOrEqual(sheet.contentLeft - 0.5);
       // The columns that were given more than their words all have the same share.
       const shares = found.widths.filter((width, at) => width > found.need[at] + 1.5);
+      expect(shares.length, "some column is given more than its words").toBeGreaterThan(0);
       expect(Math.max(...shares) - Math.min(...shares)).toBeLessThanOrEqual(1);
       expect(found.cut).toEqual([]);
       expect(found.headingsCut).toEqual([]);
@@ -264,6 +278,81 @@ test.describe("the dialogs at 1920 by 1034 under a mouse", () => {
     // Round and Cards are not names, and keep their words.
     const kept = await page.locator(".sheet:not([hidden]) .sheet-table .th:not(.elide)").evaluateAll((nodes) => nodes.map((node) => node.scrollWidth <= node.clientWidth));
     expect(kept).toEqual([true, true]);
+  });
+
+  // Forget puts its question where the buttons were. The question is as wide as the sheet is, and the sheet does not
+  // jump when it comes up.
+  for (const language of ["en", "ro"]) {
+    test(`the about sheet keeps its width and place when Forget asks its question, in ${language}`, async ({ page }) => {
+      await open(page, "sheet-about", language);
+      const before = await measure(page);
+      await page.locator('.sheet:not([hidden]) [data-action="forget"]').click();
+      await expect(page.locator(".sheet:not([hidden]) .about-confirm")).toBeVisible();
+      const after = await measure(page);
+      expect(after.width).toBe(before.width);
+      expect(after.left).toBe(before.left);
+      const asked = await page.locator(".sheet:not([hidden]) .about-confirm").evaluate((row) => {
+        const at = row.getBoundingClientRect();
+        return {
+          buttons: Array.from(row.querySelectorAll(".sheet-btn")).map((button) => ({ left: button.getBoundingClientRect().left, right: button.getBoundingClientRect().right })),
+          left: at.left,
+          right: at.right,
+          cut: row.scrollWidth > row.clientWidth,
+        };
+      });
+      expect(asked.buttons).toHaveLength(2);
+      for (const button of asked.buttons) {
+        expect(button.left).toBeGreaterThanOrEqual(after.contentLeft - 0.5);
+        expect(button.right).toBeLessThanOrEqual(after.contentRight + 0.5);
+      }
+      expect(asked.cut).toBe(false);
+    });
+  }
+
+  // The round's hold line counts seconds down. However long its names, it wraps in the sheet and the sheet is as wide as
+  // it is without the line, so a second more or less never moves it.
+  test("the round sheet's hold line never sets the sheet's width, whatever it says", async ({ page }) => {
+    await open(page, "sheet-round");
+    const widthWith = async (text: string) => {
+      await page.locator(".sheet:not([hidden]) .hold").evaluate((line, said) => {
+        line.textContent = said;
+        (line as HTMLElement).hidden = said === "";
+      }, text);
+      return (await measure(page)).width;
+    };
+    const without = await widthWith("");
+    const names = "Alexandrina-Maria, Constantin-Mihai, Gheorghița Elena, Bogdănescu Radu and Ecaterina Ioana";
+    expect(await widthWith(`Waiting for ${names}: 23 s`)).toBe(without);
+    expect(await widthWith(`Waiting for ${names}: 9 s`)).toBe(without);
+  });
+});
+
+// A window with less room than the table's natural width, though not less than its words.
+test.describe("a dialog narrower than its table's natural width, under a mouse", () => {
+  test.use({ viewport: { width: 660, height: 1034 }, hasTouch: false, isMobile: false });
+
+  test("sheet-history shortens no heading while its whole headings fit", async ({ page }) => {
+    await open(page, "sheet-history");
+    const found = await table(page);
+    const room = await page.locator(".sheet:not([hidden]) .sheet-table").evaluate((node) => node.clientWidth);
+    expect(found.set, "the table's natural width is more than its room").toBeGreaterThan(room);
+    expect(found.classes).not.toMatch(/squeezed|tight/);
+    expect(found.headingsCut).toEqual([]);
+    expect(found.cut).toEqual([]);
+    const scrolls = await page.locator(".sheet:not([hidden]) .sheet-table").evaluate((node) => node.scrollWidth > node.clientWidth);
+    expect(scrolls).toBe(false);
+  });
+});
+
+test.describe("a dialog narrower than its table's words, under a mouse", () => {
+  test.use({ viewport: { width: 600, height: 1034 }, hasTouch: false, isMobile: false });
+
+  test("sheet-history shortens the names' headings, and no cell", async ({ page }) => {
+    await open(page, "sheet-history");
+    const found = await table(page);
+    expect(found.classes).toContain("squeezed");
+    expect(found.headingsCut).not.toHaveLength(0);
+    expect(found.cut).toEqual([]);
   });
 });
 
@@ -312,3 +401,81 @@ for (const language of ["en", "ro"]) {
     }
   });
 }
+
+// A table wider than its sheet scrolls sideways, and what the reader did to it stays when the window changes.
+test.describe("a history that scrolls sideways at 390 by 844 under a finger", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+
+  const TABLE = ".sheet:not([hidden]) .sheet-table";
+
+  // The sheet is placed again, and its tables measured again, whenever the window changes size: the phone's address bar
+  // showing or hiding is one.
+  test("keeps where it was scrolled to when the window is a little taller or shorter", async ({ page }) => {
+    await open(page, "sheet-history");
+    const scrolled = await page.locator(TABLE).evaluate((node) => {
+      node.scrollLeft = 120;
+      return { left: node.scrollLeft, room: node.scrollWidth - node.clientWidth };
+    });
+    expect(scrolled.room, "the table scrolls sideways").toBeGreaterThan(120);
+    expect(scrolled.left).toBe(120);
+    for (const height of [800, 880]) {
+      const top = await page.locator(".sheet:not([hidden])").evaluate((node) => node.getBoundingClientRect().top);
+      await page.setViewportSize({ width: 390, height });
+      // The sheet stands in the middle, so it has been placed, and its table measured, once its top has moved.
+      await expect.poll(() => page.locator(".sheet:not([hidden])").evaluate((node) => node.getBoundingClientRect().top)).not.toBe(top);
+      expect(await page.locator(TABLE).evaluate((node) => node.scrollLeft), `at ${height} high`).toBe(120);
+    }
+  });
+
+  // A note under the rows asks nothing of the columns, so measuring them leaves it out and the sheet is shorter for a moment.
+  test("keeps where its sheet was scrolled down to, with a note under the rows, when the window is a little taller or shorter", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 500 });
+    await open(page, "sheet-history");
+    const sheet = page.locator(".sheet:not([hidden])");
+    const scrolled = await sheet.evaluate((node) => {
+      const note = document.createElement("div");
+      note.className = "td span";
+      note.textContent = "A long note, and then some more words after it. ".repeat(40);
+      node.querySelector(".sheet-table")!.append(note);
+      node.scrollTop = node.scrollHeight;
+      return { top: node.scrollTop };
+    });
+    expect(scrolled.top, "the sheet is scrolled to its foot").toBeGreaterThan(300);
+    const height = await sheet.evaluate((node) => node.getBoundingClientRect().height);
+    await page.setViewportSize({ width: 390, height: 480 });
+    // A sheet taller than the window is as tall as the window less 32, so it has been placed once that has changed.
+    await expect.poll(() => sheet.evaluate((node) => node.getBoundingClientRect().height)).not.toBe(height);
+    expect(await sheet.evaluate((node) => node.scrollTop)).toBe(scrolled.top);
+  });
+
+  test("is a stop of the keyboard, named by the sheet's title, and the arrow keys scroll it", async ({ page }) => {
+    await open(page, "sheet-history");
+    const node = page.locator(TABLE);
+    await expect(node).toHaveAttribute("tabindex", "0");
+    await expect(node).toHaveAttribute("role", "region");
+    await expect(node).toHaveAttribute("aria-labelledby", "sheet-history-title");
+    await expect(page.locator("#sheet-history-title")).toHaveCount(1);
+    await page.locator('.sheet:not([hidden]) [data-action="close"]').focus();
+    await page.keyboard.press("Shift+Tab");
+    await expect(node).toBeFocused();
+    const ring = await node.evaluate((table) => ({ visible: table.matches(":focus-visible"), style: getComputedStyle(table).outlineStyle }));
+    expect(ring).toEqual({ visible: true, style: "solid" });
+    expect(await node.evaluate((table) => table.scrollLeft)).toBe(0);
+    await page.keyboard.press("ArrowRight");
+    await expect.poll(() => node.evaluate((table) => table.scrollLeft)).toBeGreaterThan(0);
+  });
+});
+
+test.describe("a history that stops scrolling sideways, under a mouse", () => {
+  test.use({ viewport: { width: 480, height: 900 }, hasTouch: false, isMobile: false });
+
+  test("is a stop of the keyboard only while it scrolls", async ({ page }) => {
+    await open(page, "sheet-history");
+    const node = page.locator(".sheet:not([hidden]) .sheet-table");
+    await expect(node).toHaveAttribute("tabindex", "0");
+    await page.setViewportSize({ width: 1920, height: 1034 });
+    await expect(node).not.toHaveAttribute("tabindex", /.*/);
+    await expect(node).not.toHaveAttribute("role", /.*/);
+    await expect(node).not.toHaveAttribute("aria-labelledby", /.*/);
+  });
+});

@@ -1,11 +1,10 @@
 import { expect, test } from "@playwright/test";
 
-// A sheet is as wide as its content, and its sheet hides what overflows across it: a strip lost to the scroll bar would
-// be cut off without a sign. Headless Chromium hides scroll bars, so they are turned back on for this file; playwright
-// takes the option only at the top of a file.
+// A sheet is as wide as its content, and hides what overflows across it: a strip lost to the scroll bar would be cut off
+// without a sign. Headless Chromium hides scroll bars, so they are turned back on for this file; playwright takes the
+// option only at the top of a file.
 test.use({ launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] } });
 
-// Headless Chromium hides scroll bars, so a sheet that scrolls would show no bar and lose nothing to one.
 test.describe("a sheet that scrolls, with its scroll bar showing", () => {
   test.use({ viewport: { width: 1920, height: 300 }, hasTouch: false, isMobile: false });
 

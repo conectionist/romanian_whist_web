@@ -50,11 +50,13 @@
   user-select: text;
 }
 
-/* The rules and the forms are laid out for the full width of a sheet. */
+/* The rules and the forms are laid out for the full width of a sheet. So are the scores: they open from the scaled
+   table and become a dialog when a phone is turned upright, where a narrower sheet wraps the Last trick tab. */
 .sheet[data-sheet="rules"],
 .sheet.newgame,
 .sheet.online,
-.sheet.lobby {
+.sheet.lobby,
+.sheet.scores {
   width: min(720px, calc(100% - 32px));
 }
 
@@ -111,6 +113,11 @@
 .sheet-note.streak {
   margin-top: 12px;
   white-space: pre-line;
+}
+
+/* The seconds the round waits count down in this line, so it wraps to the sheet's width and never sets it. */
+.sheet[data-placement="dialog"] > .sheet-note.hold {
+  contain: inline-size;
 }
 
 .sheet-label {
@@ -195,9 +202,8 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* In a dialog the table is as wide as SheetTable measures its columns, or the sheet's room if that is more. Its
-   cells and headings keep their words; where the room is less, the headings that elide give way first, then every
-   heading, and last the table scrolls. */
+/* In a dialog the table is as wide as SheetTable measures its columns, or the sheet's room if that is more, and
+   its cells and headings keep their words unless SheetTable lets them shorten. */
 .sheet[data-placement="dialog"] .sheet-table {
   width: var(--natural, auto);
   min-width: 100%;
@@ -208,6 +214,11 @@
 
 .sheet[data-placement="dialog"] .sheet-table :is(.td, .th) {
   min-width: min-content;
+}
+
+.sheet-table[tabindex]:focus-visible {
+  outline: 1px solid var(--gold-bright);
+  outline-offset: 2px;
 }
 
 .sheet[data-placement="dialog"] .sheet-table.squeezed .th.elide,
@@ -444,6 +455,16 @@ a.sheet-btn {
 .about-confirm {
   align-items: center;
   flex-wrap: wrap;
+}
+
+/* The question wraps to the width of the sheet, and the sheet keeps the width it had, so it does not jump when the
+   question comes up. */
+.sheet[data-placement="dialog"] .about-confirm {
+  contain: inline-size;
+}
+
+.sheet[data-placement="dialog"].about-sheet {
+  min-width: min(var(--held, 0px), calc(100% - 32px));
 }
 
 .about-confirm-text {

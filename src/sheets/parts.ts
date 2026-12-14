@@ -152,14 +152,31 @@ export class SheetTable {
   }
 
   // The dialog gives the table its columns' natural width, as the desktop's SheetTable::naturalWidth adds it
-  // up: the widest cell or whole heading of each, and COLUMN_AIR more. Where the sheet has less room, the
-  // headings that elide give way first, then all of them, and past that the table scrolls.
+  // up: the widest cell or whole heading of each, and COLUMN_AIR more. Where the sheet has less room, nothing
+  // is cut while the whole headings fit; then the headings that elide give way, then all of them, and past
+  // that the table scrolls.
   settle(): void {
     const table = this.element;
     const sheet = table.closest<HTMLElement>(".sheet");
-    if (sheet?.dataset.placement !== "dialog" || table.getClientRects().length === 0) {
+    if (sheet === null || table.getClientRects().length === 0) {
       return;
     }
+    if (sheet.dataset.placement !== "dialog") {
+      this.reach(sheet, false);
+      return;
+    }
+    // Each shape the table is laid out in on the way can be shorter than where it was scrolled to, and the
+    // browser keeps the scroll within it.
+    const { scrollLeft } = table;
+    const { scrollTop } = sheet;
+    this.fit();
+    table.scrollLeft = scrollLeft;
+    sheet.scrollTop = scrollTop;
+    this.reach(sheet, table.scrollWidth > table.clientWidth);
+  }
+
+  private fit(): void {
+    const table = this.element;
     table.classList.add("measuring");
     const tracks = getComputedStyle(table).gridTemplateColumns.split(" ").map(parseFloat).filter(Number.isFinite);
     table.classList.remove("measuring");
@@ -167,7 +184,7 @@ export class SheetTable {
     table.style.setProperty("--natural", `${natural}px`);
 
     table.classList.remove("squeezed", "tight");
-    if (table.offsetWidth >= natural) {
+    if (table.offsetWidth >= natural || table.scrollWidth <= table.clientWidth) {
       return;
     }
     for (const give of ["squeezed", "tight"]) {
@@ -177,6 +194,22 @@ export class SheetTable {
       }
     }
     table.classList.remove("squeezed", "tight");
+  }
+
+  // A table that scrolls sideways is a stop of its own, so the keyboard can scroll it and a screen reader
+  // names it by the sheet's title.
+  private reach(sheet: HTMLElement, scrolls: boolean): void {
+    const table = this.element;
+    const title = sheet.getAttribute("aria-labelledby");
+    if (scrolls && title !== null) {
+      table.setAttribute("tabindex", "0");
+      table.setAttribute("role", "region");
+      table.setAttribute("aria-labelledby", title);
+    } else {
+      table.removeAttribute("tabindex");
+      table.removeAttribute("role");
+      table.removeAttribute("aria-labelledby");
+    }
   }
 }
 

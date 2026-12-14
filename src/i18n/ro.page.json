@@ -3,11 +3,6 @@
   "entries": [
     {
       "context": "NewGameDialog",
-      "source": "Cancel",
-      "translation": "Anulează"
-    },
-    {
-      "context": "NewGameDialog",
       "source": "Gender",
       "translation": "Gen"
     },
@@ -1109,6 +1104,163 @@
         "Au mai rămas %n secunde.",
         "Au mai rămas %n de secunde."
       ]
+    },
+    {
+      "context": "scoreboard",
+      "source": "1 card dealt",
+      "translation": "1 carte împărțită"
+    },
+    {
+      "context": "scoreboard",
+      "source": "%1 cards dealt",
+      "translation": "%1 cărți împărțite"
+    },
+    {
+      "context": "scoreboard",
+      "source": "Bids so far: %1 of %2 trick",
+      "translation": "Licitate până acum: %1 din %2 mână"
+    },
+    {
+      "context": "scoreboard",
+      "source": "Bids so far: %1 of %2 tricks",
+      "translation": "Licitate până acum: %1 din %2 mâini"
+    },
+    {
+      "context": "scoreboard",
+      "source": "Bids total %1 for %2 trick: over by %3",
+      "translation": "S-a licitat %1 (cu %3 peste)"
+    },
+    {
+      "context": "scoreboard",
+      "source": "Bids total %1 for %2 tricks: over by %3",
+      "translation": "S-a licitat %1 (cu %3 peste)"
+    },
+    {
+      "context": "scoreboard",
+      "source": "Bids total %1 for %2 trick: under by %3",
+      "translation": "S-a licitat %1 (cu %3 sub)"
+    },
+    {
+      "context": "scoreboard",
+      "source": "Bids total %1 for %2 tricks: under by %3",
+      "translation": "S-a licitat %1 (cu %3 sub)"
+    },
+    {
+      "context": "scoreboard",
+      "source": "Bids total %1 for %2 trick",
+      "translation": "S-a licitat %1"
+    },
+    {
+      "context": "scoreboard",
+      "source": "Bids total %1 for %2 tricks",
+      "translation": "S-a licitat %1"
+    },
+    {
+      "context": "scoreboard",
+      "source": "Trump",
+      "translation": "Atu"
+    },
+    {
+      "context": "scoreboard",
+      "source": "None this round",
+      "translation": "Niciunul în această rundă"
+    },
+    {
+      "context": "SeatItem",
+      "source": "Taken/Bid: %1/%2",
+      "translation": "Făcut/Lic.: %1/%2"
+    },
+    {
+      "context": "SeatItem",
+      "source": "No bid yet",
+      "translation": "Fără licitație"
+    },
+    {
+      "context": "bidstrip",
+      "source": "%1 bid so far, totalling %2 of %3 trick.",
+      "translation": "Licitații până acum: %1, în total %2 din %3 mână."
+    },
+    {
+      "context": "bidstrip",
+      "source": "%1 bid so far, totalling %2 of %3 tricks.",
+      "translation": "Licitații până acum: %1, în total %2 din %3 mâini."
+    },
+    {
+      "context": "bidstrip",
+      "source": "You bid last. %1 would make the bids add up to %2, and somebody has to be wrong.",
+      "comment": "about you, a man",
+      "translation": "Licitezi ultimul. Cu %1, licitațiile ar face %2 și cineva trebuie să se pârlească."
+    },
+    {
+      "context": "bidstrip",
+      "source": "You bid last. %1 would make the bids add up to %2, and somebody has to be wrong.",
+      "comment": "about you, a woman",
+      "translation": "Licitezi ultima. Cu %1, licitațiile ar face %2 și cineva trebuie să se pârlească."
+    },
+    {
+      "context": "roundsheet",
+      "source": "Trump %1",
+      "translation": "Atu %1"
+    },
+    {
+      "context": "roundsheet",
+      "source": "No trump",
+      "translation": "Fără atu"
+    },
+    {
+      "context": "roundsheet",
+      "source": "%1 · exact bid scores 5 + bid, a miss loses the difference",
+      "translation": "%1 · licitația exactă aduce 5 + licitația, greșeala pierde diferența"
+    },
+    {
+      "context": "roundsheet",
+      "source": "%1 → %2",
+      "translation": "%1 → %2"
+    },
+    {
+      "context": "roundsheet",
+      "source": "Round",
+      "translation": "Runda"
+    },
+    {
+      "context": "roundsheet",
+      "source": "Total",
+      "translation": "Total"
+    },
+    {
+      "context": "historysheet",
+      "source": "Score per round, then taken/bid",
+      "translation": "Punctajul pe rundă, apoi făcute/licitate"
+    },
+    {
+      "context": "historysheet",
+      "source": "Total",
+      "translation": "Total"
+    },
+    {
+      "context": "rulessheet",
+      "source": "Rules at a glance",
+      "translation": "Regulile pe scurt"
+    },
+    {
+      "context": "rulessheet",
+      "source": "In a Forehead round you see everyone's card but your own while you bid.",
+      "translation": "Când se joacă Fruntea, vezi cartea fiecăruia, în afară de a ta, cât timp licitezi."
+    },
+    {
+      "context": "rulessheet",
+      "source": "In a Hidden round nobody sees their card until the bidding is done.",
+      "translation": "Când se joacă Neveul, nimeni nu își vede cartea până la sfârșitul licitației."
+    },
+    {
+      "context": "rulessheet",
+      "source": "Follow suit if you can, otherwise trump if you can. You never have to overtrump.",
+      "translation": "Pui din culoarea de jos dacă poți, altfel pui atu dacă poți. Nu ești obligat să pui un atu mai mare."
+    },
+    {
+      "context": "WindowMenus",
+      "source": "Exit",
+      "translation": "Ieșire"
     }
   ]
 }

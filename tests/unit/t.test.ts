@@ -90,7 +90,7 @@ describe("t in Romanian", () => {
 
   it("gives a translation its arguments by the numbers of the source, so it may leave one out", () => {
     setLanguage("ro");
-    expect(t("scoreboard", "Bids total %1 for %2 tricks: over by %3", ["9", "8", "1"])).toBe("S-a licitat 9 (cu 1 peste)");
+    expect(t("roundpanel", "Bids total %1 for %2 tricks: over by %3", ["9", "8", "1"])).toBe("S-a licitat 9 (cu 1 peste)");
   });
 
   it("is English again once the language is", () => {

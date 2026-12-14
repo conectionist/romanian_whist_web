@@ -49,10 +49,10 @@ export class MenuBar {
   private readonly items: Item[];
 
   constructor(actions: MenuActions) {
-    const newGame = itemFor("newGame", t("MainWindow", "New Game"), "new-game", "new-game", "Alt+N");
-    const settings = itemFor("settings", t("MainWindow", "Settings"), "settings", "settings", "Alt+S");
-    const rules = itemFor("rules", t("MainWindow", "Rules"), "rules", "rules", "Alt+R");
-    const exit = itemFor("exit", t("MainWindow", "Exit"), "exit", "exit", "Alt+X");
+    const newGame = itemFor("newGame", t("WindowMenus", "New Game"), "new-game", "new-game", "Alt+N");
+    const settings = itemFor("settings", t("WindowMenus", "Settings"), "settings", "settings", "Alt+S");
+    const rules = itemFor("rules", t("WindowMenus", "Rules"), "rules", "rules", "Alt+R");
+    const exit = itemFor("exit", t("WindowMenus", "Exit"), "exit", "exit", "Alt+X");
     exit.node.classList.add("far");
     newGame.node.addEventListener("click", () => actions.newGame());
     settings.node.addEventListener("click", () => actions.settings());

@@ -346,7 +346,7 @@ for (const [width, height] of SIZES) {
           );
           expect(cut).toEqual([]);
           const headings = await sheet.locator(".sheet-table .th").allTextContents();
-          expect(headings.slice(0, 2)).toEqual(language === "en" ? ["Round", "Cards"] : ["Runda", "Cărți"]);
+          expect(headings.slice(0, 2)).toEqual(language === "en" ? ["Round", "Cards"] : ["Runda", "Joc de"]);
           expect(headings.slice(2).every((each) => each.length > 1)).toBe(true);
 
           // The last column can be reached, and the page's own width is the window's.

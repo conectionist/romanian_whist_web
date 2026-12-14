@@ -27,9 +27,9 @@ describe("the desktop's translation as tools/import_ts.py writes it", () => {
     expect(desktop.language).toBe("ro");
   });
 
-  it("holds the 211 translated strings, 8 of them with plural forms", () => {
-    expect(entries).toHaveLength(211);
-    expect(entries.filter((entry) => entry.forms !== undefined)).toHaveLength(8);
+  it("holds the 406 translated strings, 9 of them with plural forms", () => {
+    expect(entries).toHaveLength(406);
+    expect(entries.filter((entry) => entry.forms !== undefined)).toHaveLength(9);
   });
 
   it("keeps the three forms of a plural, in Qt's order, and no single translation beside them", () => {

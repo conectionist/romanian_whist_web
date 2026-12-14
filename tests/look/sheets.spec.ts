@@ -14,6 +14,7 @@ type Placement = "side" | "bottom" | "page";
 // the online game's is the same list with its own words.
 const SHEETS: readonly (readonly [string, Placement])[] = [
   ["sheet-round", "bottom"],
+  ["sheet-round-long", "bottom"],
   ["sheet-game-over", "bottom"],
   ["sheet-settings", "bottom"],
   ["sheet-rules", "bottom"],
@@ -148,6 +149,47 @@ for (const [width, height] of SIZES) {
       expect(inBar[0]).toBe("page-back");
       expect(inBar[1]).toBe("sheet-title");
       await expect(sheet.locator('.page-bar [data-action="create"]')).toHaveCount(1);
+    });
+
+    // A phone's sheet has a width a name cannot widen, and a finger cannot hover for a tooltip: the names' column is as wide
+    // as the longest name, and the rest is shared.
+    test("the round results show the longest name whole, ending before the Bid column's text", async ({ page }) => {
+      await open(page, "sheet-round-long", "en");
+      const scale = await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector(".window")!).getPropertyValue("--scale")));
+      const rows = await page.locator(".sheet:not([hidden]) .sheet-table").evaluate((table) => {
+        const columns = Number((table as HTMLElement).style.getPropertyValue("--columns"));
+        const words = (node: Element) => {
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          return range.getBoundingClientRect();
+        };
+        const cells = Array.from(table.querySelectorAll(".td"));
+        return Array.from({ length: cells.length / columns }, (_, row) => {
+          const name = cells[row * columns];
+          const bid = cells[row * columns + 1];
+          return {
+            text: name.textContent,
+            width: name.getBoundingClientRect().width,
+            right: words(name).right,
+            wordsWidth: words(name).width,
+            cut: name.scrollWidth > name.clientWidth,
+            title: name.getAttribute("title"),
+            cellRight: name.getBoundingClientRect().right,
+            bidLeft: words(bid).left,
+          };
+        });
+      });
+      expect(rows.map((row) => row.text)).toEqual(["Alexandru-Constantin", "Ana", "Bogdan", "Mălina-Ioana Popa", "Dan", "Elena"]);
+      for (const row of rows) {
+        expect(row.cut, `${row.text} is cut`).toBe(false);
+        expect(row.title, `${row.text} has a tooltip`).toBeNull();
+        expect(row.right, `${row.text} ends in its own cell`).toBeLessThanOrEqual(row.cellRight + 0.5);
+        expect(row.right, `${row.text} ends before the Bid`).toBeLessThanOrEqual(row.bidLeft);
+      }
+      // More than the 134 a mouse's dialog leaves a name, in the sheet's own units, and a sheet that does not scroll sideways for it.
+      expect(rows[0].wordsWidth / scale).toBeGreaterThan(134);
+      expect(rows[0].width).toBeGreaterThanOrEqual(rows[0].wordsWidth + 16 * scale - 0.5);
+      expect(await page.locator(".sheet:not([hidden])").evaluate((sheet) => sheet.scrollWidth <= sheet.clientWidth)).toBe(true);
     });
 
     test("the table under a sheet takes no touch: the dim over it catches it", async ({ page }) => {

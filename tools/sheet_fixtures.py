@@ -238,6 +238,11 @@ def main():
     write('sheet-pause', fixture('sheet-pause.png', state(), sheet='pause'))
     write('sheet-round', fixture('sheet-round.png', state(
         history=[round_result()], held={'round': 9, 'waitingFor': [0], 'deadline': None})))
+    # The round results with long names: your own of the longest length a player may have, in bold, which is more
+    # than the names' column holds, and one of seventeen letters that still fits it.
+    write('sheet-round-long', fixture('sheet-round-long.png', fewer(state(
+        history=[round_result()], held={'round': 9, 'waitingFor': [0], 'deadline': None}), 6, [
+        'Alexandru-Constantin', 'Ana', 'Bogdan', 'Mălina-Ioana Popa', 'Dan', 'Elena'])))
     write('sheet-game-over', fixture('sheet-game-over.png', state(), messages=[
         {'type': 'game', 'seq': 1, 'game': 1, 'snapshot': None,
          'event': {'kind': 'gameOver', 'standings': final, 'winners': winners}}]))

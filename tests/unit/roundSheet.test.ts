@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { RoundResult, RoundSeatResult } from "../../src/net/protocol";
-import { arrowFor, fieldsFor, metaFor, roundScoreFor, streakWarnings, titleFor } from "../../src/sheets/roundSheet";
+import { fieldsFor, resultFor, roundScoreFor, streakWarnings, titleFor } from "../../src/sheets/roundSheet";
 import { seatingOf } from "../../src/sheets/seating";
-import { sheetNumber } from "../../src/sheets/parts";
+import { sheetNumber, type Cell } from "../../src/sheets/parts";
 import { roundOf, storeFor } from "./support/sheetState";
 
 const seating = seatingOf(storeFor("sheet-round").state);
@@ -29,29 +29,21 @@ describe("the round sheet's title", () => {
   });
 });
 
-describe("the line under the title", () => {
-  it("names the trump and how a round is scored", () => {
-    expect(metaFor(roundOf())).toBe("Trump K♥ · exact bid scores 5 + bid, a miss loses the difference");
-  });
-
-  it("says there is no trump in an eight-card round, and names none", () => {
-    const meta = metaFor(with_((result) => { result.trump = null; }));
-    expect(meta.startsWith("No trump")).toBe(true);
-    expect(meta).not.toContain("Trump");
-  });
-});
-
-describe("the total before and after", () => {
-  it("shows both, with the arrow", () => {
-    expect(arrowFor(seatResult(7, 34))).toBe("34 → 41");
-    expect(arrowFor(seatResult(-1, 34))).toBe("34 → 33");
+describe("a seat's result", () => {
+  it("is the total before the round, what the round scored and the total after it", () => {
+    expect(resultFor(seatResult(7, 34))).toEqual({ before: "34", score: "+7", after: "41" });
+    expect(resultFor(seatResult(-1, 34))).toEqual({ before: "34", score: "−1", after: "33" });
   });
 
   it("writes a negative number with the minus sign of the table, which is as wide as a digit", () => {
-    expect(arrowFor(seatResult(5, -3))).toBe("−3 → 2");
-    expect(arrowFor(seatResult(-4, 1))).toBe("1 → −3");
+    expect(resultFor(seatResult(5, -3))).toEqual({ before: "−3", score: "+5", after: "2" });
+    expect(resultFor(seatResult(-4, 1))).toEqual({ before: "1", score: "−4", after: "−3" });
     expect(sheetNumber(-12)).toBe("−12");
     expect(sheetNumber(0)).toBe("0");
+  });
+
+  it("is a plain zero for a round that scored nothing", () => {
+    expect(resultFor(seatResult(0, -2))).toEqual({ before: "−2", score: "0", after: "−2" });
   });
 });
 
@@ -97,30 +89,46 @@ describe("the streak warning", () => {
 
 describe("the round sheet's fields", () => {
   const fields = fieldsFor(roundOf(), seating);
+  const rows = fields.table.rows as Cell[][];
 
-  it("has the five headings of the desktop's table", () => {
-    expect(fields.table.columns.map((column) => column.heading)).toEqual(["Player", "Bid", "Taken", "Round", "Total"]);
-    expect(fields.table.columns.map((column) => column.align)).toEqual(["left", "right", "right", "right", "right"]);
+  it("has the four columns of the desktop's table", () => {
+    expect(fields.table.columns.map((column) => column.heading)).toEqual(["Player", "Bid", "Taken", "Result"]);
+    expect(fields.table.columns.map((column) => column.align)).toEqual(["left", "center", "center", "center"]);
+  });
+
+  it("caps the names' column at 150, and no other", () => {
+    expect(fields.table.columns.map((column) => column.widest)).toEqual([150, undefined, undefined, undefined]);
+  });
+
+  it("has the title, the table and the warnings, and no line of its own under the title", () => {
+    expect(Object.keys(fields).sort()).toEqual(["table", "title", "warnings"]);
   });
 
   it("has a row for every seat, in table order, with your own name in bold", () => {
-    const rows = fields.table.rows as { text: string; strong?: boolean; tone?: string }[][];
     expect(rows.map((row) => row[0].text)).toEqual(["Player", "Ana", "Bogdan", "Cristina", "Dan", "Elena"]);
     expect(rows.map((row) => row[0].strong === true)).toEqual([true, false, false, false, false, false]);
-    expect(rows[0].map((cell) => cell.text)).toEqual(["Player", "1", "1", "+6", "34 → 40"]);
-    expect(rows[1].map((cell) => cell.text)).toEqual(["Ana", "2", "1", "−1", "41 → 40"]);
+    expect(rows[0].map((cell) => cell.text)).toEqual(["Player", "1", "1", "+6"]);
+    expect(rows[1].map((cell) => cell.text)).toEqual(["Ana", "2", "1", "−1"]);
+  });
+
+  it("writes the result as the total before, the round's score and the total after, with a plain arrow between", () => {
+    expect(rows[0][3]).toEqual({ lead: "34 ", text: "+6", tail: " → 40", tone: "good" });
+    expect(rows[1][3]).toEqual({ lead: "41 ", text: "−1", tail: " → 40", tone: "bad" });
   });
 
   it("colours a gain green and a loss red, and a zero neither", () => {
-    const rows = fields.table.rows as { tone?: string }[][];
     expect(rows[0][3].tone).toBe("good");
     expect(rows[1][3].tone).toBe("bad");
-    const zero = fieldsFor(with_((result) => { result.seats[0].roundScore = 0; }), seating).table.rows as { tone?: string }[][];
-    expect(zero[0][3].tone).toBe("plain");
+    const zero = fieldsFor(with_((result) => { result.seats[0].roundScore = 0; }), seating).table.rows as Cell[][];
+    expect(zero[0][3]).toEqual({ lead: "34 ", text: "0", tail: " → 34", tone: "plain" });
+  });
+
+  it("colours only the round's score: the bid and the taken have no tone", () => {
+    expect(rows.flatMap((row) => row.slice(0, 3)).every((cell) => cell.tone === undefined)).toBe(true);
   });
 
   it("writes a dash for a seat that never bid", () => {
-    const none = fieldsFor(with_((result) => { result.seats[2].bet = null; }), seating).table.rows as { text: string }[][];
+    const none = fieldsFor(with_((result) => { result.seats[2].bet = null; }), seating).table.rows as Cell[][];
     expect(none[2][1].text).toBe("–");
   });
 

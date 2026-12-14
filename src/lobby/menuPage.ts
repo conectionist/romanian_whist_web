@@ -65,8 +65,8 @@ export class MenuPage {
   constructor(actions: MenuPageActions) {
     const lines = logoLines();
     const plaque = plaqueFor(lines);
-    const settings = el("button", { class: "menu-foot-btn", attrs: { type: "button" }, data: { menuPage: "settings" } }, icon("settings"), el("span", { text: t("MainWindow", "Settings") }));
-    const rules = el("button", { class: "menu-foot-btn", attrs: { type: "button" }, data: { menuPage: "rules" } }, icon("rules"), el("span", { text: t("MainWindow", "Rules") }));
+    const settings = el("button", { class: "menu-foot-btn", attrs: { type: "button" }, data: { menuPage: "settings" } }, icon("settings"), el("span", { text: t("WindowMenus", "Settings") }));
+    const rules = el("button", { class: "menu-foot-btn", attrs: { type: "button" }, data: { menuPage: "rules" } }, icon("rules"), el("span", { text: t("WindowMenus", "Rules") }));
     const full = fullscreenButton("menu-foot-btn", true);
     full.prepend(icon("fullscreen"));
     settings.addEventListener("click", () => actions.settings());

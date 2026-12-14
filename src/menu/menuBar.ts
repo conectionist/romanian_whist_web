@@ -5,9 +5,9 @@ import { canExit } from "../play/sheets";
 import type { MenuShortcut } from "../play/keys";
 import type { StoreState } from "../play/store";
 
-// The menu bar, src/ui/MenuBar.cpp: New Game, Settings and Rules at the left and Exit at the right,
-// 46 pixels high in screen pixels, never scaled with the table. The desktop's View menu, which holds
-// its log and its card art, is the developer's, and a page has none.
+// The menu bar, drawn as the desktop's src/ui/MenuBar.cpp, 46 pixels high in screen pixels and never
+// scaled with the table, with src/ui/WindowMenus.cpp's items but Exit for Quit: here it pauses or
+// leaves the table. The desktop's View menu, its log and card art, is the developer's; a page has none.
 
 export interface MenuState {
   newGame: boolean;
@@ -49,10 +49,10 @@ export class MenuBar {
   private readonly items: Item[];
 
   constructor(actions: MenuActions) {
-    const newGame = itemFor("newGame", t("MainWindow", "New Game"), "new-game", "new-game", "Alt+N");
-    const settings = itemFor("settings", t("MainWindow", "Settings"), "settings", "settings", "Alt+S");
-    const rules = itemFor("rules", t("MainWindow", "Rules"), "rules", "rules", "Alt+R");
-    const exit = itemFor("exit", t("MainWindow", "Exit"), "exit", "exit", "Alt+X");
+    const newGame = itemFor("newGame", t("WindowMenus", "New Game"), "new-game", "new-game", "Alt+N");
+    const settings = itemFor("settings", t("WindowMenus", "Settings"), "settings", "settings", "Alt+S");
+    const rules = itemFor("rules", t("WindowMenus", "Rules"), "rules", "rules", "Alt+R");
+    const exit = itemFor("exit", t("WindowMenus", "Exit"), "exit", "exit", "Alt+X");
     exit.node.classList.add("far");
     newGame.node.addEventListener("click", () => actions.newGame());
     settings.node.addEventListener("click", () => actions.settings());

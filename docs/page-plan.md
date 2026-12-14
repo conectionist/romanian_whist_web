@@ -293,9 +293,9 @@ Paths are in the desktop repository.
 
 - **`t(context, source, args)` mirrors Qt's `translate()`**, so strings ported from the desktop
   client keep their wording.
-- **One import tool.** `tools/import_ts.py` turns `i18n/romanian_whist_desktop_ro_RO.ts` (211
-  strings, 8 with plural forms) into `src/i18n/ro.desktop.json`. There is no English file: the
-  English is the source string in the code, as in Qt.
+- **One import tool.** `tools/import_ts.py` turns `i18n/romanian_whist_desktop_ro_RO.ts` into
+  `src/i18n/ro.desktop.json`. There is no English file: the English is the source string in the
+  code, as in Qt.
 - **New strings**, for the lobby and the connection notices, are written in English in the code and
   added by hand in Romanian, in `src/i18n/ro.page.json`.
 - **Plurals:** port Qt's own Romanian rule (three forms, one line) instead of using

@@ -76,8 +76,8 @@ export class MenuListSheet implements Sheet {
   constructor(handlers: MenuListActions) {
     const history = row("round-history", t("TableScene", "Round history"), "history");
     const last = row("last-trick", t("TableScene", "Last trick"), "last-trick");
-    const settings = row("settings", t("MainWindow", "Settings"), "settings");
-    const rules = row("rules", t("MainWindow", "Rules"), "rules");
+    const settings = row("settings", t("WindowMenus", "Settings"), "settings");
+    const rules = row("rules", t("WindowMenus", "Rules"), "rules");
     history.element.addEventListener("click", () => handlers.open("history"));
     last.element.addEventListener("click", () => handlers.open("last-trick"));
     settings.element.addEventListener("click", () => handlers.open("settings"));

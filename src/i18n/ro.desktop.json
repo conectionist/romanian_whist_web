@@ -1,5 +1,5 @@
 {
-  "desktopCommit": "2a697ba5e8d09a6eddd3dea13d8ddb1fe69df6a9",
+  "desktopCommit": "45e795d43eca79823362e57a93759f75b0d66c52",
   "language": "ro",
   "entries": [
     {
@@ -53,6 +53,21 @@
       "translation": "Paletă:"
     },
     {
+      "context": "ForeheadNotice",
+      "source": "Forehead round",
+      "translation": "Fruntea"
+    },
+    {
+      "context": "ForeheadNotice",
+      "source": "You see everyone's card but your own. Hover over a player, or their card on the table, to see it larger.",
+      "translation": "Vezi cartea fiecăruia, în afară de a ta. Ține mouse-ul pe un jucător sau pe cartea lui de pe masă ca s-o vezi mai mare."
+    },
+    {
+      "context": "ForeheadNotice",
+      "source": "OK",
+      "translation": "OK"
+    },
+    {
       "context": "GameOverPanel",
       "source": "Place",
       "translation": "Loc"
@@ -89,6 +104,11 @@
     },
     {
       "context": "GameOverPanel",
+      "source": "New Game",
+      "translation": "Joc nou"
+    },
+    {
+      "context": "GameOverPanel",
       "source": "The game ended in an error",
       "translation": "Jocul s-a încheiat cu o eroare"
     },
@@ -98,9 +118,39 @@
       "translation": "%1."
     },
     {
+      "context": "LogDock",
+      "source": "Log",
+      "translation": "Jurnal"
+    },
+    {
+      "context": "LogDock",
+      "source": "-- stopped --",
+      "translation": "-- oprit --"
+    },
+    {
+      "context": "LogDock",
+      "source": "-- game over --",
+      "translation": "-- joc încheiat --"
+    },
+    {
+      "context": "LogDock",
+      "source": "   %1. %2  %3",
+      "translation": "   %1. %2  %3"
+    },
+    {
+      "context": "LogDock",
+      "source": "-- the game thread failed: %1 --",
+      "translation": "-- firul jocului a eșuat: %1 --"
+    },
+    {
       "context": "MainMenuPage",
       "source": "New Game",
       "translation": "Joc nou"
+    },
+    {
+      "context": "MainMenuPage",
+      "source": "Tutorial",
+      "translation": "Tutorial"
     },
     {
       "context": "MainMenuPage",
@@ -111,66 +161,6 @@
       "context": "MainWindow",
       "source": "Romanian Whist",
       "translation": "Whist"
-    },
-    {
-      "context": "MainWindow",
-      "source": "Log",
-      "translation": "Jurnal"
-    },
-    {
-      "context": "MainWindow",
-      "source": "New Game",
-      "translation": "Joc nou"
-    },
-    {
-      "context": "MainWindow",
-      "source": "Settings",
-      "translation": "Setări"
-    },
-    {
-      "context": "MainWindow",
-      "source": "Rules",
-      "translation": "Regulament"
-    },
-    {
-      "context": "MainWindow",
-      "source": "Exit",
-      "translation": "Ieșire"
-    },
-    {
-      "context": "MainWindow",
-      "source": "&View",
-      "translation": "&Vizualizare"
-    },
-    {
-      "context": "MainWindow",
-      "source": "&Log",
-      "translation": "&Jurnal"
-    },
-    {
-      "context": "MainWindow",
-      "source": "&Card art...",
-      "translation": "Grafica &cărților..."
-    },
-    {
-      "context": "MainWindow",
-      "source": "-- stopped --",
-      "translation": "-- oprit --"
-    },
-    {
-      "context": "MainWindow",
-      "source": "-- game over --",
-      "translation": "-- joc încheiat --"
-    },
-    {
-      "context": "MainWindow",
-      "source": "   %1. %2  %3",
-      "translation": "   %1. %2  %3"
-    },
-    {
-      "context": "MainWindow",
-      "source": "-- the game thread failed: %1 --",
-      "translation": "-- firul jocului a eșuat: %1 --"
     },
     {
       "context": "NewGameDialog",
@@ -201,6 +191,11 @@
       "context": "NewGameDialog",
       "source": "Your name",
       "translation": "Numele tău"
+    },
+    {
+      "context": "NewGameDialog",
+      "source": "More options",
+      "translation": "Mai multe opțiuni"
     },
     {
       "context": "NewGameDialog",
@@ -241,6 +236,21 @@
       "context": "NewGameDialog",
       "source": "Fixed deal, seed",
       "translation": "Împărțire fixă, sămânța"
+    },
+    {
+      "context": "NewGameDialog",
+      "source": "Technical options",
+      "translation": "Opțiuni tehnice"
+    },
+    {
+      "context": "NewGameDialog",
+      "source": "The same seed deals the same cards every time: to test something, or to play a game again.",
+      "translation": "Aceeași sămânță împarte aceleași cărți de fiecare dată: ca să testezi ceva sau ca să joci din nou același joc."
+    },
+    {
+      "context": "NewGameDialog",
+      "source": "Cancel",
+      "translation": "Anulează"
     },
     {
       "context": "NewGameDialog",
@@ -286,16 +296,6 @@
       "context": "SeatItem",
       "source": "Bidding…",
       "translation": "Licitează…"
-    },
-    {
-      "context": "SeatItem",
-      "source": "No bid yet",
-      "translation": "Fără licitație"
-    },
-    {
-      "context": "SeatItem",
-      "source": "Taken/Bid: %1/%2",
-      "translation": "Făcut/Lic.: %1/%2"
     },
     {
       "context": "SettingsSheet",
@@ -344,31 +344,59 @@
       "translation": "Whist"
     },
     {
+      "context": "WindowMenus",
+      "source": "New Game",
+      "translation": "Joc nou"
+    },
+    {
+      "context": "WindowMenus",
+      "source": "Quit",
+      "translation": "Ieșire"
+    },
+    {
+      "context": "WindowMenus",
+      "source": "Pause",
+      "translation": "Pauză"
+    },
+    {
+      "context": "WindowMenus",
+      "source": "Settings",
+      "translation": "Setări"
+    },
+    {
+      "context": "WindowMenus",
+      "source": "Rules",
+      "translation": "Regulament"
+    },
+    {
+      "context": "WindowMenus",
+      "source": "File",
+      "translation": "Fișier"
+    },
+    {
+      "context": "WindowMenus",
+      "source": "Game",
+      "translation": "Joc"
+    },
+    {
+      "context": "WindowMenus",
+      "source": "View",
+      "translation": "Vizualizare"
+    },
+    {
+      "context": "WindowMenus",
+      "source": "&Log",
+      "translation": "&Jurnal"
+    },
+    {
+      "context": "WindowMenus",
+      "source": "&Card art...",
+      "translation": "Grafica &cărților..."
+    },
+    {
       "context": "bidstrip",
       "source": "How many tricks will you take?",
       "translation": "Câte mâini faci?"
-    },
-    {
-      "context": "bidstrip",
-      "source": "You bid last. %1 would make the bids add up to %2, and somebody has to be wrong.",
-      "comment": "about you, a man",
-      "translation": "Licitezi ultimul. Cu %1, licitațiile ar face %2 și cineva trebuie să se pârlească."
-    },
-    {
-      "context": "bidstrip",
-      "source": "You bid last. %1 would make the bids add up to %2, and somebody has to be wrong.",
-      "comment": "about you, a woman",
-      "translation": "Licitezi ultima. Cu %1, licitațiile ar face %2 și cineva trebuie să se pârlească."
-    },
-    {
-      "context": "bidstrip",
-      "source": "%1 bid so far, totalling %2 of %3 trick.",
-      "translation": "Licitații până acum: %1, în total %2 din %3 mână."
-    },
-    {
-      "context": "bidstrip",
-      "source": "%1 bid so far, totalling %2 of %3 tricks.",
-      "translation": "Licitații până acum: %1, în total %2 din %3 mâini."
     },
     {
       "context": "cardtext",
@@ -389,6 +417,20 @@
       "context": "cardtext",
       "source": "A",
       "translation": "A"
+    },
+    {
+      "context": "gameover",
+      "source": "You win with a score of %1.",
+      "translation": "Câștigi cu scorul %1."
+    },
+    {
+      "context": "gameover",
+      "source": "You win with %n points.",
+      "forms": [
+        "Câștigi cu %n punct.",
+        "Câștigi cu %n puncte.",
+        "Câștigi cu %n de puncte."
+      ]
     },
     {
       "context": "gameover",
@@ -435,8 +477,8 @@
     },
     {
       "context": "historysheet",
-      "source": "Score per round, then taken/bid",
-      "translation": "Punctajul pe rundă, apoi făcute/licitate"
+      "source": "Bid, taken, and the score after each round",
+      "translation": "Licitat, făcute și scorul după fiecare rundă"
     },
     {
       "context": "historysheet",
@@ -451,17 +493,12 @@
     {
       "context": "historysheet",
       "source": "Cards",
-      "translation": "Cărți"
+      "translation": "Joc de"
     },
     {
       "context": "historysheet",
       "source": "No rounds finished yet.",
       "translation": "Nicio rundă încheiată încă."
-    },
-    {
-      "context": "historysheet",
-      "source": "Total",
-      "translation": "Total"
     },
     {
       "context": "infostrip",
@@ -540,8 +577,53 @@
     },
     {
       "context": "newgame",
+      "source": "two",
+      "comment": "bots",
+      "translation": "doi"
+    },
+    {
+      "context": "newgame",
+      "source": "three",
+      "comment": "bots",
+      "translation": "trei"
+    },
+    {
+      "context": "newgame",
+      "source": "four",
+      "comment": "bots",
+      "translation": "patru"
+    },
+    {
+      "context": "newgame",
+      "source": "five",
+      "comment": "bots",
+      "translation": "cinci"
+    },
+    {
+      "context": "newgame",
+      "source": "six",
+      "comment": "bots",
+      "translation": "șase"
+    },
+    {
+      "context": "newgame",
       "source": "Player",
       "translation": "Jucător"
+    },
+    {
+      "context": "newgame",
+      "source": "You watch %1 bots play",
+      "translation": "Privești cum joacă %1 roboți"
+    },
+    {
+      "context": "newgame",
+      "source": "You and one bot",
+      "translation": "Tu și un robot"
+    },
+    {
+      "context": "newgame",
+      "source": "You and %1 bots",
+      "translation": "Tu și %1 roboți"
     },
     {
       "context": "newgame",
@@ -687,29 +769,59 @@
       "translation": "Așteaptă-mă după fiecare rundă"
     },
     {
+      "context": "roundpanel",
+      "source": "1 card dealt",
+      "translation": "1 carte împărțită"
+    },
+    {
+      "context": "roundpanel",
+      "source": "%1 cards dealt",
+      "translation": "%1 cărți împărțite"
+    },
+    {
+      "context": "roundpanel",
+      "source": "Bids so far: %1 of %2 trick",
+      "translation": "Licitate până acum: %1 din %2 mână"
+    },
+    {
+      "context": "roundpanel",
+      "source": "Bids so far: %1 of %2 tricks",
+      "translation": "Licitate până acum: %1 din %2 mâini"
+    },
+    {
+      "context": "roundpanel",
+      "source": "Bids total %1 for %2 trick: over by %3",
+      "translation": "S-a licitat %1 (cu %3 peste)"
+    },
+    {
+      "context": "roundpanel",
+      "source": "Bids total %1 for %2 tricks: over by %3",
+      "translation": "S-a licitat %1 (cu %3 peste)"
+    },
+    {
+      "context": "roundpanel",
+      "source": "Bids total %1 for %2 trick: under by %3",
+      "translation": "S-a licitat %1 (cu %3 sub)"
+    },
+    {
+      "context": "roundpanel",
+      "source": "Bids total %1 for %2 tricks: under by %3",
+      "translation": "S-a licitat %1 (cu %3 sub)"
+    },
+    {
+      "context": "roundpanel",
+      "source": "Bids total %1 for %2 trick",
+      "translation": "S-a licitat %1"
+    },
+    {
+      "context": "roundpanel",
+      "source": "Bids total %1 for %2 tricks",
+      "translation": "S-a licitat %1"
+    },
+    {
       "context": "roundsheet",
       "source": "Round %1 · %2 · %3",
       "translation": "Runda %1 · %2 · %3"
-    },
-    {
-      "context": "roundsheet",
-      "source": "Trump %1",
-      "translation": "Atu %1"
-    },
-    {
-      "context": "roundsheet",
-      "source": "No trump",
-      "translation": "Fără atu"
-    },
-    {
-      "context": "roundsheet",
-      "source": "%1 · exact bid scores 5 + bid, a miss loses the difference",
-      "translation": "%1 · licitația exactă aduce 5 + licitația, greșeala pierde diferența"
-    },
-    {
-      "context": "roundsheet",
-      "source": "%1 → %2",
-      "translation": "%1 → %2"
     },
     {
       "context": "roundsheet",
@@ -738,13 +850,8 @@
     },
     {
       "context": "roundsheet",
-      "source": "Round",
-      "translation": "Runda"
-    },
-    {
-      "context": "roundsheet",
-      "source": "Total",
-      "translation": "Total"
+      "source": "Result",
+      "translation": "Rezultat"
     },
     {
       "context": "roundsheet",
@@ -829,13 +936,13 @@
     },
     {
       "context": "rulessheet",
-      "source": "In a Forehead round you see everyone's card but your own while you bid.",
-      "translation": "Când se joacă Fruntea, vezi cartea fiecăruia, în afară de a ta, cât timp licitezi."
+      "source": "In a Forehead round you see everyone's card but your own.",
+      "translation": "Când se joacă Fruntea, vezi cartea fiecăruia, în afară de a ta."
     },
     {
       "context": "rulessheet",
-      "source": "In a Hidden round nobody sees their card until the bidding is done.",
-      "translation": "Când se joacă Neveul, nimeni nu își vede cartea până la sfârșitul licitației."
+      "source": "In a Hidden round nobody sees any card.",
+      "translation": "Când se joacă Neveul, nimeni nu vede nicio carte."
     },
     {
       "context": "rulessheet",
@@ -849,8 +956,458 @@
     },
     {
       "context": "rulessheet",
-      "source": "Follow suit if you can, otherwise trump if you can. You never have to overtrump.",
-      "translation": "Pui din culoarea de jos dacă poți, altfel pui atu dacă poți. Nu ești obligat să pui un atu mai mare."
+      "source": "Follow suit if you can, otherwise trump if you can.",
+      "translation": "Pui din culoarea de jos dacă poți, altfel pui atu dacă poți."
+    },
+    {
+      "context": "rulessheet",
+      "source": "1. Overview",
+      "translation": "1. Generalități"
+    },
+    {
+      "context": "rulessheet",
+      "source": "Whist is a card game for 2 to 6 players, played with an ordinary pack of cards.",
+      "translation": "Whist-ul este un joc de cărți pentru 2–6 jucători, care se joacă folosind un pachet de cărți obișnuite."
+    },
+    {
+      "context": "rulessheet",
+      "source": "Which cards of each suit are used depends on the number of players:",
+      "translation": "În funcție de numărul de jucători, se folosesc următoarele cărți din fiecare suită (sau culoare):"
+    },
+    {
+      "context": "rulessheet",
+      "source": "So the pack holds eight cards for each player.",
+      "translation": "Astfel, pachetul are câte opt cărți pentru fiecare jucător."
+    },
+    {
+      "context": "rulessheet",
+      "source": "2. How the game goes",
+      "translation": "2. Desfășurarea jocului"
+    },
+    {
+      "context": "rulessheet",
+      "source": "The game is played over several rounds. How many depends on the number of players.",
+      "translation": "Jocul este alcătuit din mai multe runde, al căror număr depinde de numărul de jucători."
+    },
+    {
+      "context": "rulessheet",
+      "source": "The rounds come in this order:",
+      "translation": "Succesiunea rundelor este următoarea:"
+    },
+    {
+      "context": "rulessheet",
+      "source": "as many rounds as there are players.",
+      "translation": "se joacă un număr de runde egal cu numărul de jucători."
+    },
+    {
+      "context": "rulessheet",
+      "source": "The 1-card rounds:",
+      "translation": "Jocurile de 1:"
+    },
+    {
+      "context": "rulessheet",
+      "source": "one round each of 2, 3, 4, 5, 6 and 7 cards.",
+      "translation": "câte o rundă de 2, 3, 4, 5, 6 și 7 cărți."
+    },
+    {
+      "context": "rulessheet",
+      "source": "The rising rounds:",
+      "translation": "Jocurile crescătoare:"
+    },
+    {
+      "context": "rulessheet",
+      "source": "The 8-card rounds:",
+      "translation": "Jocurile de 8:"
+    },
+    {
+      "context": "rulessheet",
+      "source": "one round each of 7, 6, 5, 4, 3 and 2 cards.",
+      "translation": "câte o rundă de 7, 6, 5, 4, 3 și 2 cărți."
+    },
+    {
+      "context": "rulessheet",
+      "source": "The falling rounds:",
+      "translation": "Jocurile descrescătoare:"
+    },
+    {
+      "context": "rulessheet",
+      "source": "again as many rounds as there are players.",
+      "translation": "se joacă din nou un număr de runde egal cu numărul de jucători."
+    },
+    {
+      "context": "rulessheet",
+      "source": "The last 1-card rounds:",
+      "translation": "Jocurile finale de 1:"
+    },
+    {
+      "context": "rulessheet",
+      "source": "two more rounds, in which each player gets one card.",
+      "translation": "două runde suplimentare, în care fiecare jucător primește câte o carte."
+    },
+    {
+      "context": "rulessheet",
+      "source": "Forehead and Hidden (optional):",
+      "translation": "Fruntea și Neveul (opționale):"
+    },
+    {
+      "context": "rulessheet",
+      "source": "For example, with 4 players the rounds go:",
+      "translation": "De exemplu, în cazul unui joc cu 4 jucători, succesiunea este:"
+    },
+    {
+      "context": "rulessheet",
+      "source": "1, 1, 1, 1 → 2, 3, 4, 5, 6, 7 → 8, 8, 8, 8 → 7, 6, 5, 4, 3, 2 → 1, 1, 1, 1 → Forehead → Hidden",
+      "translation": "1, 1, 1, 1 → 2, 3, 4, 5, 6, 7 → 8, 8, 8, 8 → 7, 6, 5, 4, 3, 2 → 1, 1, 1, 1 → Fruntea → Neveul"
+    },
+    {
+      "context": "rulessheet",
+      "source": "2.1. Seeing the cards",
+      "translation": "2.1. Vizibilitatea cărților"
+    },
+    {
+      "context": "rulessheet",
+      "source": "Normally each player sees only their own cards. Nobody can see anyone else's.",
+      "translation": "În mod normal, fiecare jucător își poate vedea doar propriile cărți. Niciun jucător nu poate vedea cărțile celorlalți."
+    },
+    {
+      "context": "rulessheet",
+      "source": "There are two exceptions:",
+      "translation": "Există însă două excepții:"
+    },
+    {
+      "context": "rulessheet",
+      "source": "each player holds their card to their forehead, so that all the other players can see it, but not its owner. In other words, each player sees everyone else's card but not their own.",
+      "translation": "fiecare jucător își așază cartea pe frunte, astfel încât toți ceilalți jucători să o poată vedea, cu excepția celui care o deține. Cu alte cuvinte, fiecare jucător vede cărțile celorlalți, dar nu și propria carte."
+    },
+    {
+      "context": "rulessheet",
+      "source": "Forehead:",
+      "translation": "Fruntea:"
+    },
+    {
+      "context": "rulessheet",
+      "source": "nobody looks at any card. Everyone plays without knowing which card they hold.",
+      "translation": "niciun jucător nu se uită la nicio carte. Fiecare joacă fără să știe ce carte are în mână."
+    },
+    {
+      "context": "rulessheet",
+      "source": "Hidden:",
+      "translation": "Neveul:"
+    },
+    {
+      "context": "rulessheet",
+      "source": "3. Playing a round",
+      "translation": "3. Desfășurarea unei runde"
+    },
+    {
+      "context": "rulessheet",
+      "source": "3.1. Dealing and trump",
+      "translation": "3.1. Împărțirea cărților și stabilirea atuului"
+    },
+    {
+      "context": "rulessheet",
+      "source": "At the start of each round, every player is dealt cards at random. Each gets as many cards as the round's number: in the round of 3, for example, each player gets 3 cards.",
+      "translation": "La începutul fiecărei runde, fiecărui jucător i se împart aleatoriu cărți din pachet. Numărul de cărți primite de fiecare jucător este egal cu numărul rundei respective (de exemplu, în jocul de 3, fiecare jucător primește câte 3 cărți)."
+    },
+    {
+      "context": "rulessheet",
+      "source": "After the deal, the top card of the pack is turned face up. Its suit is trump for that round.",
+      "translation": "După împărțire, se întoarce prima carte de deasupra pachetului. Suita acesteia devine atu pentru runda respectivă."
+    },
+    {
+      "context": "rulessheet",
+      "source": "the 8-card rounds have no trump, because the whole pack is dealt.",
+      "translation": "în jocurile de 8 nu există atu, deoarece se împart toate cărțile din pachet."
+    },
+    {
+      "context": "rulessheet",
+      "source": "Exception:",
+      "translation": "Excepție:"
+    },
+    {
+      "context": "rulessheet",
+      "source": "3.2. Bidding",
+      "translation": "3.2. Pariul"
+    },
+    {
+      "context": "rulessheet",
+      "source": "Before play begins, each player estimates how many tricks they will win with the cards they were dealt.",
+      "translation": "Înainte de începerea jocului, fiecare jucător estimează câte mâini crede că va câștiga, în funcție de cărțile primite."
+    },
+    {
+      "context": "rulessheet",
+      "source": "This estimate is called a bid. It is written on the score sheet, which keeps track of the bids and the scores.",
+      "translation": "Această estimare se numește pariu (sau licitație) și se notează pe foaia de scor, unde se ține evidența pariurilor și a punctajelor."
+    },
+    {
+      "context": "rulessheet",
+      "source": "The players announce their bids one at a time, in the order set for the round.",
+      "translation": "Fiecare jucător își anunță pariul pe rând, în ordinea stabilită pentru runda respectivă."
+    },
+    {
+      "context": "rulessheet",
+      "source": "The last player to bid may not make the bids add up to the number of tricks in the round, so at least one player will miss their bid.",
+      "translation": "Ultimul jucător care pariază (sau licitează) nu poate face un pariu prin care totalul pariurilor să fie egal cu numărul de mâini din rundă. Astfel, cel puțin un jucător nu își va nimeri pariul."
+    },
+    {
+      "context": "rulessheet",
+      "source": "3.3. What does it mean to win a trick?",
+      "translation": "3.3. Ce înseamnă să câștigi o mână?"
+    },
+    {
+      "context": "rulessheet",
+      "source": "Each round is split into tricks, as many as the cards each player was dealt:",
+      "translation": "Fiecare rundă este împărțită în mai multe mâini, în funcție de numărul de cărți primite:"
+    },
+    {
+      "context": "rulessheet",
+      "source": "The round of 1 has a single trick.",
+      "translation": "Jocul de 1 are o singură mână."
+    },
+    {
+      "context": "rulessheet",
+      "source": "The round of 2 has two tricks.",
+      "translation": "Jocul de 2 are două mâini."
+    },
+    {
+      "context": "rulessheet",
+      "source": "The round of 3 has three tricks.",
+      "translation": "Jocul de 3 are trei mâini."
+    },
+    {
+      "context": "rulessheet",
+      "source": "…",
+      "translation": "…"
+    },
+    {
+      "context": "rulessheet",
+      "source": "The round of 8 has eight tricks.",
+      "translation": "Jocul de 8 are opt mâini."
+    },
+    {
+      "context": "rulessheet",
+      "source": "In each trick, one player starts by playing a card of their choice.",
+      "translation": "La fiecare mână, un jucător începe prin a pune jos o carte, la alegere."
+    },
+    {
+      "context": "rulessheet",
+      "source": "The others then play one card each, in turn, by these rules:",
+      "translation": "Ceilalți jucători pun, pe rând, câte o carte, respectând următoarele reguli:"
+    },
+    {
+      "context": "rulessheet",
+      "source": "if you hold at least one card of the suit of the first card played, you must play a card of that suit.",
+      "translation": "dacă ai în mână cel puțin o carte din suita primei cărți jucate, trebuie să pui o carte din aceeași suită."
+    },
+    {
+      "context": "rulessheet",
+      "source": "Follow suit:",
+      "translation": "Obligația de a urma suita:"
+    },
+    {
+      "context": "rulessheet",
+      "source": "if you hold no card of the suit of the first card played but you hold a trump, you must play a trump.",
+      "translation": "dacă nu ai nicio carte din suita primei cărți jucate, dar ai atu, trebuie să pui o carte de atu."
+    },
+    {
+      "context": "rulessheet",
+      "source": "Play trump:",
+      "translation": "Obligația de a pune atu:"
+    },
+    {
+      "context": "rulessheet",
+      "source": "if you hold neither a card of that suit nor a trump, you may play any card you like.",
+      "translation": "dacă nu ai nici carte din suita primei cărți jucate, nici atu, poți pune orice carte dorești."
+    },
+    {
+      "context": "rulessheet",
+      "source": "Free choice:",
+      "translation": "Libertatea de alegere:"
+    },
+    {
+      "context": "rulessheet",
+      "source": "3.4. Who wins the trick?",
+      "translation": "3.4. Cine câștigă mâna?"
+    },
+    {
+      "context": "rulessheet",
+      "source": "When every player has played a card, the trick is won:",
+      "translation": "După ce fiecare jucător a pus câte o carte, se stabilește câștigătorul mâinii:"
+    },
+    {
+      "context": "rulessheet",
+      "source": "if at least one player played a trump, by whoever played the highest trump;",
+      "translation": "Dacă cel puțin un jucător a pus atu, câștigă jucătorul care a pus cel mai mare atu."
+    },
+    {
+      "context": "rulessheet",
+      "source": "if nobody played a trump, by whoever played the highest card of the suit of the first card played.",
+      "translation": "Dacă niciun jucător nu a pus atu, câștigă jucătorul care a pus cea mai mare carte din suita primei cărți jucate."
+    },
+    {
+      "context": "rulessheet",
+      "source": "if the first card played is the 10 of diamonds, the trick goes to whoever played the highest diamond, as long as nobody played a trump.",
+      "translation": "dacă prima carte jucată este 10 de romb, câștigă jucătorul care a pus cel mai mare romb, cu condiția să nu fi fost jucat niciun atu."
+    },
+    {
+      "context": "rulessheet",
+      "source": "Example:",
+      "translation": "Exemplu:"
+    },
+    {
+      "context": "rulessheet",
+      "source": "3.5. The order of the cards",
+      "translation": "3.5. Ordinea cărților"
+    },
+    {
+      "context": "rulessheet",
+      "source": "The cards rank in the usual order, from highest to lowest:",
+      "translation": "Ordinea valorică a cărților este cea standard, de la cea mai mare la cea mai mică:"
+    },
+    {
+      "context": "rulessheet",
+      "source": "A > K > Q > J > 10 > 9 > 8 > 7 > 6 > 5 > 4 > 3",
+      "translation": "A > K > Q > J > 10 > 9 > 8 > 7 > 6 > 5 > 4 > 3"
+    },
+    {
+      "context": "rulessheet",
+      "source": "3.6. Playing on",
+      "translation": "3.6. Continuarea rundei"
+    },
+    {
+      "context": "rulessheet",
+      "source": "The player who wins the trick takes all the cards played and puts them in a pile in front of them.",
+      "translation": "Jucătorul care câștigă mâna ia toate cărțile jucate și le pune într-un teanc în fața sa."
+    },
+    {
+      "context": "rulessheet",
+      "source": "They then start the next trick, with a card of their choice.",
+      "translation": "Acesta va începe următoarea mână, punând jos o carte la alegere."
+    },
+    {
+      "context": "rulessheet",
+      "source": "The round goes on like this until no player has a card left.",
+      "translation": "Runda continuă în același mod până când toți jucătorii rămân fără cărți în mână."
+    },
+    {
+      "context": "rulessheet",
+      "source": "4. Scoring",
+      "translation": "4. Calcularea punctajului"
+    },
+    {
+      "context": "rulessheet",
+      "source": "At the end of each round, each player says how many tricks they won, and that number is compared with their bid.",
+      "translation": "La finalul fiecărei runde, fiecare jucător anunță câte mâini a câștigat. Numărul acestora se compară cu pariul făcut la începutul rundei."
+    },
+    {
+      "context": "rulessheet",
+      "source": "The points are worked out like this:",
+      "translation": "Punctajul se calculează astfel:"
+    },
+    {
+      "context": "rulessheet",
+      "source": "the player scores 5 points, plus the number of tricks they bid.",
+      "translation": "jucătorul primește 5 puncte, la care se adaugă numărul de mâini estimat."
+    },
+    {
+      "context": "rulessheet",
+      "source": "Exact bid:",
+      "translation": "Pariu corect:"
+    },
+    {
+      "context": "rulessheet",
+      "source": "the player loses the difference between the tricks they bid and the tricks they won.",
+      "translation": "jucătorului i se scade diferența dintre numărul de mâini estimate și cel efectiv câștigat."
+    },
+    {
+      "context": "rulessheet",
+      "source": "Missed bid:",
+      "translation": "Pariu greșit:"
+    },
+    {
+      "context": "rulessheet",
+      "source": "Examples:",
+      "translation": "Exemple:"
+    },
+    {
+      "context": "rulessheet",
+      "source": "You bid 2 and won 2 tricks: you score 5 + 2 = 7 points.",
+      "translation": "Ai pariat 2 și ai câștigat 2 mâini: primești 5 + 2 = 7 puncte."
+    },
+    {
+      "context": "rulessheet",
+      "source": "You bid 3 and won 1 trick: you lose 2 points.",
+      "translation": "Ai pariat 3 și ai câștigat 1 mână: pierzi 2 puncte."
+    },
+    {
+      "context": "rulessheet",
+      "source": "You bid 1 and won 4 tricks: you lose 3 points.",
+      "translation": "Ai pariat 1 și ai câștigat 4 mâini: pierzi 3 puncte."
+    },
+    {
+      "context": "rulessheet",
+      "source": "five exact bids in a row earn a bonus of 10 points, and five missed bids in a row cost 10 points. After a bonus or a penalty, the count starts again. The 1-card rounds neither add to a run nor break one.",
+      "translation": "cinci pariuri corecte la rând aduc un bonus de 10 puncte, iar cinci pariuri greșite la rând costă 10 puncte. După un bonus sau o penalizare, numărătoarea începe de la capăt. Jocurile de 1 nici nu se adaugă la o serie, nici nu o întrerup."
+    },
+    {
+      "context": "rulessheet",
+      "source": "Runs:",
+      "translation": "Serii:"
+    },
+    {
+      "context": "rulessheet",
+      "source": "The points are added to the player's total, or taken from it.",
+      "translation": "Punctajul obținut se adaugă la scorul total al jucătorului (sau se scade din acesta, după caz)."
+    },
+    {
+      "context": "rulessheet",
+      "source": "5. Who starts",
+      "translation": "5. Ordinea jucătorilor"
+    },
+    {
+      "context": "rulessheet",
+      "source": "One player starts the first round: they bid first and play the first card.",
+      "translation": "Un jucător începe prima rundă: pariază primul și pune jos prima carte."
+    },
+    {
+      "context": "rulessheet",
+      "source": "Each round after that is started by the next player round the table, so the start passes from player to player for the whole game.",
+      "translation": "Fiecare rundă următoare este începută de următorul jucător de la masă, astfel încât dreptul de a începe trece, prin rotație, de la un jucător la altul pe tot parcursul jocului."
+    },
+    {
+      "context": "rulessheet",
+      "source": "6. The winner",
+      "translation": "6. Câștigătorul"
+    },
+    {
+      "context": "rulessheet",
+      "source": "When all the rounds have been played, the player with the most points wins.",
+      "translation": "La finalul tuturor rundelor, câștigă jucătorul care a acumulat cel mai mare număr de puncte."
+    },
+    {
+      "context": "rulessheet",
+      "source": "Players",
+      "translation": "Jucători"
+    },
+    {
+      "context": "rulessheet",
+      "source": "Cards used from each suit",
+      "translation": "Cărți folosite din fiecare suită"
+    },
+    {
+      "context": "rulessheet",
+      "source": "Rules",
+      "translation": "Reguli"
+    },
+    {
+      "context": "rulessheet",
+      "source": "At a glance",
+      "translation": "Pe scurt"
+    },
+    {
+      "context": "rulessheet",
+      "source": "Full rules",
+      "translation": "Regulile complete"
     },
     {
       "context": "rulessheet",
@@ -859,68 +1416,8 @@
     },
     {
       "context": "rulessheet",
-      "source": "Rules at a glance",
-      "translation": "Regulile pe scurt"
-    },
-    {
-      "context": "rulessheet",
       "source": "Close",
       "translation": "Închide"
-    },
-    {
-      "context": "scoreboard",
-      "source": "Trump",
-      "translation": "Atu"
-    },
-    {
-      "context": "scoreboard",
-      "source": "1 card dealt",
-      "translation": "1 carte împărțită"
-    },
-    {
-      "context": "scoreboard",
-      "source": "%1 cards dealt",
-      "translation": "%1 cărți împărțite"
-    },
-    {
-      "context": "scoreboard",
-      "source": "Bids so far: %1 of %2 trick",
-      "translation": "Licitate până acum: %1 din %2 mână"
-    },
-    {
-      "context": "scoreboard",
-      "source": "Bids so far: %1 of %2 tricks",
-      "translation": "Licitate până acum: %1 din %2 mâini"
-    },
-    {
-      "context": "scoreboard",
-      "source": "Bids total %1 for %2 trick: over by %3",
-      "translation": "S-a licitat %1 (cu %3 peste)"
-    },
-    {
-      "context": "scoreboard",
-      "source": "Bids total %1 for %2 tricks: over by %3",
-      "translation": "S-a licitat %1 (cu %3 peste)"
-    },
-    {
-      "context": "scoreboard",
-      "source": "Bids total %1 for %2 trick: under by %3",
-      "translation": "S-a licitat %1 (cu %3 sub)"
-    },
-    {
-      "context": "scoreboard",
-      "source": "Bids total %1 for %2 tricks: under by %3",
-      "translation": "S-a licitat %1 (cu %3 sub)"
-    },
-    {
-      "context": "scoreboard",
-      "source": "Bids total %1 for %2 trick",
-      "translation": "S-a licitat %1"
-    },
-    {
-      "context": "scoreboard",
-      "source": "Bids total %1 for %2 tricks",
-      "translation": "S-a licitat %1"
     },
     {
       "context": "scoreboard",
@@ -956,11 +1453,6 @@
       "context": "scoreboard",
       "source": "Run",
       "translation": "Serie"
-    },
-    {
-      "context": "scoreboard",
-      "source": "None this round",
-      "translation": "Niciunul în această rundă"
     },
     {
       "context": "trickpanel",
@@ -1099,6 +1591,498 @@
       "context": "trickpanel",
       "source": "%1 wins the trick.",
       "translation": "%1 câștigă mâna."
+    },
+    {
+      "context": "trumptray",
+      "source": "Trump",
+      "comment": "The word on the trump tray's sash.",
+      "translation": "Atu"
+    },
+    {
+      "context": "trumptray",
+      "source": "No trump in rounds of 8",
+      "comment": "Cut in the trump tray's floor, shown when it is empty.",
+      "translation": "Nu există atu la jocurile de 8"
+    },
+    {
+      "context": "tutorial",
+      "source": "John",
+      "translation": "Dănuț"
+    },
+    {
+      "context": "tutorial",
+      "source": "Carol",
+      "translation": "Mihai"
+    },
+    {
+      "context": "tutorial",
+      "source": "Bob",
+      "translation": "Adiță"
+    },
+    {
+      "context": "tutorial",
+      "source": "You",
+      "translation": "Tu"
+    },
+    {
+      "context": "tutorial",
+      "source": "Welcome!",
+      "translation": "Bine ai venit!"
+    },
+    {
+      "context": "tutorial",
+      "source": "In this tutorial you will learn, step by step, how to play Romanian Whist. The tutorial tells you what to click and goes at your pace. You can end it whenever you like with Leave tutorial.",
+      "translation": "În acest tutorial vei învăța (pas cu pas) cum să joci Whist. Tutorialul îți va spune pe ce să apeși și va merge în ritmul tău. Poți încheia tutorialul oricând vrei apăsând pe „Ieși din tutorial”."
+    },
+    {
+      "context": "tutorial",
+      "source": "The players",
+      "translation": "Jucătorii"
+    },
+    {
+      "context": "tutorial",
+      "source": "Romanian Whist is played by 2 to 6 players. In this tutorial there are four: %1 at the top, %2 on the right, %3 on the left, and you at the bottom. Play goes round the table clockwise: %1, %2, you, %3.",
+      "translation": "Whist-ul se joacă în 2-6 jucători. În acest tutorial sunteți patru: %1 sus, %2 în dreapta, %3 în stânga și tu, jos. Se joacă în sensul acelor de ceasornic: %1, %2, tu, %3."
+    },
+    {
+      "context": "tutorial",
+      "source": "The rounds",
+      "translation": "Rundele"
+    },
+    {
+      "context": "tutorial",
+      "source": "A game has several rounds, and the number of cards each player gets is not the same in every round. With four players there are four rounds of 1 card, then one round each of 2, 3, 4, 5, 6 and 7 cards, four rounds of 8 cards, back down from 7 to 2, and four rounds of 1 again. As a rule, two special rounds follow: Forehead and Hidden. This panel shows where you are. This tutorial plays a single (demonstration) round, of 3 cards.",
+      "translation": "Un joc are mai multe runde, iar numărul de cărți primite de fiecare jucător nu e același în fiecare rundă. În patru jucători sunt patru runde de 1 carte, apoi câte o rundă de 2, 3, 4, 5, 6, 7 cărți, patru runde de 8 cărți, înapoi de la 7 la 2 și din nou patru runde de 1. Și, de regulă, mai există încă 2 runde speciale: Fruntea și Neveul. Panoul acesta îți arată unde ești. În acest tutorial se va juca o singură rundă (demonstrativă), de 3 cărți."
+    },
+    {
+      "context": "tutorial",
+      "source": "The deal",
+      "translation": "Împărțirea cărților"
+    },
+    {
+      "context": "tutorial",
+      "source": "Each player is dealt, at random, a number of cards that depends on the round. This tutorial plays a round of 3, so each player will get 3 cards.",
+      "translation": "Fiecare jucător primește, la întâmplare, un anumit număr de cărți (în funcție de rundă). În acest tutorial se va juca o rundă de 3. Prin urmare, fiecare jucător va primi 3 cărți."
+    },
+    {
+      "context": "tutorial",
+      "source": "Your cards",
+      "translation": "Cărțile tale"
+    },
+    {
+      "context": "tutorial",
+      "source": "These are yours: the Queen, the Jack and the 10 of clubs.",
+      "translation": "Acestea sunt ale tale: dama, valetul și 10 de treflă."
+    },
+    {
+      "context": "tutorial",
+      "source": "Open cards, only here",
+      "translation": "Cărți la vedere, doar aici"
+    },
+    {
+      "context": "tutorial",
+      "source": "In a real game you see only your own cards. But in this tutorial the other players' cards are shown face up beside their names, so that you can follow what each of them does, and why.",
+      "translation": "Într-un joc adevărat îți vezi doar cărțile tale. Dar în acest tutorial, cărțile celorlalți jucători sunt arătate cu fața în sus, lângă numele lor, ca să poți urmări ce face fiecare și de ce."
+    },
+    {
+      "context": "tutorial",
+      "source": "Forehead and Hidden",
+      "translation": "Fruntea și Neveul"
+    },
+    {
+      "context": "tutorial",
+      "source": "When a Forehead or a Hidden round is played, each player gets one card. The difference from an ordinary round is in what each player sees.\n\nForehead\nNormally, in a round of one card, you see your own card and not the other players'. In a Forehead round it is exactly the other way round: you see every other player's card, but not your own.\n\nHidden\nIn a Hidden round nobody sees any card. In effect, you play that round completely at random.\n\nThe game tells you when a Forehead or a Hidden round is played.",
+      "translation": "Când se joacă Fruntea sau Neveul, jucătorii primesc câte o carte. Diferența față de o rundă obișnuită constă în ceea ce vede fiecare jucător.\n\nFruntea\nÎn mod normal, la o rundă de o carte, vezi cartea ta și nu vezi cărțile celorlalți jucători. Când se joacă Fruntea, e fix invers: vezi toate celelalte cărți (ale fiecărui jucător), în afară de a ta.\n\nNeveul\nCând se joacă Neveul, nimeni nu vede nicio carte. Practic, în acea rundă, joci complet la întâmplare.\n\nJocul te anunță când se joacă ori Fruntea, ori Neveul."
+    },
+    {
+      "context": "tutorial",
+      "source": "The trump",
+      "translation": "Atuul"
+    },
+    {
+      "context": "tutorial",
+      "source": "After the cards are dealt, the top card of the pack is turned face up: in this tutorial it is the 10 of hearts. The card's suit becomes the trump for this round. So hearts are trump. A trump beats any card of another suit. The rounds of 8 have no trump, because the whole pack is dealt.",
+      "translation": "După împărțirea cărților, se întoarce prima carte de deasupra pachetului: în acest tutorial e 10 de inimă roșie. Suita cărții devine atu în această rundă. Așadar, atuul este inima roșie. Un atu bate orice carte din altă suită. În rundele de 8 nu există atu, fiindcă se împart toate cărțile."
+    },
+    {
+      "context": "tutorial",
+      "source": "The bids",
+      "translation": "Pariurile"
+    },
+    {
+      "context": "tutorial",
+      "source": "Once the cards are dealt and the trump is set, each player says, in turn, how many tricks they expect to win. That is their bid. Our round of 3 has three tricks, so a bid is 0, 1, 2 or 3. The aim is to win exactly as many tricks as you bid. %1 bids first.",
+      "translation": "După ce s-au împărțit cărțile și s-a stabilit atuul, fiecare jucător va spune (pe rând) câte mâini crede că va câștiga. Acesta este pariul (sau licitația) sa. Runda noastră de 3 are trei mâini. Deci se poate paria 0, 1, 2 sau 3. Scopul este să câștigi exact atâtea mâini câte ai pariat. %1 pariază primul."
+    },
+    {
+      "context": "tutorial",
+      "source": "%1 bids 2",
+      "translation": "%1 pariază 2"
+    },
+    {
+      "context": "tutorial",
+      "source": "%1 holds two Aces and he plays first, so he feels confident: he bids 2. His bid shows under his name as 0/2: so far he has won 0 of the 2 tricks he bid.",
+      "translation": "%1 are doi ași și joacă primul, așa că e încrezător: pariază 2. Pariul apare sub numele lui ca 0/2: momentan a câștigat 0 mâini din 2 pariate (sau licitate)."
+    },
+    {
+      "context": "tutorial",
+      "source": "%1 bids 0",
+      "translation": "%1 pariază 0"
+    },
+    {
+      "context": "tutorial",
+      "source": "%1 holds a King, but %2's bid of 2 has frightened her. So she bids 0 and hopes to win no trick at all.",
+      "translation": "%1 are un popă, dar pariul de 2 al lui %2 l-a speriat. Așa că pariază 0 și speră să nu câștige nicio mână."
+    },
+    {
+      "context": "tutorial",
+      "source": "Your bid",
+      "translation": "Pariul tău"
+    },
+    {
+      "context": "tutorial",
+      "source": "Now it is your turn. Your hand is a difficult one: three clubs, and hearts are trump. But you feel lucky, so you bid 0.\n\nClick the 0, or press the 0 key.",
+      "translation": "Acum e rândul tău. Ai o mână grea: trei trefle, iar atuul e inima roșie. Dar te simți norocos, așa că pariezi 0.\n\nApasă pe 0 sau tastează 0."
+    },
+    {
+      "context": "tutorial",
+      "source": "All three of your cards are clubs, so you may play any of them.\n\nPlay the Queen: click it, or press 1.\n\nThe keys 1 to 8 play your cards, counted from the left. In a real game, a card you may not play is dimmed, and the panel on the left says why.",
+      "translation": "Toate cele trei cărți ale tale sunt trefle, deci poți pune oricare dintre ele.\n\nPune dama: apasă pe ea sau tastează 1.\n\nTastele 1–8 joacă cărțile tale, numărate de la stânga. Într-un joc adevărat, cartea pe care nu ai voie să o pui apare întunecată, iar panoul din stânga îți spune de ce."
+    },
+    {
+      "context": "tutorial",
+      "source": "The rules say that when you hold both the suit that was led and a trump, you must play the suit that was led. You have no choice.\n\n%1 holds a club and a trump. He must play the 9 of clubs.",
+      "translation": "Regulamentul spune că, dacă ai și ce e jos, și atu, trebuie să pui neapărat ce e jos. Nu poți alege.\n\n%1 are și treflă, și atu. E obligat să pună 9 de treflă."
+    },
+    {
+      "context": "tutorial",
+      "source": "The cards of a finished trick are cleared away. If you missed what was played, Last trick shows it again.\n\nClick it.",
+      "translation": "Cărțile unei mâini terminate sunt strânse de pe masă. Dacă nu ai apucat să vezi ce s-a jucat, „Ultima mână” ți le arată din nou.\n\nApasă pe buton."
+    },
+    {
+      "context": "tutorial",
+      "source": "Here you see who played each card and who won the trick.\n\nClick Close to go on.",
+      "translation": "Aici apare cine a pus fiecare carte și cine a câștigat mâna.\n\nApasă pe „Închide” ca să mergi mai departe."
+    },
+    {
+      "context": "tutorial",
+      "source": "You have no spade. Rule 2: with no card of the suit that was led, you must play a trump. With no trump either (that is, no heart), rule 3 applies: you may play any card you like.\n\nPlay the Jack of clubs: click it, or press 1.",
+      "translation": "Nu ai nicio inimă neagră. Regula 2: dacă nu ai carte din suita primei cărți, trebuie să pui atu. Dacă nu ai nici atu (adică inimă roșie), se aplică regula 3: poți pune orice carte vrei.\n\nPune valetul de treflă: apasă pe el sau tastează 1."
+    },
+    {
+      "context": "tutorial",
+      "source": "Diamonds were led. You have no diamond and no trump, so you may play any card. Here it makes no difference, because you have only one card left. But it is good to know for later.\n\nPlay the 10 of clubs.",
+      "translation": "Jos e romb. Nu ai nici romb, nici atu, deci poți pune orice carte. În cazul de față oricum nu contează, pentru că mai ai doar o carte. Dar e bine de știut pe viitor.\n\nPune 10 de treflă."
+    },
+    {
+      "context": "tutorial",
+      "source": "In a game, the results stay up until you click Continue.\n\nClick it now.",
+      "translation": "Într-un joc, rezultatele rămân pe ecran până apeși pe „Continuă”.\n\nApasă acum."
+    },
+    {
+      "context": "tutorial",
+      "source": "That is the whole game.\n\nNew Game sets up a real one; Main menu takes you back.",
+      "translation": "Acesta este tot jocul.\n\n„Joc nou” pregătește un joc adevărat; „Meniu principal” te duce înapoi."
+    },
+    {
+      "context": "tutorial",
+      "source": "The bids' total and the last bidder",
+      "translation": "Regula sumei pariurilor și a ultimului jucător"
+    },
+    {
+      "context": "tutorial",
+      "source": "The rules say that the bids may not add up to the number of tricks in the round. Because of this, the last bidder of a round usually has a restriction: they may not be allowed to bid what they want. Here %3 bids last. %1 bid 2. %2 bid 0, and you bid 0. So the bids add up to 2 + 0 + 0 = 2. The round has 3 tricks, so %3 may not bid 1. One consequence of this rule is that in every round at least one player misses their bid (they are said to have got burnt).",
+      "translation": "Regulamentul spune că suma pariurilor nu poate fi egală cu numărul de mâini ale rundei. Din cauza asta, ultimul jucător al unei runde are, de obicei, o restricție: e posibil să nu aibă voie să liciteze cât vrea. În cazul de față, %3 pariază ultimul. %1 a licitat 2. %2 a licitat 0, iar tu ai licitat 0. Prin urmare, suma pariurilor este 2 + 0 + 0 = 2. Runda are 3 mâini, deci %3 nu are voie să parieze 1. O consecință a acestei reguli este faptul că, în fiecare rundă, cel puțin un jucător nu își nimerește pariul (se spune că s-a pârlit)."
+    },
+    {
+      "context": "tutorial",
+      "source": "%1 holds the Jack of hearts (a high trump!) and wanted to bid 1. But he may not say 1. So he takes a risk and bids 2. When you are the last to bid, the bid you may not make will be struck out.",
+      "translation": "%1 are valetul de inimă roșie (un atu mare!) și ar fi vrut să parieze 1. Dar nu are voie să zică 1. Așa că se riscă și pariază 2. Când tu vei fi ultimul la pariuri, pariul interzis va apărea tăiat."
+    },
+    {
+      "context": "tutorial",
+      "source": "The tricks",
+      "translation": "Mâinile"
+    },
+    {
+      "context": "tutorial",
+      "source": "Now the play. The round has three tricks. In each trick every player plays one card, in turn. The player who bid first (that is %1) leads the first trick, with any card they like. This panel follows the trick: who led, which suit, and who is winning.",
+      "translation": "Acum începe jocul. Runda are trei mâini. În fiecare mână, fiecare jucător pune, pe rând, câte o carte. Cel care a pariat primul (adică %1) începe prima mână, cu orice carte dorește. Panoul acesta urmărește mâna: cine a început, ce suită e jos și cine câștigă."
+    },
+    {
+      "context": "tutorial",
+      "source": "The first trick",
+      "translation": "Prima mână"
+    },
+    {
+      "context": "tutorial",
+      "source": "%1 leads the Ace of clubs. The first card sets the suit of the trick (here, clubs).",
+      "translation": "%1 pune asul de treflă. Prima carte stabilește suita mâinii (în cazul ăsta, treflă)."
+    },
+    {
+      "context": "tutorial",
+      "source": "The gold rhombus",
+      "translation": "Rombul auriu"
+    },
+    {
+      "context": "tutorial",
+      "source": "The small gold rhombus on the table marks the player who led.",
+      "translation": "Rombul mic, auriu, de pe masă arată cine a început mâna."
+    },
+    {
+      "context": "tutorial",
+      "source": "Rule 1: follow suit",
+      "translation": "Regula 1: urmezi suita"
+    },
+    {
+      "context": "tutorial",
+      "source": "If you hold a card of the suit that was led, you must play a card of that suit. %1 holds one club, the King, so she must play it.",
+      "translation": "Dacă ai cel puțin o carte din suita primei cărți jucate, trebuie să pui o carte din aceeași suită. %1 are o singură treflă, popa, deci trebuie să o pună."
+    },
+    {
+      "context": "tutorial",
+      "source": "Your turn",
+      "translation": "Rândul tău"
+    },
+    {
+      "context": "tutorial",
+      "source": "Suit before trump",
+      "translation": "Întâi suita, apoi atuul"
+    },
+    {
+      "context": "tutorial",
+      "source": "%1 wins the trick",
+      "translation": "%1 câștigă mâna"
+    },
+    {
+      "context": "tutorial",
+      "source": "All four cards are clubs and nobody played a trump, so the highest club wins: %1's Ace. The cards rank Ace, King, Queen, Jack, 10, 9, 8, 7. %1 now shows 1/2: one trick won of the two he bid.",
+      "translation": "Toate cele patru cărți sunt trefle și nimeni nu a pus atu, deci câștigă cea mai mare treflă: asul lui %1. Ordinea cărților este: as, popă, damă, valet, 10, 9, 8, 7. La %1 scrie acum 1/2: o mână câștigată din cele două pariate."
+    },
+    {
+      "context": "tutorial",
+      "source": "The score table",
+      "translation": "Tabela de scor"
+    },
+    {
+      "context": "tutorial",
+      "source": "This table shows every player's bid (%1), tricks won (%2), points (%3) and run (%4). The small tab on its edge folds it away and opens it again.",
+      "translation": "Tabela arată, pentru fiecare jucător, licitația (%1), mâinile făcute (%2), punctele (%3) și seria (%4). Clapeta mică de pe margine o strânge și o deschide la loc."
+    },
+    {
+      "context": "tutorial",
+      "source": "Last trick",
+      "translation": "Ultima mână"
+    },
+    {
+      "context": "tutorial",
+      "source": "The last trick, again",
+      "translation": "Ultima mână, din nou"
+    },
+    {
+      "context": "tutorial",
+      "source": "The winner leads",
+      "translation": "Câștigătorul începe"
+    },
+    {
+      "context": "tutorial",
+      "source": "The player who wins a trick leads the next one. %1 leads again, this time with the Ace of spades. So the suit is now spades.",
+      "translation": "Jucătorul care câștigă o mână o începe pe următoarea. %1 începe din nou, de data asta cu asul de inimă neagră. Deci suita este acum inima neagră."
+    },
+    {
+      "context": "tutorial",
+      "source": "%1 follows suit",
+      "translation": "%1 urmează suita"
+    },
+    {
+      "context": "tutorial",
+      "source": "%1 holds one spade, the 9. She must play it.",
+      "translation": "%1 are o singură inimă neagră, pe 9. Trebuie să o pună."
+    },
+    {
+      "context": "tutorial",
+      "source": "Rules 2 and 3",
+      "translation": "Regulile 2 și 3"
+    },
+    {
+      "context": "tutorial",
+      "source": "%1 must play his trump",
+      "translation": "%1 trebuie să pună atu"
+    },
+    {
+      "context": "tutorial",
+      "source": "%1 has no spade either, but he does hold a trump. Rule 2 leaves him no choice: he must play the Jack of hearts.",
+      "translation": "Nici %1 nu are inimă neagră, dar are un atu. Regula 2 nu îi lasă de ales: trebuie să pună valetul de inimă roșie."
+    },
+    {
+      "context": "tutorial",
+      "source": "%1 wins with a trump",
+      "translation": "%1 câștigă cu atuul"
+    },
+    {
+      "context": "tutorial",
+      "source": "A trump beats every card of another suit, even an Ace. %1 played the only trump, so the trick is his. When several trumps are played, the highest one wins.",
+      "translation": "Un atu bate orice carte din altă suită, chiar și un as. %1 a pus singurul atu, deci mâna este a lui. Când se pun mai multe atuuri, câștigă cel mai mare."
+    },
+    {
+      "context": "tutorial",
+      "source": "The last trick of the round",
+      "translation": "Ultima mână a rundei"
+    },
+    {
+      "context": "tutorial",
+      "source": "%1 won, so %1 leads. Everyone has a single card left, so nobody has a choice.",
+      "translation": "%1 a câștigat, deci el începe. Fiecare mai are o singură carte, așa că nimeni nu mai are de ales."
+    },
+    {
+      "context": "tutorial",
+      "source": "%1 leads the 8 of diamonds",
+      "translation": "%1 pune 8 de romb"
+    },
+    {
+      "context": "tutorial",
+      "source": "The suit of this trick is diamonds. %2 is next.",
+      "translation": "Suita acestei mâini este romb. Urmează %2."
+    },
+    {
+      "context": "tutorial",
+      "source": "%1 plays the 7 of diamonds",
+      "translation": "%1 pune 7 de romb"
+    },
+    {
+      "context": "tutorial",
+      "source": "It is a diamond, so he follows suit, but it is lower than %2's 8. %1 needed two tricks and has only one: he will miss his bid.",
+      "translation": "Este romb, deci urmează suita, dar e mai mic decât optarul lui %2. %1 avea nevoie de două mâini și are doar una: nu își va nimeri pariul."
+    },
+    {
+      "context": "tutorial",
+      "source": "%1 plays the 9 of diamonds",
+      "translation": "%1 pune 9 de romb"
+    },
+    {
+      "context": "tutorial",
+      "source": "Her 9 is the highest diamond so far. She bid 0, so this is a trick she does not want.",
+      "translation": "Nouarul lui este cel mai mare romb de până acum. A pariat 0, deci e o mână pe care nu și-o dorește."
+    },
+    {
+      "context": "tutorial",
+      "source": "Your last card",
+      "translation": "Ultima ta carte"
+    },
+    {
+      "context": "tutorial",
+      "source": "%1 wins with the 9 of diamonds",
+      "translation": "%1 câștigă cu 9 de romb"
+    },
+    {
+      "context": "tutorial",
+      "source": "Your 10 is higher than %1's 9, but it does not win: it is a club, and diamonds were led. Only a card of the led suit, or a trump, can win a trick. The 9 is the highest diamond on the table.",
+      "translation": "Zecarul tău e mai mare decât nouarul lui %1, dar nu câștigă: e treflă, iar jos a fost romb. O mână poate fi câștigată doar de o carte din suita primei cărți sau de un atu. 9 este cel mai mare romb de pe masă."
+    },
+    {
+      "context": "tutorial",
+      "source": "The round's results",
+      "translation": "Rezultatele rundei"
+    },
+    {
+      "context": "tutorial",
+      "source": "The round is over. Each player's tricks are now compared with their bid.",
+      "translation": "Runda s-a terminat. Acum se compară mâinile câștigate de fiecare cu pariul său."
+    },
+    {
+      "context": "tutorial",
+      "source": "An exact bid",
+      "translation": "Pariu corect"
+    },
+    {
+      "context": "tutorial",
+      "source": "You bid 0 and won 0 tricks: you made exactly what you said. An exact bid scores 5 points, plus the bid: 5 + 0 = 5.",
+      "translation": "Ai pariat 0 și ai câștigat 0 mâini: ai făcut exact câte ai zis. Un pariu corect aduce 5 puncte, plus numărul de mâini pariate: 5 + 0 = 5."
+    },
+    {
+      "context": "tutorial",
+      "source": "A missed bid",
+      "translation": "Pariu greșit"
+    },
+    {
+      "context": "tutorial",
+      "source": "%1 and %2 each bid 2 and won 1. A missed bid loses the difference between the bid and the tricks won: each loses 1 point.",
+      "translation": "%1 și %2 au pariat câte 2 și au câștigat câte 1. La un pariu greșit se scade diferența dintre mâinile pariate și cele câștigate: fiecare pierde 1 punct."
+    },
+    {
+      "context": "tutorial",
+      "source": "Too many is a miss too",
+      "translation": "Și prea multe mâini e greșit"
+    },
+    {
+      "context": "tutorial",
+      "source": "%1 bid 0 but won a trick. Winning more than you bid is a miss just like winning fewer: she loses 1 point as well.",
+      "translation": "%1 a pariat 0, dar a câștigat o mână. Să câștigi mai mult decât ai pariat e tot pariu greșit, la fel ca atunci când câștigi mai puțin: pierde și el 1 punct."
+    },
+    {
+      "context": "tutorial",
+      "source": "Runs",
+      "translation": "Serii"
+    },
+    {
+      "context": "tutorial",
+      "source": "The points add up from round to round. Five exact bids in a row earn 10 points (this is called a bonus), and five misses in a row cost 10 (this is called a penalty); the 1-card rounds do not count for this. Each new round is started by the next player round the table.",
+      "translation": "Punctele se adună de la o rundă la alta. Cinci pariuri corecte la rând aduc un bonus de 10 puncte (se numește premiere), iar cinci greșite la rând costă 10 (se numește penalizare); jocurile de 1 nu se pun la socoteală. Fiecare rundă nouă este începută de următorul jucător de la masă."
+    },
+    {
+      "context": "tutorial",
+      "source": "Continue",
+      "translation": "Continuă"
+    },
+    {
+      "context": "tutorial",
+      "source": "The winner",
+      "translation": "Câștigătorul"
+    },
+    {
+      "context": "tutorial",
+      "source": "When every round has been played, the player with the most points wins. With 5 points against −1, that is you. Lady Luck was on your side.",
+      "translation": "După ce s-au jucat toate rundele, câștigă jucătorul cu cele mai multe puncte. Cu 5 puncte față de −1, acela ești tu. Ai avut noroc."
+    },
+    {
+      "context": "tutorial",
+      "source": "Round history",
+      "translation": "Istoricul rundelor"
+    },
+    {
+      "context": "tutorial",
+      "source": "Round history lists every round of the game: each player's bid, tricks and score. It opens from here, and during a game from the button at the top left of the table.",
+      "translation": "„Istoricul rundelor” arată toate rundele jocului: pariul, mâinile și scorul fiecărui jucător. Se deschide de aici, iar în timpul jocului din butonul din stânga sus."
+    },
+    {
+      "context": "tutorial",
+      "source": "The menus",
+      "translation": "Meniurile"
+    },
+    {
+      "context": "tutorial",
+      "source": "Under Game you can pause (or press Esc), open Settings, where you choose how fast the others play, and open the Rules, where everything you have learned here is written in full.",
+      "translation": "În meniul „Joc” poți pune pauză (sau apasă Esc), poți deschide „Setări”, de unde alegi cât de repede joacă ceilalți, și „Regulament”, unde găsești scris pe larg tot ce ai învățat aici."
+    },
+    {
+      "context": "tutorial",
+      "source": "You are ready",
+      "translation": "Ești gata"
+    },
+    {
+      "context": "tutorial",
+      "source": "Next",
+      "translation": "Mai departe"
+    },
+    {
+      "context": "tutorial",
+      "source": "Leave tutorial",
+      "translation": "Ieși din tutorial"
+    },
+    {
+      "context": "tutorial",
+      "source": "Step %1 of %2",
+      "translation": "Pasul %1 din %2"
     }
   ]
 }

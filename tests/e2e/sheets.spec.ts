@@ -152,8 +152,11 @@ test.describe("the sheets of the corner buttons and the menu bar", () => {
     await page.locator('[data-button="history"]').click();
     const history = sheet(page, "history");
     await expect(history.locator(".th")).toHaveText(["Round", "Cards", "Player", "Ana", "Bogdan"]);
-    // One round and the totals.
-    expect((await column(page, "history", 5, 0)).map((cell) => cell.text)).toEqual(["1", "Total"]);
+    // One round and no row of totals; each player's cell reads the bid, the taken and the score after the round.
+    expect((await column(page, "history", 5, 0)).map((cell) => cell.text)).toEqual(["1"]);
+    for (const seat of [2, 3, 4]) {
+      expect((await column(page, "history", 5, seat)).map((cell) => cell.text)).toEqual([expect.stringMatching(/^(\d|–) \d −?\d+$/)]);
+    }
     await page.keyboard.press("Escape");
 
     await page.locator('[data-menu="rules"]').click();

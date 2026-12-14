@@ -130,7 +130,7 @@ test.describe("the dialogs at 1920 by 1034 under a mouse", () => {
   test.use({ viewport: { width: 1920, height: 1034 }, hasTouch: false, isMobile: false });
 
   // Each is as wide as its widest line, and under the 720 that a sheet may be.
-  const CONTENT_WIDE = ["sheet-round", "sheet-history", "sheet-game-over", "sheet-last-trick", "sheet-pause"];
+  const CONTENT_WIDE = ["sheet-round", "sheet-game-over", "sheet-last-trick", "sheet-pause"];
 
   for (const name of CONTENT_WIDE) {
     test(`${name} is as wide as its widest line plus its padding`, async ({ page }) => {
@@ -245,7 +245,7 @@ test.describe("the dialogs at 1920 by 1034 under a mouse", () => {
     expect(row.right).toBeCloseTo(sheet.contentRight, 0);
   });
 
-  for (const name of ["sheet-round", "sheet-game-over", "sheet-history", "sheet-history-5"]) {
+  for (const name of ["sheet-round", "sheet-game-over", "sheet-history-5"]) {
     test(`${name}'s table is its columns' words and 16 a column wide, shared out equally, with nothing cut`, async ({ page }) => {
       await open(page, name);
       const sheet = await measure(page);
@@ -265,6 +265,23 @@ test.describe("the dialogs at 1920 by 1034 under a mouse", () => {
     });
   }
 
+  // The history's marks need more than the 720 holds, as they do on the desktop, whose sheet is as wide. The headings fit with the
+  // room the table has, so none is shortened, and the columns share it equally.
+  test("sheet-history is the desktop's 720 wide, its columns sharing the room equally with nothing cut or shortened", async ({ page }) => {
+    await open(page, "sheet-history");
+    const sheet = await measure(page);
+    const found = await table(page);
+    expect(sheet.width).toBe(720);
+    expect(sheet.scrollWidth).toBeLessThanOrEqual(sheet.clientWidth);
+    expect(Math.abs(found.width - (sheet.contentRight - sheet.contentLeft))).toBeLessThanOrEqual(1);
+    expect(found.set, "the table's natural width is a little more than its room").toBeGreaterThan(found.width);
+    expect(found.classes).not.toMatch(/squeezed|tight/);
+    expect(Math.max(...found.widths) - Math.min(...found.widths), "the columns share equally").toBeLessThanOrEqual(1);
+    expect(found.cut).toEqual([]);
+    expect(found.headingsCut).toEqual([]);
+    expect(await page.locator(".sheet:not([hidden]) .sheet-table").evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+  });
+
   test("six long names are more than a sheet holds: their headings give way, and the cells and the other headings do not", async ({ page }) => {
     await open(page, "sheet-history-long");
     const sheet = await measure(page);
@@ -278,6 +295,218 @@ test.describe("the dialogs at 1920 by 1034 under a mouse", () => {
     // Round and Cards are not names, and keep their words.
     const kept = await page.locator(".sheet:not([hidden]) .sheet-table .th:not(.elide)").evaluateAll((nodes) => nodes.map((node) => node.scrollWidth <= node.clientWidth));
     expect(kept).toEqual([true, true]);
+  });
+
+  // The history's table: twelve rounds of six players, so eight columns of thirteen rows, the headings and then the rounds.
+  test("sheet-history centres every heading and cell, the marked ones as a group, and has no row of totals", async ({ page }) => {
+    await open(page, "sheet-history");
+    const cells = await page.evaluate(() => {
+      const node = document.querySelector<HTMLElement>(".sheet:not([hidden]) .sheet-table")!;
+      const columns = Number(node.style.getPropertyValue("--columns"));
+      return Array.from(node.children).map((cell, at) => {
+        const box = cell.getBoundingClientRect();
+        const range = document.createRange();
+        range.selectNodeContents(cell);
+        const words = range.getBoundingClientRect();
+        return {
+          column: at % columns,
+          text: cell.textContent,
+          heading: cell.classList.contains("th"),
+          centred: cell.classList.contains("center"),
+          align: getComputedStyle(cell).textAlign,
+          before: words.left - box.left,
+          after: box.right - words.right,
+        };
+      });
+    });
+    expect(cells).toHaveLength(8 * 13);
+    for (const cell of cells) {
+      const where = `${cell.heading ? "heading" : "cell"} of column ${cell.column}, ${cell.text}`;
+      expect(cell.centred, where).toBe(true);
+      expect(cell.align, where).toBe("center");
+      expect(Math.abs(cell.before - cell.after), where).toBeLessThanOrEqual(1);
+    }
+    // The last round is the last row: its scores are the totals.
+    expect(cells.slice(-8, -6).map((cell) => cell.text)).toEqual(["12", "7"]);
+    expect(cells.filter((cell) => cell.text === "Total")).toEqual([]);
+  });
+
+  test("sheet-history's marked cells read the bid, the taken and the score after the round", async ({ page }) => {
+    await open(page, "sheet-history");
+    const texts = await page.locator(".sheet:not([hidden]) .sheet-table .td").allTextContents();
+    expect(texts).toHaveLength(8 * 12);
+    texts.forEach((text, at) => {
+      expect(text, `cell ${at}`).toMatch(at % 8 < 2 ? /^\d+$/ : /^(\d|–) \d −?\d+$/);
+    });
+    // Round 1 of one card: Ana bid 1 and took it, Dan bid 1 and took none, and nobody else bid. The score after it is 6, −1 and 5.
+    expect(texts.slice(0, 8)).toEqual(["1", "1", "0 0 5", "1 1 6", "0 0 5", "0 0 5", "1 0 −1", "0 0 5"]);
+  });
+
+  // An exact bid has both figures green; a miss has them plain, with a red line struck across the bid, and the score after the round
+  // is plain whatever it is.
+  test("sheet-history colours an exact bid's two marks, strikes a missed bid, and leaves the score plain", async ({ page }) => {
+    await open(page, "sheet-history");
+    const found = await page.evaluate(() => {
+      const colourOf = (variable: string) => {
+        const probe = document.createElement("span");
+        probe.style.color = `var(${variable})`;
+        document.body.append(probe);
+        const colour = getComputedStyle(probe).color;
+        probe.remove();
+        return colour;
+      };
+      const ch = (() => {
+        const probe = document.createElement("span");
+        probe.style.cssText = "position:absolute;width:100ch";
+        document.querySelector(".sheet:not([hidden]) .sheet-table .td.marked")!.append(probe);
+        const width = probe.getBoundingClientRect().width / 100;
+        probe.remove();
+        return width;
+      })();
+      const cells = Array.from(document.querySelectorAll<HTMLElement>(".sheet:not([hidden]) .sheet-table .td.marked")).map((cell) => {
+        const [bid, taken, ...more] = Array.from(cell.querySelectorAll<HTMLElement>(".mark"));
+        const slot = cell.querySelector<HTMLElement>(".slot")!;
+        const line = getComputedStyle(bid, "::after");
+        return {
+          text: cell.textContent,
+          marks: more.length + 2,
+          bid: bid.textContent,
+          taken: taken.textContent,
+          bidColour: getComputedStyle(bid).color,
+          takenColour: getComputedStyle(taken).color,
+          slotColour: getComputedStyle(slot).color,
+          cellColour: getComputedStyle(cell).color,
+          slotClass: slot.className,
+          struck: [bid.classList.contains("struck"), taken.classList.contains("struck")],
+          takenLine: getComputedStyle(taken, "::after").content,
+          line: {
+            content: line.content,
+            position: line.position,
+            background: line.backgroundImage,
+            left: parseFloat(line.left),
+            right: parseFloat(line.right),
+            top: parseFloat(line.top),
+            bottom: parseFloat(line.bottom),
+            markHeight: bid.getBoundingClientRect().height,
+          },
+        };
+      });
+      return { cells, good: colourOf("--good"), bad: colourOf("--bad"), ch };
+    });
+    expect(found.cells).toHaveLength(6 * 12);
+    const exact = found.cells.filter((cell) => cell.bid === cell.taken);
+    const missed = found.cells.filter((cell) => cell.bid !== cell.taken);
+    expect(exact.length, "the history has an exact bid").toBeGreaterThan(0);
+    expect(missed.length, "the history has a miss").toBeGreaterThan(0);
+    for (const cell of found.cells) {
+      expect(cell.marks, cell.text!).toBe(2);
+      expect(cell.slotColour, `${cell.text}'s score is plain`).toBe(cell.cellColour);
+      expect(cell.slotClass, `${cell.text}'s score has no tone`).toBe("slot");
+      expect(cell.struck[1], `${cell.text}'s taken is never struck`).toBe(false);
+      expect(cell.takenLine, `${cell.text}'s taken has no line`).toBe("none");
+    }
+    for (const cell of exact) {
+      expect([cell.bidColour, cell.takenColour], `${cell.text} is exact`).toEqual([found.good, found.good]);
+      expect(cell.struck[0], `${cell.text} is exact, with no line`).toBe(false);
+      expect(cell.line.content, `${cell.text} is exact, with no line`).toBe("none");
+    }
+    for (const cell of missed) {
+      expect([cell.bidColour, cell.takenColour], `${cell.text} is a miss, with plain marks`).toEqual([cell.cellColour, cell.cellColour]);
+      expect(cell.cellColour).not.toBe(found.good);
+      expect(cell.struck[0], `${cell.text} is a miss, with its bid struck`).toBe(true);
+      expect(cell.line.position).toBe("absolute");
+      expect(cell.line.background, `${cell.text}'s line is red`).toContain(found.bad);
+      // 0.15 of a figure past the figure on each side, and from below its foot to above its top.
+      expect(cell.line.left).toBeCloseTo(-0.15 * found.ch, 1);
+      expect(cell.line.right).toBeCloseTo(-0.15 * found.ch, 1);
+      expect(cell.line.top).toBeGreaterThanOrEqual(-2);
+      expect(cell.line.markHeight - cell.line.bottom).toBeLessThanOrEqual(cell.line.markHeight + 2);
+      expect(cell.line.markHeight - cell.line.bottom - cell.line.top).toBeGreaterThan(10);
+    }
+  });
+
+  // The marks are 0.6 of a figure apart, a figure's gap comes before the score, and the score is right-aligned in a slot as
+  // wide as the column's widest: so the same parts of every row stand in the same place.
+  test("sheet-history lines up the marks and the scores from row to row, 0.6 and one figure apart", async ({ page }) => {
+    await open(page, "sheet-history");
+    const found = await page.evaluate(() => {
+      const node = document.querySelector<HTMLElement>(".sheet:not([hidden]) .sheet-table")!;
+      const probe = document.createElement("span");
+      probe.style.cssText = "position:absolute;width:100ch";
+      node.querySelector(".td.marked")!.append(probe);
+      const ch = probe.getBoundingClientRect().width / 100;
+      probe.remove();
+      const columns: Record<number, { scoreRight: number[]; slotRight: number[]; slotWidth: number[]; widest: number; groupLeft: number[]; groupRight: number[]; marksGap: number[]; slotGap: number[] }> = {};
+      Array.from(node.children).forEach((cell, at) => {
+        const column = at % Number(node.style.getPropertyValue("--columns"));
+        if (!cell.classList.contains("marked")) {
+          return;
+        }
+        const [first, second] = Array.from(cell.querySelectorAll<HTMLElement>(".mark")).map((mark) => mark.getBoundingClientRect());
+        const slot = cell.querySelector<HTMLElement>(".slot")!;
+        const box = slot.getBoundingClientRect();
+        const range = document.createRange();
+        range.selectNodeContents(slot);
+        const score = range.getBoundingClientRect();
+        const entry = (columns[column] ??= { scoreRight: [], slotRight: [], slotWidth: [], widest: 0, groupLeft: [], groupRight: [], marksGap: [], slotGap: [] });
+        entry.scoreRight.push(score.right);
+        entry.slotRight.push(box.right);
+        entry.slotWidth.push(box.width);
+        entry.widest = Math.max(entry.widest, score.width);
+        entry.groupLeft.push(first.left);
+        entry.groupRight.push(box.right);
+        entry.marksGap.push(second.left - first.right);
+        entry.slotGap.push(box.left - second.right);
+      });
+      return { ch, columns: Object.entries(columns).map(([column, entry]) => ({ column: Number(column), ...entry })) };
+    });
+    expect(found.columns.map((column) => column.column)).toEqual([2, 3, 4, 5, 6, 7]);
+    const spread = (values: number[]) => Math.max(...values) - Math.min(...values);
+    for (const column of found.columns) {
+      const where = `column ${column.column}`;
+      expect(spread(column.scoreRight), `${where}: the scores' right edges`).toBeLessThanOrEqual(0.5);
+      expect(spread(column.slotRight), `${where}: the slots' right edges`).toBeLessThanOrEqual(0.5);
+      expect(spread(column.groupLeft), `${where}: the groups' left edges`).toBeLessThanOrEqual(0.5);
+      expect(spread(column.slotWidth), `${where}: the slots' widths`).toBeLessThanOrEqual(0.5);
+      // A slot is as wide as the widest score, and no wider.
+      expect(Math.abs(column.slotWidth[0] - column.widest), `${where}: the slot is as wide as the widest score`).toBeLessThanOrEqual(0.5);
+      for (const gap of column.marksGap) {
+        expect(Math.abs(gap - 0.6 * found.ch), `${where}: the marks' gap`).toBeLessThanOrEqual(0.5);
+      }
+      for (const gap of column.slotGap) {
+        expect(Math.abs(gap - found.ch), `${where}: the gap before the score`).toBeLessThanOrEqual(0.5);
+      }
+    }
+  });
+
+  // Round and Cards take only their words, and the names share what is left, as the desktop's sharedWidths does.
+  test("sheet-history-long gives Round and Cards only their words, and the names the rest in equal shares, with each cut name a tooltip", async ({ page }) => {
+    await open(page, "sheet-history-long");
+    const found = await table(page);
+    expect(found.classes).toContain("squeezed");
+    for (const column of [0, 1]) {
+      expect(found.widths[column], `column ${column} is no wider than its words`).toBeLessThanOrEqual(found.need[column] + 1);
+      expect(found.widths[column], `column ${column} is as wide as its words`).toBeGreaterThanOrEqual(found.need[column] - 1);
+    }
+    const names = found.widths.slice(2);
+    expect(Math.max(...names) - Math.min(...names), "the names share equally").toBeLessThanOrEqual(1);
+    expect(found.widths.reduce((sum, width) => sum + width, 0)).toBeCloseTo(found.width, 0);
+    expect(found.cut).toEqual([]);
+    // A heading that is cut has its whole name as a tooltip, which one that is not cut does not have.
+    const headings = await page.locator(".sheet:not([hidden]) .sheet-table .th").evaluateAll((nodes) =>
+      nodes.map((node) => {
+        const style = getComputedStyle(node);
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        const room = node.getBoundingClientRect().width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+        return { text: node.textContent, cut: range.getBoundingClientRect().width > room + 0.01, title: node.getAttribute("title") };
+      }),
+    );
+    expect(headings.filter((heading) => heading.cut).length, "some names are cut").toBeGreaterThan(0);
+    for (const heading of headings) {
+      expect(heading.title, `${heading.text}'s tooltip`).toBe(heading.cut ? heading.text : null);
+    }
+    expect(headings.slice(0, 2).map((heading) => heading.cut)).toEqual([false, false]);
   });
 
   // The round's table: Bid, Taken and Result are centred in their columns, headings and cells, and Player is at the left.
@@ -535,6 +764,18 @@ test.describe("a dialog narrower than its table's words, under a mouse", () => {
     expect(found.headingsCut).not.toHaveLength(0);
     expect(found.cut).toEqual([]);
   });
+
+  test("sheet-history's tooltips on its cut headings go when the window has the room for them", async ({ page }) => {
+    await open(page, "sheet-history");
+    const headings = page.locator(".sheet:not([hidden]) .sheet-table .th");
+    const cut = await headings.evaluateAll((nodes) => nodes.filter((node) => node.scrollWidth > node.clientWidth).map((node) => [node.textContent, node.getAttribute("title")]));
+    expect(cut).not.toHaveLength(0);
+    for (const [text, title] of cut) {
+      expect(title).toBe(text);
+    }
+    await page.setViewportSize({ width: 1920, height: 1034 });
+    await expect(page.locator(".sheet:not([hidden]) .sheet-table .th[title]")).toHaveCount(0);
+  });
 });
 
 // A window narrower than the round results' table under a mouse: a name that fits its 134 is never cut. The headings that
@@ -643,6 +884,33 @@ test.describe("the dialogs at 1180 by 820 under a finger", () => {
     const found = await table(page);
     expect(found.cut).toEqual([]);
     expect(found.set).toBeGreaterThan(150 + 16 + found.need.slice(1).reduce((sum, width) => sum + width + 16, 0));
+  });
+
+  // The history's six long names are more than the dialog holds. Under a mouse they are shortened, with a tooltip; under a finger
+  // there is no tooltip to give, so every heading stays whole and the table scrolls sideways.
+  test("sheet-history-long cuts no heading and gives none a tooltip, and scrolls sideways", async ({ page }) => {
+    await open(page, "sheet-history-long");
+    expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches)).toBe(true);
+    const node = page.locator(".sheet:not([hidden]) .sheet-table");
+    const found = await node.evaluate((table) => ({
+      classes: table.className,
+      scrolls: table.scrollWidth > table.clientWidth,
+      headings: Array.from(table.querySelectorAll<HTMLElement>(".th")).map((heading) => {
+        const style = getComputedStyle(heading);
+        const range = document.createRange();
+        range.selectNodeContents(heading);
+        const room = heading.getBoundingClientRect().width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+        return { text: heading.textContent, cut: range.getBoundingClientRect().width > room + 0.01 || heading.scrollWidth > heading.clientWidth, title: heading.getAttribute("title") };
+      }),
+    }));
+    expect(found.headings.map((heading) => heading.text)).toEqual(["Round", "Cards", "Alexandrina-Maria", "Constantin-Mihai", "Gheorghița Elena", "Bogdănescu Radu", "Ecaterina Ioana", "Mălina-Ioana Ana"]);
+    expect(found.headings.filter((heading) => heading.cut)).toEqual([]);
+    expect(found.headings.filter((heading) => heading.title !== null)).toEqual([]);
+    expect(found.classes).not.toMatch(/squeezed|tight/);
+    expect(found.scrolls).toBe(true);
+    await expect(node).toHaveAttribute("tabindex", "0");
+    await expect(node).toHaveAttribute("role", "region");
+    expect(await table(page).then((each) => each.cut)).toEqual([]);
   });
 });
 

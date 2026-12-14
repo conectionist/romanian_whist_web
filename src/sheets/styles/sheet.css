@@ -211,10 +211,21 @@
   outline-offset: 2px;
 }
 
-.sheet[data-placement="dialog"] .sheet-table.squeezed .th.elide,
-.sheet[data-placement="dialog"] .sheet-table.tight .th,
 .sheet[data-placement="dialog"] .sheet-table .span {
   min-width: 0;
+}
+
+/* Headings give way, and the columns that do not elide keep to their words while the rest share what is left, only under
+   a mouse: a finger cannot hover for a whole name, so there a table that is too wide scrolls. */
+@media not (pointer: coarse) {
+  .sheet[data-placement="dialog"] .sheet-table.squeezed .th.elide,
+  .sheet[data-placement="dialog"] .sheet-table.tight .th {
+    min-width: 0;
+  }
+
+  .sheet[data-placement="dialog"] .sheet-table:is(.squeezed, .tight) {
+    grid-template-columns: var(--squeezed-tracks, var(--tracks, repeat(var(--columns, 1), minmax(auto, 1fr))));
+  }
 }
 
 .sheet[data-placement="dialog"] .sheet-table .span {
@@ -297,14 +308,60 @@
   color: var(--muted);
 }
 
-/* After a cell's text, on its baseline: the history's "+6 1/1". */
-.sheet-table .side {
-  font-size: 15px;
-  line-height: 1;
-  color: var(--muted);
+/* A cell with marks, the history's "2 1 40": the marks 0.6 of a figure apart, then a figure's gap and the score, which is
+   right-aligned in a slot as wide as the column's longest, so the rows line up. The group stands where the column's
+   text does. A figure is a ch, the width of the zero, as the desktop spaces by it. */
+.sheet-table .td.marked {
+  display: flex;
 }
 
-/* A row Qt makes taller than its figures need: the star column of the standings, and the totals. */
+.sheet-table .td.marked.center {
+  justify-content: center;
+}
+
+.sheet-table .td.marked.right {
+  justify-content: flex-end;
+}
+
+.sheet-table .mark + .mark {
+  margin-left: 0.6ch;
+}
+
+/* The longest score of the column, drawn with no height and unseen, gives every slot its width in the same figures as
+   the score. */
+.sheet-table .slot {
+  flex: none;
+  margin-left: 1ch;
+  text-align: right;
+}
+
+.sheet-table .slot::before {
+  content: attr(data-slot);
+  display: block;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+
+/* A missed bid: a line in the loss's red from the figure's foot on the left to its top on the right, 0.15 of a figure past
+   each side, and the figure still readable under it. The cell's line is one em tall and Alegreya Sans puts its baseline
+   0.8 em down and its capitals 0.657 em up from it. */
+.sheet-table .mark.struck {
+  position: relative;
+}
+
+.sheet-table .mark.struck::after {
+  content: "";
+  position: absolute;
+  left: -0.15ch;
+  right: -0.15ch;
+  top: calc(0.143em - 0.15ch);
+  bottom: calc(0.2em - 0.15ch);
+  background: linear-gradient(to top left, transparent calc(50% - 0.75px), var(--bad) calc(50% - 0.5px) calc(50% + 0.5px), transparent calc(50% + 0.75px));
+  pointer-events: none;
+}
+
+/* A row Qt makes taller than its figures need: the star column of the standings. */
 .sheet-table .td.tall {
   padding-top: var(--tall, 9px);
   padding-bottom: var(--tall, 9px);

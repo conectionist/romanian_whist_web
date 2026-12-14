@@ -101,6 +101,19 @@ export interface TableFields {
   rows: Row[];
 }
 
+// What a column keeps around its words, on top of them: the desktop's columnAir.
+const COLUMN_AIR = 16;
+
+const tables = new WeakMap<Element, SheetTable>();
+
+// Measures again every table under `root`. A table in a sheet that is not shown has nothing to measure, so
+// the layer calls this when a sheet is shown or changes size.
+export function settleTables(root: Element): void {
+  for (const node of root.querySelectorAll(".sheet-table")) {
+    tables.get(node)?.settle();
+  }
+}
+
 // A table as a grid of labels, filled again when what it shows changes. Text goes in as text only.
 export class SheetTable {
   readonly element: HTMLElement;
@@ -108,6 +121,9 @@ export class SheetTable {
 
   constructor() {
     this.element = el("div", { class: "sheet-table" });
+    tables.set(this.element, this);
+    // A face that loads late changes every width measured before it.
+    document.fonts.addEventListener("loadingdone", () => this.settle());
   }
 
   update(fields: TableFields): void {
@@ -116,11 +132,13 @@ export class SheetTable {
       return;
     }
     this.shown = key;
-    this.element.style.gridTemplateColumns = `repeat(${fields.columns.length}, minmax(auto, 1fr))`;
     this.element.style.setProperty("--columns", String(fields.columns.length));
 
     const nodes: HTMLElement[] = fields.columns.map((column, at) =>
-      el("div", { class: [column.align === "right" ? "th right" : "th", at === 0 ? "first" : ""].filter(Boolean).join(" "), text: column.heading }),
+      el("div", {
+        class: ["th", column.align === "right" ? "right" : "", at === 0 ? "first" : "", column.elide === true ? "elide" : ""].filter(Boolean).join(" "),
+        text: column.heading,
+      }),
     );
     for (const row of fields.rows) {
       if (isNote(row)) {
@@ -130,6 +148,35 @@ export class SheetTable {
       }
     }
     this.element.replaceChildren(...nodes);
+    this.settle();
+  }
+
+  // The dialog gives the table its columns' natural width, as the desktop's SheetTable::naturalWidth adds it
+  // up: the widest cell or whole heading of each, and COLUMN_AIR more. Where the sheet has less room, the
+  // headings that elide give way first, then all of them, and past that the table scrolls.
+  settle(): void {
+    const table = this.element;
+    const sheet = table.closest<HTMLElement>(".sheet");
+    if (sheet?.dataset.placement !== "dialog" || table.getClientRects().length === 0) {
+      return;
+    }
+    table.classList.add("measuring");
+    const tracks = getComputedStyle(table).gridTemplateColumns.split(" ").map(parseFloat).filter(Number.isFinite);
+    table.classList.remove("measuring");
+    const natural = Math.ceil(tracks.reduce((sum, width) => sum + width, 0)) + COLUMN_AIR * tracks.length;
+    table.style.setProperty("--natural", `${natural}px`);
+
+    table.classList.remove("squeezed", "tight");
+    if (table.offsetWidth >= natural) {
+      return;
+    }
+    for (const give of ["squeezed", "tight"]) {
+      table.classList.add(give);
+      if (table.scrollWidth <= table.clientWidth) {
+        return;
+      }
+    }
+    table.classList.remove("squeezed", "tight");
   }
 }
 

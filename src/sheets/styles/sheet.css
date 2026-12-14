@@ -22,14 +22,16 @@
   background: var(--scrim);
 }
 
-/* The panel of src/paint/Panel.cpp, 720 wide with its border, inside a padding of 26 30 24. */
+/* The panel of src/paint/Panel.cpp, inside a padding of 26 30 24: as wide as its widest line, up to 720 with its
+   border. */
 .sheet {
   /* Placed by layer.ts, on whole pixels: a sheet centred on half a pixel would be drawn blurred. */
   position: absolute;
   left: 0;
   top: 0;
   box-sizing: border-box;
-  width: min(720px, calc(100% - 32px));
+  width: max-content;
+  max-width: min(720px, calc(100% - 32px));
   max-height: calc(100% - 32px);
   overflow-x: hidden;
   overflow-y: auto;
@@ -48,10 +50,12 @@
   user-select: text;
 }
 
-/* The last trick is as wide as its row of cards, and no wider than a sheet. */
-.sheet.fit {
-  width: max-content;
-  max-width: min(720px, calc(100% - 32px));
+/* The rules and the forms are laid out for the full width of a sheet. */
+.sheet[data-sheet="rules"],
+.sheet.newgame,
+.sheet.online,
+.sheet.lobby {
+  width: min(720px, calc(100% - 32px));
 }
 
 /* What a line of a sheet is. The line heights are Qt's: a label is as tall as its face's ascent and
@@ -117,13 +121,26 @@
   color: var(--muted);
 }
 
-.sheet-center {
+/* The title of a dialog is centred, and the lines and buttons of the sheets that only say something. The rules'
+   list, the settings' row names and the forms' fields stay at the left, as a list and a form do, and the lobby, Online
+   and Create table keep their lines and buttons where they are. */
+.sheet[data-placement="dialog"] > .sheet-title {
   text-align: center;
 }
 
-/* The buttons, at the bottom right, 12 apart and 20 below what is above them. */
+.sheet[data-placement="dialog"]:not(.lobby, .online, [data-sheet="create-table"]) > :is(.sheet-meta, .sheet-note) {
+  text-align: center;
+}
+
+.sheet[data-placement="dialog"]:not(.lobby, .online, [data-sheet="create-table"]) > .sheet-actions {
+  justify-content: center;
+}
+
+/* The buttons, at the bottom right, 12 apart and 20 below what is above them. A row too wide for a narrow window
+   wraps. */
 .sheet-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 12px;
   margin-top: var(--actions-top, 20px);
@@ -132,10 +149,6 @@
 .sheet[data-sheet="settings"],
 .sheet[data-sheet="last-trick"] {
   --actions-top: 22px;
-}
-
-.sheet-actions.center {
-  justify-content: center;
 }
 
 .sheet-btn {
@@ -174,11 +187,49 @@
 }
 
 /* A table: headings in small spaced capitals over a faint gold rule, rows of 18-pixel figures that
-   line up, each over a fainter rule. Every column is as wide as the others, and wider where its
-   cells need it. */
+   line up, each over a fainter rule. The columns share the width equally, and a column is wider where
+   its cells need it. */
 .sheet-table {
   display: grid;
+  grid-template-columns: repeat(var(--columns, 1), minmax(auto, 1fr));
   font-variant-numeric: tabular-nums;
+}
+
+/* In a dialog the table is as wide as SheetTable measures its columns, or the sheet's room if that is more. Its
+   cells and headings keep their words; where the room is less, the headings that elide give way first, then every
+   heading, and last the table scrolls. */
+.sheet[data-placement="dialog"] .sheet-table {
+  width: var(--natural, auto);
+  min-width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.sheet[data-placement="dialog"] .sheet-table :is(.td, .th) {
+  min-width: min-content;
+}
+
+.sheet[data-placement="dialog"] .sheet-table.squeezed .th.elide,
+.sheet[data-placement="dialog"] .sheet-table.tight .th,
+.sheet[data-placement="dialog"] .sheet-table .span {
+  min-width: 0;
+}
+
+.sheet[data-placement="dialog"] .sheet-table .span {
+  white-space: normal;
+}
+
+/* What SheetTable measures: every column as wide as its words, and a note asking nothing of them. */
+.sheet[data-placement="dialog"] .sheet-table.measuring {
+  grid-template-columns: repeat(var(--columns, 1), max-content);
+  width: max-content;
+  min-width: 0;
+  max-width: none;
+}
+
+.sheet[data-placement="dialog"] .sheet-table.measuring .span {
+  display: none;
 }
 
 .sheet-table .th,
@@ -428,6 +479,27 @@ a.sheet-btn {
 
 .sliders .end {
   white-space: nowrap;
+}
+
+/* In a dialog the desktop sets the words and the slider a little lower, the notes at the ends of a slider in the
+   middle of their columns, and the wait in the middle of the sheet. */
+.sheet[data-placement="dialog"] .sliders .name {
+  top: 6px;
+}
+
+.sheet[data-placement="dialog"] .sliders .end {
+  top: 5px;
+  text-align: center;
+}
+
+.sheet[data-placement="dialog"] .sliders .slider {
+  top: 1px;
+}
+
+.sheet[data-placement="dialog"][data-sheet="settings"] > .check {
+  width: fit-content;
+  margin-left: auto;
+  margin-right: auto;
 }
 
 .slider {

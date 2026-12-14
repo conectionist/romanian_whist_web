@@ -1,6 +1,7 @@
 import { el, setAttr } from "../dom/el";
 import { icon } from "../dom/icons";
 import { t } from "../i18n/t";
+import { settleTables } from "./parts";
 import { PAGE_ACTION, placementFor, type SheetKey } from "./placement";
 
 // What the layer shows: a panel of its own, made once, and the button the keyboard starts on.
@@ -120,6 +121,8 @@ export class SheetLayer {
     if (node === undefined || this.scaled) {
       return;
     }
+    // The sheet is as wide as its table, which is measured once the sheet is shown.
+    settleTables(node);
     node.style.left = `${Math.max(0, Math.floor((this.element.clientWidth - node.offsetWidth) / 2))}px`;
     node.style.top = `${Math.max(0, Math.floor((this.element.clientHeight - node.offsetHeight) / 2))}px`;
   }

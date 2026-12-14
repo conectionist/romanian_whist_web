@@ -563,7 +563,8 @@ test.describe("every sheet under a mouse at 844 by 390", () => {
       await expect(sheet.locator(".page-back")).toBeHidden();
       await expect(page.locator(".page-bar")).toHaveCount(0);
       const box = (await sheet.boundingBox())!;
-      expect(box.x + box.width / 2).toBeCloseTo(844 / 2, 0);
+      // A sheet as wide as its content is placed on whole pixels, which leaves it up to a pixel off the middle.
+      expect(Math.abs(box.x + box.width / 2 - 844 / 2)).toBeLessThanOrEqual(1);
       expect(box.y).toBeGreaterThanOrEqual(16);
       expect(box.y + box.height).toBeLessThanOrEqual(390);
     });

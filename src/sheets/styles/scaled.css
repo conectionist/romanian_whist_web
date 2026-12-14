@@ -131,10 +131,6 @@
   border-right: 0;
 }
 
-.window[data-layout="scaled"] .sheet[data-placement="side"] > .sheet-center {
-  text-align: left;
-}
-
 .window[data-layout="scaled"] .sheet[data-placement="side"] .sheet-table {
   max-width: 100%;
   overflow-x: auto;
@@ -249,7 +245,7 @@
 }
 
 .window[data-layout="scaled"] .sheet[data-sheet="history"] .sheet-table {
-  grid-template-columns: repeat(var(--columns, 2), minmax(max-content, 1fr)) !important;
+  grid-template-columns: repeat(var(--columns, 2), minmax(max-content, 1fr));
   margin-bottom: 18px;
 }
 

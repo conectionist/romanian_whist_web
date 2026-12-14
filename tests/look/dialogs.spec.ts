@@ -378,7 +378,7 @@ test.describe("the dialogs at 1920 by 1034 under a mouse", () => {
 
     const found = await table(page);
     expect(found.need[0], "the names' words are wider than the cap").toBeGreaterThan(150);
-    // Player counts 150 and its 16, and every other column its words and 16 as before.
+    // Player counts 150 and its 16, and every other column its words and 16.
     const natural = 150 + 16 + found.need.slice(1).reduce((sum, width) => sum + width + 16, 0);
     expect(Math.abs(found.set - natural)).toBeLessThanOrEqual(1.5);
     // The capped column takes no share of what the others share: it is its cap, and the table is the natural width.
@@ -394,6 +394,65 @@ test.describe("the dialogs at 1920 by 1034 under a mouse", () => {
     await page.setViewportSize({ width: 1920, height: 1000 });
     await expect(cells.nth(1)).not.toHaveAttribute("title", /.*/);
     await expect(cells.nth(0)).toHaveAttribute("title", "Alexandru-Constantin");
+  });
+
+  // The browser draws the ellipsis on any overflow, a fraction of a pixel included, so the tooltip is given on any.
+  test("a name cut by a fraction of a pixel has its tooltip too", async ({ page }) => {
+    await open(page, "sheet-round-long");
+    const cell = page.locator(".sheet:not([hidden]) .sheet-table .td.first").nth(3);
+    await expect(cell).not.toHaveAttribute("title", /.*/);
+    // Spaced out until its words are 134.1 to 134.4 wide in a room of 134: the integer widths cannot tell.
+    const overflow = await cell.evaluate((node) => {
+      const element = node as HTMLElement;
+      const words = () => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        return range.getBoundingClientRect().width;
+      };
+      const base = words();
+      const letters = (element.textContent ?? "").length;
+      for (let step = 0; step < 400; step++) {
+        element.style.letterSpacing = `${(134.25 - base) / letters + (step - 200) * 0.0005}px`;
+        const width = words();
+        if (width > 134.1 && width < 134.4) {
+          return { words: width, whole: element.scrollWidth <= element.clientWidth };
+        }
+      }
+      return null;
+    });
+    expect(overflow, "words of a fraction over the room were found").not.toBeNull();
+    expect(overflow!.whole, "the integer widths see no overflow").toBe(true);
+    await page.setViewportSize({ width: 1920, height: 1000 });
+    await expect(cell).toHaveAttribute("title", "Mălina-Ioana Popa");
+  });
+
+  // A table is measured again when the primary pointer changes, since the cap depends on it. The test stands in for the
+  // media query list, so that the change can be told without the window changing.
+  test("a table is measured again when the primary pointer changes", async ({ page }) => {
+    await page.addInitScript(() => {
+      const real = window.matchMedia.bind(window);
+      const listeners: ((event: Event) => void)[] = [];
+      window.matchMedia = (query: string) => {
+        if (query !== "(pointer: coarse)") {
+          return real(query);
+        }
+        const found = real(query);
+        return {
+          get matches() {
+            return found.matches;
+          },
+          media: query,
+          addEventListener: (_type: string, listener: (event: Event) => void) => listeners.push(listener),
+          removeEventListener: () => undefined,
+        } as unknown as MediaQueryList;
+      };
+      (window as unknown as { tellPointerChange: () => void }).tellPointerChange = () => listeners.forEach((listener) => listener(new Event("change")));
+    });
+    await open(page, "sheet-round-long");
+    const cell = page.locator(".sheet:not([hidden]) .sheet-table .td.first").nth(1);
+    await cell.evaluate((node) => node.setAttribute("title", "stale"));
+    await page.evaluate(() => (window as unknown as { tellPointerChange: () => void }).tellPointerChange());
+    await expect(cell).not.toHaveAttribute("title", /.*/);
   });
 
   // The desktop's sheet is 418 wide, set by its title; the web app's title is a pixel or two narrower in its own face.
@@ -477,6 +536,80 @@ test.describe("a dialog narrower than its table's words, under a mouse", () => {
     expect(found.cut).toEqual([]);
   });
 });
+
+// A window narrower than the round results' table under a mouse: a name that fits its 134 is never cut. The headings that
+// elide give way first, then all of them, and then the table scrolls and is a stop of the keyboard.
+for (const language of ["en", "ro"]) {
+  for (const width of [400, 360]) {
+    test.describe(`the round results in a dialog ${width} wide under a mouse, in ${language}`, () => {
+      test.use({ viewport: { width, height: 1034 }, hasTouch: false, isMobile: false });
+
+      // What the open sheet's table is: its names, its column of them, and the shape it has been given.
+      async function shape(page: Page) {
+        return page.evaluate(() => {
+          const node = document.querySelector<HTMLElement>(".sheet:not([hidden]) .sheet-table")!;
+          const names = Array.from(node.querySelectorAll<HTMLElement>(".td.first")).map((cell) => {
+            const range = document.createRange();
+            range.selectNodeContents(cell);
+            const words = range.getBoundingClientRect().width;
+            return { text: cell.textContent, words, cut: words > cell.getBoundingClientRect().width - 16 + 0.01, title: cell.getAttribute("title") };
+          });
+          return {
+            names,
+            player: node.querySelector<HTMLElement>(".th")!.getBoundingClientRect().width,
+            scrolls: node.scrollWidth > node.clientWidth,
+            classes: node.className,
+            tabindex: node.getAttribute("tabindex"),
+            role: node.getAttribute("role"),
+            headingsCut: Array.from(node.querySelectorAll<HTMLElement>(".th")).filter((heading) => heading.scrollWidth > heading.clientWidth).map((heading) => heading.textContent),
+          };
+        });
+      }
+
+      for (const name of ["sheet-round", "sheet-round-long"]) {
+        test(`${name} cuts no name that has the room, and gives way in the order of the headings, then the scroll`, async ({ page }) => {
+          await open(page, name, language);
+          const found = await shape(page);
+          for (const each of found.names) {
+            if (each.words <= 134) {
+              expect(each.cut, `${each.text} is cut`).toBe(false);
+              expect(each.title, `${each.text} has a tooltip`).toBeNull();
+            }
+          }
+          // The column is as wide as its widest name, up to the 150 of the cap.
+          expect(found.player).toBeGreaterThanOrEqual(Math.min(Math.max(...found.names.map((each) => each.words)) + 16, 150) - 0.5);
+          // A heading is cut only once the headings have been let give way, and a table that scrolls has done with that.
+          if (found.headingsCut.length > 0) {
+            expect(found.classes).toContain("squeezed");
+          }
+          if (found.scrolls) {
+            expect(found.classes).not.toMatch(/squeezed|tight/);
+            expect(found.headingsCut).toEqual([]);
+            expect(found.tabindex).toBe("0");
+            expect(found.role).toBe("region");
+          }
+        });
+      }
+
+      test(`sheet-round-long ${width === 400 ? "gives its headings the room, and does not scroll" : "scrolls, with no heading cut"}`, async ({ page }) => {
+        await open(page, "sheet-round-long", language);
+        const found = await shape(page);
+        // Only the name over the cap is cut, at the cap.
+        expect(found.names.filter((each) => each.cut).map((each) => each.text)).toEqual(["Alexandru-Constantin"]);
+        if (width === 400) {
+          expect(found.classes).toContain("tight");
+          expect(found.headingsCut).toHaveLength(2);
+          expect(found.scrolls).toBe(false);
+          expect(found.tabindex).toBeNull();
+        } else {
+          expect(found.scrolls).toBe(true);
+          expect(found.headingsCut).toEqual([]);
+          expect(found.tabindex).toBe("0");
+        }
+      });
+    });
+  }
+}
 
 // A tablet, or a window under a finger that is wide enough for the dialog, cannot hover for a tooltip: no name is cut.
 test.describe("the dialogs at 1180 by 820 under a finger", () => {

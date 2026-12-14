@@ -106,6 +106,9 @@ export interface TableFields {
 // What a column keeps around its words, on top of them: the desktop's columnAir.
 const COLUMN_AIR = 16;
 
+// Widths are laid out in 64ths of a pixel: less than one is no overflow.
+const LAYOUT_NOISE = 0.01;
+
 const tables = new WeakMap<Element, SheetTable>();
 
 // Measures again every table under `root`. A table in a sheet that is not shown has nothing to measure, so
@@ -126,6 +129,10 @@ export class SheetTable {
     tables.set(this.element, this);
     // A face that loads late changes every width measured before it.
     document.fonts.addEventListener("loadingdone", () => this.settle());
+    // The cap holds only under a mouse.
+    if (typeof window.matchMedia === "function") {
+      window.matchMedia("(pointer: coarse)").addEventListener("change", () => this.settle());
+    }
   }
 
   update(fields: TableFields): void {
@@ -135,7 +142,6 @@ export class SheetTable {
     }
     this.shown = key;
     this.element.style.setProperty("--columns", String(fields.columns.length));
-    // A capped column is as wide as its cells and takes no share of the rest.
     if (fields.columns.some((column) => column.widest !== undefined)) {
       this.element.style.setProperty("--tracks", fields.columns.map((column) => (column.widest === undefined ? "minmax(auto, 1fr)" : "auto")).join(" "));
     } else {
@@ -187,9 +193,18 @@ export class SheetTable {
 
   private fit(): void {
     const table = this.element;
+    const capped = Array.from(table.querySelectorAll<HTMLElement>(".td.capped"));
+    // A floor from an earlier pass would count in this one.
+    for (const cell of capped) {
+      cell.style.removeProperty("--floor");
+    }
     table.classList.add("measuring");
     const tracks = getComputedStyle(table).gridTemplateColumns.split(" ").map(parseFloat).filter(Number.isFinite);
+    const floors = capped.map((cell) => cell.getBoundingClientRect().width);
     table.classList.remove("measuring");
+    // A capped cell is no narrower than its words up to the cap, so a narrow window shortens headings and then scrolls
+    // before it cuts a name that has the room.
+    capped.forEach((cell, at) => cell.style.setProperty("--floor", `${floors[at]}px`));
     const natural = Math.ceil(tracks.reduce((sum, width) => sum + width, 0)) + COLUMN_AIR * tracks.length;
     table.style.setProperty("--natural", `${natural}px`);
 
@@ -207,10 +222,18 @@ export class SheetTable {
   }
 
   // A cell the cap cuts has its whole text as a tooltip, and one it does not cut has none. The stylesheet says
-  // where the cap holds, by clipping the text with an ellipsis.
+  // where the cap holds, by clipping the text with an ellipsis. The browser draws the ellipsis on any overflow,
+  // so the widths compared are not rounded.
   private tipCut(): void {
     for (const cell of this.element.querySelectorAll<HTMLElement>(".td.capped")) {
-      const cut = getComputedStyle(cell).textOverflow === "ellipsis" && cell.scrollWidth > cell.clientWidth;
+      const style = getComputedStyle(cell);
+      let cut = false;
+      if (style.textOverflow === "ellipsis") {
+        const range = document.createRange();
+        range.selectNodeContents(cell);
+        const room = cell.getBoundingClientRect().width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+        cut = range.getBoundingClientRect().width > room + LAYOUT_NOISE;
+      }
       if (cut) {
         cell.title = cell.textContent ?? "";
       } else {

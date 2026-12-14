@@ -165,7 +165,8 @@ test("the menu bar has the desktop's four items, 46 pixels high, and Exit is liv
 
 test("a sheet is placed on whole pixels in the middle of the page below the bar, and narrows and scrolls in a small window", async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1034 });
-  await page.goto("/look.html?shot=sheet-history");
+  // The rules keep the full width of a sheet, whatever they say.
+  await page.goto("/look.html?shot=sheet-rules");
   await page.waitForSelector("body[data-ready]");
   const sheet = page.locator(".sheet:not([hidden])");
   const box = (await sheet.boundingBox())!;

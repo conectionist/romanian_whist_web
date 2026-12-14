@@ -112,21 +112,19 @@ export class LastTrickCards {
 
 export class LastTrickSheet implements Sheet {
   readonly element: HTMLElement;
-  private readonly title = el("h2", { class: "sheet-title sheet-center", attrs: { id: "sheet-last-trick-title" } });
-  private readonly meta = el("div", { class: "sheet-meta sheet-center" });
+  private readonly title = el("h2", { class: "sheet-title", attrs: { id: "sheet-last-trick-title" } });
+  private readonly meta = el("div", { class: "sheet-meta" });
   private readonly cards = new LastTrickCards();
   private readonly close = new SheetButton(t("lasttrick", "Close"), "primary", "close");
 
   constructor(handlers: LastTrickActions) {
-    const buttons = actions(this.close);
-    buttons.classList.add("center");
     this.element = el(
       "section",
-      { class: "sheet fit", data: { sheet: "last-trick" }, attrs: { role: "dialog", "aria-modal": "true", "aria-labelledby": "sheet-last-trick-title" } },
+      { class: "sheet", data: { sheet: "last-trick" }, attrs: { role: "dialog", "aria-modal": "true", "aria-labelledby": "sheet-last-trick-title" } },
       this.title,
       this.meta,
       this.cards.element,
-      buttons,
+      actions(this.close),
     );
     this.close.onClick(handlers.close);
   }

@@ -72,24 +72,14 @@
 }
 
 .sheet-meta {
-  margin: var(--meta-top, 0px) 0 min(var(--meta-extra, 0px), 0px);
+  margin: 0 0 min(var(--meta-extra, 0px), 0px);
   padding-bottom: max(var(--meta-extra, 0px), 0px);
   font-size: 17px;
   line-height: 21px;
   color: var(--muted);
 }
 
-.sheet-meta .black {
-  color: inherit;
-}
-
-/* The title's line, 37 tall with its glyphs where Qt puts them, and the room under the line below it,
-   which Qt measures per sheet. */
-.sheet[data-sheet="round"] {
-  --meta-top: 2px;
-  --meta-extra: 3px;
-}
-
+/* Qt measures the room under the line below the title per sheet: the history's is 2px less. */
 .sheet[data-sheet="history"] {
   --meta-extra: -2px;
 }
@@ -198,7 +188,7 @@
    its cells need it. */
 .sheet-table {
   display: grid;
-  grid-template-columns: repeat(var(--columns, 1), minmax(auto, 1fr));
+  grid-template-columns: var(--tracks, repeat(var(--columns, 1), minmax(auto, 1fr)));
   font-variant-numeric: tabular-nums;
 }
 
@@ -273,6 +263,22 @@
 
 .sheet-table .right {
   text-align: right;
+}
+
+.sheet-table .center {
+  text-align: center;
+}
+
+/* A column with a cap, in the dialog under a mouse: a cell is cut at the cap, with its whole text as a tooltip, and
+   never narrower than the floor SheetTable measures. A finger cannot hover and a phone's sheet cannot widen, so there
+   a name is shown whole. */
+@media not (pointer: coarse) {
+  .sheet[data-placement="dialog"] .sheet-table .td.capped {
+    min-width: var(--floor, 0px);
+    max-width: var(--widest);
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 }
 
 .sheet-table .strong {

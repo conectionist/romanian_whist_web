@@ -184,7 +184,7 @@ test.describe("the dialogs at 1920 by 1034 under a mouse", () => {
   }
 
   for (const [name, roles] of [
-    ["sheet-round", ["meta", "note"]],
+    ["sheet-round", ["note"]],
     ["sheet-history", ["meta"]],
     ["sheet-game-over", ["meta"]],
     ["sheet-last-trick", ["meta"]],
@@ -280,6 +280,187 @@ test.describe("the dialogs at 1920 by 1034 under a mouse", () => {
     expect(kept).toEqual([true, true]);
   });
 
+  // The round's table: Bid, Taken and Result are centred in their columns, headings and cells, and Player is at the left.
+  test("sheet-round centres Bid, Taken and Result, headings and cells, and keeps Player at the left", async ({ page }) => {
+    await open(page, "sheet-round");
+    const cells = await page.evaluate(() => {
+      const node = document.querySelector<HTMLElement>(".sheet:not([hidden]) .sheet-table")!;
+      const columns = Number(node.style.getPropertyValue("--columns"));
+      return Array.from(node.children).map((cell, at) => {
+        const box = cell.getBoundingClientRect();
+        const range = document.createRange();
+        range.selectNodeContents(cell);
+        const words = range.getBoundingClientRect();
+        return {
+          column: at % columns,
+          heading: cell.classList.contains("th"),
+          centred: cell.classList.contains("center"),
+          align: getComputedStyle(cell).textAlign,
+          before: words.left - box.left,
+          after: box.right - words.right,
+        };
+      });
+    });
+    expect(cells).toHaveLength(4 * 7);
+    for (const cell of cells) {
+      const where = `${cell.heading ? "heading" : "cell"} of column ${cell.column}`;
+      if (cell.column === 0) {
+        expect(cell.centred, where).toBe(false);
+        expect(["left", "start"], where).toContain(cell.align);
+        // Its words start after the cell's own padding, and not in the middle.
+        expect(cell.before, where).toBeLessThanOrEqual(8.5);
+      } else {
+        expect(cell.centred, where).toBe(true);
+        expect(cell.align, where).toBe("center");
+        expect(Math.abs(cell.before - cell.after), where).toBeLessThanOrEqual(1);
+      }
+    }
+  });
+
+  test("sheet-round's Result cell reads '34 +6 → 40', with only the round's score coloured", async ({ page }) => {
+    await open(page, "sheet-round");
+    const results = await page.locator(".sheet:not([hidden]) .sheet-table .td:nth-child(4n)").evaluateAll((cells) =>
+      cells.map((cell) => {
+        const inner = cell.querySelector("span");
+        const colour = (node: Element) => getComputedStyle(node).color;
+        const plain = colour(cell);
+        return {
+          text: cell.textContent,
+          classes: cell.className,
+          inner: inner === null ? null : { text: inner.textContent, classes: inner.className, differs: colour(inner) !== plain },
+          // The words round the score are the cell's own text nodes, in its plain colour.
+          around: Array.from(cell.childNodes).filter((node) => node.nodeType === Node.TEXT_NODE).map((node) => node.textContent),
+        };
+      }),
+    );
+    expect(results.map((result) => result.text)).toEqual(["34 +6 → 40", "41 −1 → 40", "28 +5 → 33", "19 −1 → 18", "37 −1 → 36", "30 +5 → 35"]);
+    expect(results.map((result) => result.inner?.text)).toEqual(["+6", "−1", "+5", "−1", "−1", "+5"]);
+    expect(results.map((result) => result.inner?.classes)).toEqual(["good", "bad", "good", "bad", "bad", "good"]);
+    expect(results.map((result) => result.inner?.differs)).toEqual(Array(6).fill(true));
+    for (const result of results) {
+      expect(result.classes).not.toMatch(/good|bad/);
+      expect(result.around).toHaveLength(2);
+    }
+  });
+
+  // A name longer than the names' column holds is cut at 150 under a mouse and shown whole in a tooltip. A name that fits has
+  // no tooltip, and the table's natural width counts no more than 150 for the column.
+  test("sheet-round-long cuts a name that is more than 134 pixels at the cell's 150, with its whole name as a tooltip", async ({ page }) => {
+    await open(page, "sheet-round-long");
+    const names = await page.locator(".sheet:not([hidden]) .sheet-table .td.first").evaluateAll((cells) =>
+      cells.map((cell) => {
+        const range = document.createRange();
+        range.selectNodeContents(cell);
+        return {
+          text: cell.textContent,
+          width: cell.getBoundingClientRect().width,
+          words: range.getBoundingClientRect().width,
+          cut: cell.scrollWidth > cell.clientWidth,
+          title: cell.getAttribute("title"),
+          ellipsis: getComputedStyle(cell).textOverflow,
+        };
+      }),
+    );
+    expect(names.map((name) => name.text)).toEqual(["Alexandru-Constantin", "Ana", "Bogdan", "Mălina-Ioana Popa", "Dan", "Elena"]);
+    for (const name of names) {
+      // The cell's 150 leaves 134 for the words.
+      const long = name.words > 134;
+      expect(name.cut, `${name.text} is cut`).toBe(long);
+      expect(name.title, `${name.text}'s tooltip`).toBe(long ? name.text : null);
+      expect(name.width, `${name.text}'s cell`).toBeLessThanOrEqual(150.5);
+    }
+    expect(names[0].words, "the longest name is more than the room").toBeGreaterThan(134);
+    expect(names[0].ellipsis).toBe("ellipsis");
+    // A name of 17 letters is 128 wide in this face, so it has the room.
+    expect(names[3].words).toBeLessThanOrEqual(134);
+    // The longest name's cell is the cap, so the column is as wide as the longest name allows.
+    expect(names[0].width).toBeCloseTo(150, 0);
+
+    const found = await table(page);
+    expect(found.need[0], "the names' words are wider than the cap").toBeGreaterThan(150);
+    // Player counts 150 and its 16, and every other column its words and 16.
+    const natural = 150 + 16 + found.need.slice(1).reduce((sum, width) => sum + width + 16, 0);
+    expect(Math.abs(found.set - natural)).toBeLessThanOrEqual(1.5);
+    // The capped column takes no share of what the others share: it is its cap, and the table is the natural width.
+    expect(found.widths[0]).toBeCloseTo(150, 0);
+    expect(found.cut).toEqual(["Alexandru-Constantin"]);
+  });
+
+  test("a tooltip on a name that is not cut goes when the window changes, and a cut name keeps its own", async ({ page }) => {
+    await open(page, "sheet-round-long");
+    const cells = page.locator(".sheet:not([hidden]) .sheet-table .td.first");
+    await cells.nth(1).evaluate((cell) => cell.setAttribute("title", "stale"));
+    await expect(cells.nth(1)).toHaveAttribute("title", "stale");
+    await page.setViewportSize({ width: 1920, height: 1000 });
+    await expect(cells.nth(1)).not.toHaveAttribute("title", /.*/);
+    await expect(cells.nth(0)).toHaveAttribute("title", "Alexandru-Constantin");
+  });
+
+  // The browser draws the ellipsis on any overflow, a fraction of a pixel included, so the tooltip is given on any.
+  test("a name cut by a fraction of a pixel has its tooltip too", async ({ page }) => {
+    await open(page, "sheet-round-long");
+    const cell = page.locator(".sheet:not([hidden]) .sheet-table .td.first").nth(3);
+    await expect(cell).not.toHaveAttribute("title", /.*/);
+    // Spaced out until its words are 134.1 to 134.4 wide in a room of 134: the integer widths cannot tell.
+    const overflow = await cell.evaluate((node) => {
+      const element = node as HTMLElement;
+      const words = () => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        return range.getBoundingClientRect().width;
+      };
+      const base = words();
+      const letters = (element.textContent ?? "").length;
+      for (let step = 0; step < 400; step++) {
+        element.style.letterSpacing = `${(134.25 - base) / letters + (step - 200) * 0.0005}px`;
+        const width = words();
+        if (width > 134.1 && width < 134.4) {
+          return { words: width, whole: element.scrollWidth <= element.clientWidth };
+        }
+      }
+      return null;
+    });
+    expect(overflow, "words of a fraction over the room were found").not.toBeNull();
+    expect(overflow!.whole, "the integer widths see no overflow").toBe(true);
+    await page.setViewportSize({ width: 1920, height: 1000 });
+    await expect(cell).toHaveAttribute("title", "Mălina-Ioana Popa");
+  });
+
+  // A table is measured again when the primary pointer changes, since the cap depends on it. The test stands in for the
+  // media query list, so that the change can be told without the window changing.
+  test("a table is measured again when the primary pointer changes", async ({ page }) => {
+    await page.addInitScript(() => {
+      const real = window.matchMedia.bind(window);
+      const listeners: ((event: Event) => void)[] = [];
+      window.matchMedia = (query: string) => {
+        if (query !== "(pointer: coarse)") {
+          return real(query);
+        }
+        const found = real(query);
+        return {
+          get matches() {
+            return found.matches;
+          },
+          media: query,
+          addEventListener: (_type: string, listener: (event: Event) => void) => listeners.push(listener),
+          removeEventListener: () => undefined,
+        } as unknown as MediaQueryList;
+      };
+      (window as unknown as { tellPointerChange: () => void }).tellPointerChange = () => listeners.forEach((listener) => listener(new Event("change")));
+    });
+    await open(page, "sheet-round-long");
+    const cell = page.locator(".sheet:not([hidden]) .sheet-table .td.first").nth(1);
+    await cell.evaluate((node) => node.setAttribute("title", "stale"));
+    await page.evaluate(() => (window as unknown as { tellPointerChange: () => void }).tellPointerChange());
+    await expect(cell).not.toHaveAttribute("title", /.*/);
+  });
+
+  // The desktop's sheet is 418 wide, set by its title; the web app's title is a pixel or two narrower in its own face.
+  test("sheet-round is as wide as the desktop's, 418, to within a few pixels", async ({ page }) => {
+    await open(page, "sheet-round");
+    expect(Math.abs((await measure(page)).width - 418)).toBeLessThanOrEqual(3);
+  });
+
   // Forget puts its question where the buttons were. The question is as wide as the sheet is, and the sheet does not
   // jump when it comes up.
   for (const language of ["en", "ro"]) {
@@ -353,6 +534,115 @@ test.describe("a dialog narrower than its table's words, under a mouse", () => {
     expect(found.classes).toContain("squeezed");
     expect(found.headingsCut).not.toHaveLength(0);
     expect(found.cut).toEqual([]);
+  });
+});
+
+// A window narrower than the round results' table under a mouse: a name that fits its 134 is never cut. The headings that
+// elide give way first, then all of them, and then the table scrolls and is a stop of the keyboard.
+for (const language of ["en", "ro"]) {
+  for (const width of [400, 360]) {
+    test.describe(`the round results in a dialog ${width} wide under a mouse, in ${language}`, () => {
+      test.use({ viewport: { width, height: 1034 }, hasTouch: false, isMobile: false });
+
+      // What the open sheet's table is: its names, its column of them, and the shape it has been given.
+      async function shape(page: Page) {
+        return page.evaluate(() => {
+          const node = document.querySelector<HTMLElement>(".sheet:not([hidden]) .sheet-table")!;
+          const names = Array.from(node.querySelectorAll<HTMLElement>(".td.first")).map((cell) => {
+            const range = document.createRange();
+            range.selectNodeContents(cell);
+            const words = range.getBoundingClientRect().width;
+            return { text: cell.textContent, words, cut: words > cell.getBoundingClientRect().width - 16 + 0.01, title: cell.getAttribute("title") };
+          });
+          return {
+            names,
+            player: node.querySelector<HTMLElement>(".th")!.getBoundingClientRect().width,
+            scrolls: node.scrollWidth > node.clientWidth,
+            classes: node.className,
+            tabindex: node.getAttribute("tabindex"),
+            role: node.getAttribute("role"),
+            headingsCut: Array.from(node.querySelectorAll<HTMLElement>(".th")).filter((heading) => heading.scrollWidth > heading.clientWidth).map((heading) => heading.textContent),
+          };
+        });
+      }
+
+      for (const name of ["sheet-round", "sheet-round-long"]) {
+        test(`${name} cuts no name that has the room, and gives way in the order of the headings, then the scroll`, async ({ page }) => {
+          await open(page, name, language);
+          const found = await shape(page);
+          for (const each of found.names) {
+            if (each.words <= 134) {
+              expect(each.cut, `${each.text} is cut`).toBe(false);
+              expect(each.title, `${each.text} has a tooltip`).toBeNull();
+            }
+          }
+          // The column is as wide as its widest name, up to the 150 of the cap.
+          expect(found.player).toBeGreaterThanOrEqual(Math.min(Math.max(...found.names.map((each) => each.words)) + 16, 150) - 0.5);
+          // A heading is cut only once the headings have been let give way, and a table that scrolls has done with that.
+          if (found.headingsCut.length > 0) {
+            expect(found.classes).toContain("squeezed");
+          }
+          if (found.scrolls) {
+            expect(found.classes).not.toMatch(/squeezed|tight/);
+            expect(found.headingsCut).toEqual([]);
+            expect(found.tabindex).toBe("0");
+            expect(found.role).toBe("region");
+          }
+        });
+      }
+
+      test(`sheet-round-long ${width === 400 ? "gives its headings the room, and does not scroll" : "scrolls, with no heading cut"}`, async ({ page }) => {
+        await open(page, "sheet-round-long", language);
+        const found = await shape(page);
+        // Only the name over the cap is cut, at the cap.
+        expect(found.names.filter((each) => each.cut).map((each) => each.text)).toEqual(["Alexandru-Constantin"]);
+        if (width === 400) {
+          expect(found.classes).toContain("tight");
+          expect(found.headingsCut).toHaveLength(2);
+          expect(found.scrolls).toBe(false);
+          expect(found.tabindex).toBeNull();
+        } else {
+          expect(found.scrolls).toBe(true);
+          expect(found.headingsCut).toEqual([]);
+          expect(found.tabindex).toBe("0");
+        }
+      });
+    });
+  }
+}
+
+// A tablet, or a window under a finger that is wide enough for the dialog, cannot hover for a tooltip: no name is cut.
+test.describe("the dialogs at 1180 by 820 under a finger", () => {
+  test.use({ viewport: { width: 1180, height: 820 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+
+  test("sheet-round-long shows every name whole, with no tooltip", async ({ page }) => {
+    await open(page, "sheet-round-long");
+    // The cap is lifted by the pointer, so the pointer is what the test needs to be sure of.
+    expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches)).toBe(true);
+    const names = await page.locator(".sheet:not([hidden]) .sheet-table .td.first").evaluateAll((cells) =>
+      cells.map((cell) => {
+        const range = document.createRange();
+        range.selectNodeContents(cell);
+        return {
+          text: cell.textContent,
+          width: cell.getBoundingClientRect().width,
+          words: range.getBoundingClientRect().width,
+          cut: cell.scrollWidth > cell.clientWidth,
+          title: cell.getAttribute("title"),
+        };
+      }),
+    );
+    expect(names.map((name) => name.text)).toEqual(["Alexandru-Constantin", "Ana", "Bogdan", "Mălina-Ioana Popa", "Dan", "Elena"]);
+    for (const name of names) {
+      expect(name.cut, `${name.text} is cut`).toBe(false);
+      expect(name.title, `${name.text} has a tooltip`).toBeNull();
+      expect(name.width, `${name.text}'s cell`).toBeGreaterThanOrEqual(name.words + 16 - 0.5);
+    }
+    // The column is as wide as the longest name, which is more than the cap of a mouse.
+    expect(Math.max(...names.map((name) => name.width))).toBeGreaterThan(150);
+    const found = await table(page);
+    expect(found.cut).toEqual([]);
+    expect(found.set).toBeGreaterThan(150 + 16 + found.need.slice(1).reduce((sum, width) => sum + width + 16, 0));
   });
 });
 

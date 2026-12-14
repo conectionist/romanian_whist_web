@@ -1199,33 +1199,8 @@
     },
     {
       "context": "roundsheet",
-      "source": "Trump %1",
-      "translation": "Atu %1"
-    },
-    {
-      "context": "roundsheet",
       "source": "No trump",
       "translation": "Fără atu"
-    },
-    {
-      "context": "roundsheet",
-      "source": "%1 · exact bid scores 5 + bid, a miss loses the difference",
-      "translation": "%1 · licitația exactă aduce 5 + licitația, greșeala pierde diferența"
-    },
-    {
-      "context": "roundsheet",
-      "source": "%1 → %2",
-      "translation": "%1 → %2"
-    },
-    {
-      "context": "roundsheet",
-      "source": "Round",
-      "translation": "Runda"
-    },
-    {
-      "context": "roundsheet",
-      "source": "Total",
-      "translation": "Total"
     },
     {
       "context": "historysheet",

@@ -1,5 +1,4 @@
 import { el, setText } from "../dom/el";
-import { renderSuited } from "../dom/runs";
 import { t } from "../i18n/t";
 
 // The parts every sheet is made of, src/ui/Overlay.cpp: lines of a role, buttons, and tables.
@@ -62,19 +61,19 @@ export function actions(...buttons: SheetButton[]): HTMLElement {
   return el("div", { class: "sheet-actions" }, ...buttons.map((button) => button.element));
 }
 
-// A line with the suits in their colours, for the line under a title.
-export function suitedLine(node: HTMLElement, text: string): void {
-  renderSuited(node, text);
-}
-
 export type Tone = "plain" | "good" | "bad" | "muted";
 
 export interface Column {
   heading: string;
-  align: "left" | "right";
+  // A heading is aligned like its cells.
+  align: "left" | "right" | "center";
   // A heading that gives way, with an ellipsis, to the room the others leave: a player's name over a
   // column of numbers.
   elide?: boolean;
+  // The most a cell takes across, padding included, in the dialog under a mouse: a longer one is cut with
+  // an ellipsis and has its whole text as a tooltip. Under a finger, and on a phone's sheet, nothing is cut.
+  // The column is as wide as its widest cell and takes no share of the room the others share.
+  widest?: number;
 }
 
 export interface Cell {
@@ -84,6 +83,9 @@ export interface Cell {
   strong?: boolean;
   // A second, smaller part after the text, in the muted note type on the text's baseline.
   note?: string;
+  // Plain text before and after the text, which alone has the tone: "34 +6 → 40".
+  lead?: string;
+  tail?: string;
   // A cell of a row that is taller than one line of figures.
   tall?: boolean;
 }
@@ -103,6 +105,9 @@ export interface TableFields {
 
 // What a column keeps around its words, on top of them: the desktop's columnAir.
 const COLUMN_AIR = 16;
+
+// Widths are laid out in 64ths of a pixel: less than one is no overflow.
+const LAYOUT_NOISE = 0.01;
 
 const tables = new WeakMap<Element, SheetTable>();
 
@@ -124,6 +129,10 @@ export class SheetTable {
     tables.set(this.element, this);
     // A face that loads late changes every width measured before it.
     document.fonts.addEventListener("loadingdone", () => this.settle());
+    // The cap holds only under a mouse.
+    if (typeof window.matchMedia === "function") {
+      window.matchMedia("(pointer: coarse)").addEventListener("change", () => this.settle());
+    }
   }
 
   update(fields: TableFields): void {
@@ -133,10 +142,15 @@ export class SheetTable {
     }
     this.shown = key;
     this.element.style.setProperty("--columns", String(fields.columns.length));
+    if (fields.columns.some((column) => column.widest !== undefined)) {
+      this.element.style.setProperty("--tracks", fields.columns.map((column) => (column.widest === undefined ? "minmax(auto, 1fr)" : "auto")).join(" "));
+    } else {
+      this.element.style.removeProperty("--tracks");
+    }
 
     const nodes: HTMLElement[] = fields.columns.map((column, at) =>
       el("div", {
-        class: ["th", column.align === "right" ? "right" : "", at === 0 ? "first" : "", column.elide === true ? "elide" : ""].filter(Boolean).join(" "),
+        class: ["th", alignClass(column), at === 0 ? "first" : "", column.elide === true ? "elide" : ""].filter(Boolean).join(" "),
         text: column.heading,
       }),
     );
@@ -144,7 +158,7 @@ export class SheetTable {
       if (isNote(row)) {
         nodes.push(el("div", { class: "td span", text: row.note }));
       } else {
-        row.forEach((cell, column) => nodes.push(cellFor(cell, fields.columns[column]?.align ?? "left", column === 0)));
+        row.forEach((cell, column) => nodes.push(cellFor(cell, fields.columns[column], column === 0)));
       }
     }
     this.element.replaceChildren(...nodes);
@@ -163,6 +177,7 @@ export class SheetTable {
     }
     if (sheet.dataset.placement !== "dialog") {
       this.reach(sheet, false);
+      this.tipCut();
       return;
     }
     // Each shape the table is laid out in on the way can be shorter than where it was scrolled to, and the
@@ -173,13 +188,23 @@ export class SheetTable {
     table.scrollLeft = scrollLeft;
     sheet.scrollTop = scrollTop;
     this.reach(sheet, table.scrollWidth > table.clientWidth);
+    this.tipCut();
   }
 
   private fit(): void {
     const table = this.element;
+    const capped = Array.from(table.querySelectorAll<HTMLElement>(".td.capped"));
+    // A floor from an earlier pass would count in this one.
+    for (const cell of capped) {
+      cell.style.removeProperty("--floor");
+    }
     table.classList.add("measuring");
     const tracks = getComputedStyle(table).gridTemplateColumns.split(" ").map(parseFloat).filter(Number.isFinite);
+    const floors = capped.map((cell) => cell.getBoundingClientRect().width);
     table.classList.remove("measuring");
+    // A capped cell is no narrower than its words up to the cap, so a narrow window shortens headings and then scrolls
+    // before it cuts a name that has the room.
+    capped.forEach((cell, at) => cell.style.setProperty("--floor", `${floors[at]}px`));
     const natural = Math.ceil(tracks.reduce((sum, width) => sum + width, 0)) + COLUMN_AIR * tracks.length;
     table.style.setProperty("--natural", `${natural}px`);
 
@@ -194,6 +219,27 @@ export class SheetTable {
       }
     }
     table.classList.remove("squeezed", "tight");
+  }
+
+  // A cell the cap cuts has its whole text as a tooltip, and one it does not cut has none. The stylesheet says
+  // where the cap holds, by clipping the text with an ellipsis. The browser draws the ellipsis on any overflow,
+  // so the widths compared are not rounded.
+  private tipCut(): void {
+    for (const cell of this.element.querySelectorAll<HTMLElement>(".td.capped")) {
+      const style = getComputedStyle(cell);
+      let cut = false;
+      if (style.textOverflow === "ellipsis") {
+        const range = document.createRange();
+        range.selectNodeContents(cell);
+        const room = cell.getBoundingClientRect().width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+        cut = range.getBoundingClientRect().width > room + LAYOUT_NOISE;
+      }
+      if (cut) {
+        cell.title = cell.textContent ?? "";
+      } else {
+        cell.removeAttribute("title");
+      }
+    }
   }
 
   // A table that scrolls sideways is a stop of its own, so the keyboard can scroll it and a screen reader
@@ -213,13 +259,20 @@ export class SheetTable {
   }
 }
 
-function cellFor(cell: Cell, align: "left" | "right", first: boolean): HTMLElement {
+function alignClass(column: Column | undefined): string {
+  return column === undefined || column.align === "left" ? "" : column.align;
+}
+
+function cellFor(cell: Cell, column: Column | undefined, first: boolean): HTMLElement {
+  const around = (cell.lead ?? "") !== "" || (cell.tail ?? "") !== "";
+  const tone = cell.tone === undefined || cell.tone === "plain" ? undefined : cell.tone;
   const classes = ["td"];
   if (first) {
     classes.push("first");
   }
-  if (align === "right") {
-    classes.push("right");
+  const align = alignClass(column);
+  if (align !== "") {
+    classes.push(align);
   }
   if (cell.strong === true) {
     classes.push("strong");
@@ -227,10 +280,20 @@ function cellFor(cell: Cell, align: "left" | "right", first: boolean): HTMLEleme
   if (cell.tall === true) {
     classes.push("tall");
   }
-  if (cell.tone !== undefined && cell.tone !== "plain") {
-    classes.push(cell.tone);
+  if (column?.widest !== undefined) {
+    classes.push("capped");
   }
-  const node = el("div", { class: classes.join(" "), text: cell.text });
+  // Where plain text stands round the text, the tone is the text's alone.
+  if (tone !== undefined && !around) {
+    classes.push(tone);
+  }
+  const shown = classes.join(" ");
+  const node = around
+    ? el("div", { class: shown }, cell.lead, el("span", tone === undefined ? { text: cell.text } : { class: tone, text: cell.text }), cell.tail)
+    : el("div", { class: shown, text: cell.text });
+  if (column?.widest !== undefined) {
+    node.style.setProperty("--widest", `${column.widest}px`);
+  }
   if (cell.note !== undefined && cell.note !== "") {
     // The gap is a space of the text's own face; the note keeps its colour whatever the tone is.
     node.append(" ", el("span", { class: "side", text: cell.note }));

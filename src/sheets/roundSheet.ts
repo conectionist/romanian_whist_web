@@ -1,11 +1,10 @@
 import { el, setText } from "../dom/el";
 import { t } from "../i18n/t";
 import type { RoundResult, RoundSeatResult } from "../net/protocol";
-import { cardLabel } from "../table/cards";
 import { DASH } from "../table/hudText";
 import { cardsText, roundTypeText } from "../table/roundText";
 import type { Sheet } from "./layer";
-import { SheetButton, SheetTable, actions, joinNames, sheetNumber, suitedLine, type Tone, type TableFields } from "./parts";
+import { SheetButton, SheetTable, actions, joinNames, sheetNumber, type Tone, type TableFields } from "./parts";
 import { genderOf, nameOf, type Seating } from "./seating";
 
 // The round sheet, src/ui/RoundSheet.cpp: what the round just scored was worth, per seat.
@@ -15,18 +14,16 @@ export function titleFor(result: RoundResult): string {
   return t("roundsheet", "Round %1 · %2 · %3", [result.index + 1, cardsText(result.tricks), roundTypeText(result.type)]);
 }
 
-// The line under the title: the trump the round was played to, or none in an eight-card round, and
-// how a round is scored.
-export function metaFor(result: RoundResult): string {
-  const trump =
-    result.trump === null ? t("roundsheet", "No trump") : t("roundsheet", "Trump %1", [cardLabel(result.trump)]);
-  return t("roundsheet", "%1 · exact bid scores 5 + bid, a miss loses the difference", [trump]);
+// What a seat's result reads, "34 +6 → 40": the total before the round, what the round scored and the total
+// after it, two totals that mean different things either side of the scoring.
+export interface ResultParts {
+  before: string;
+  score: string;
+  after: string;
 }
 
-// "34 → 41": the total before this round and after it, two numbers that mean different things
-// either side of the scoring, so both are shown.
-export function arrowFor(seat: RoundSeatResult): string {
-  return t("roundsheet", "%1 → %2", [sheetNumber(seat.total), sheetNumber(seat.total + seat.roundScore)]);
+export function resultFor(seat: RoundSeatResult): ResultParts {
+  return { before: sheetNumber(seat.total), score: roundScoreFor(seat), after: sheetNumber(seat.total + seat.roundScore) };
 }
 
 // The round score with its sign, which is what carries the meaning: the colour only makes it quick.
@@ -70,32 +67,34 @@ export function streakWarnings(result: RoundResult, seating: Seating): string[] 
 
 export interface RoundFields {
   title: string;
-  meta: string;
   table: TableFields;
   warnings: string[];
 }
 
+// What the names' column takes, with its padding: the desktop's room for about fifteen letters.
+const NAME_ROOM = 150;
+
 export function fieldsFor(result: RoundResult, seating: Seating): RoundFields {
   return {
     title: titleFor(result),
-    meta: metaFor(result),
     table: {
       columns: [
-        { heading: t("roundsheet", "Player"), align: "left" },
-        { heading: t("roundsheet", "Bid"), align: "right" },
-        { heading: t("roundsheet", "Taken"), align: "right" },
-        { heading: t("roundsheet", "Round"), align: "right" },
-        { heading: t("roundsheet", "Total"), align: "right" },
+        { heading: t("roundsheet", "Player"), align: "left", widest: NAME_ROOM },
+        { heading: t("roundsheet", "Bid"), align: "center" },
+        { heading: t("roundsheet", "Taken"), align: "center" },
+        { heading: t("roundsheet", "Result"), align: "center" },
       ],
       // Your own name in bold: a table of names is read by finding your own first. A dash for a seat
-      // that never bid.
-      rows: result.seats.map((seat, index) => [
-        { text: nameOf(seating, index), strong: seating.you === index },
-        { text: seat.bet === null ? DASH : String(seat.bet) },
-        { text: String(seat.won) },
-        { text: roundScoreFor(seat), tone: toneFor(seat) },
-        { text: arrowFor(seat) },
-      ]),
+      // that never bid. Only the round's score has a colour: the totals either side of it are plain.
+      rows: result.seats.map((seat, index) => {
+        const parts = resultFor(seat);
+        return [
+          { text: nameOf(seating, index), strong: seating.you === index },
+          { text: seat.bet === null ? DASH : String(seat.bet) },
+          { text: String(seat.won) },
+          { lead: `${parts.before} `, text: parts.score, tail: ` → ${parts.after}`, tone: toneFor(seat) },
+        ];
+      }),
     },
     warnings: streakWarnings(result, seating),
   };
@@ -147,13 +146,11 @@ export interface RoundActions {
 export class RoundSheet implements Sheet {
   readonly element: HTMLElement;
   private readonly title = el("h2", { class: "sheet-title" });
-  private readonly meta = el("div", { class: "sheet-meta" });
   private readonly table = new SheetTable();
   private readonly warning = el("div", { class: "sheet-note streak", attrs: { role: "status" } });
   private readonly history = new SheetButton(t("roundsheet", "Round history"), "quiet", "history");
   private readonly continueButton = new SheetButton(t("roundsheet", "Continue"), "primary", "continue");
   private readonly hold = el("div", { class: "sheet-note hold", attrs: { role: "status" } });
-  private shownMeta = "";
 
   constructor(handlers: RoundActions) {
     this.table.element.classList.add("sheet-after-head");
@@ -161,7 +158,6 @@ export class RoundSheet implements Sheet {
       "section",
       { class: "sheet", data: { sheet: "round" }, attrs: { role: "dialog", "aria-modal": "true", "aria-labelledby": "sheet-round-title" } },
       this.title,
-      this.meta,
       this.table.element,
       this.warning,
       this.hold,
@@ -177,10 +173,6 @@ export class RoundSheet implements Sheet {
     setText(this.hold, options.waiting ?? "");
     this.hold.hidden = (options.waiting ?? "") === "";
     setText(this.title, fields.title);
-    if (fields.meta !== this.shownMeta) {
-      this.shownMeta = fields.meta;
-      suitedLine(this.meta, fields.meta);
-    }
     this.table.update(fields.table);
     setText(this.warning, fields.warnings.join("\n"));
     this.warning.hidden = fields.warnings.length === 0;

@@ -46,11 +46,17 @@ test.describe("the round sheet", () => {
     // It waits for you, so the keyboard is on its Continue.
     await expect(round.getByRole("button", { name: "Continue" })).toBeFocused();
     await expect(round.locator(".sheet-title")).toHaveText("Round 1 · 1 card · Normal");
-    await expect(round.locator(".th")).toHaveText(["Player", "Bid", "Taken", "Round", "Total"]);
+    await expect(round.locator(".th")).toHaveText(["Player", "Bid", "Taken", "Result"]);
     // A row for each seat, yours first and in bold.
-    const names = await column(page, "round", 5, 0);
+    const names = await column(page, "round", 4, 0);
     expect(names.map((name) => name.text)).toEqual(["Player", "Ana", "Bogdan"]);
     expect(names.map((name) => name.strong)).toEqual([true, false, false]);
+    // The total before the round, its score and the total after it: "34 +6 → 40", and "0" for a round that scored nothing.
+    const results = await column(page, "round", 4, 3);
+    expect(results).toHaveLength(3);
+    for (const result of results) {
+      expect(result.text).toMatch(/^−?\d+ [+−]?\d+ → −?\d+$/);
+    }
     // The table under the dim takes no clicks: the sheet covers it, and Continue is what is live.
     await expect(page.locator(".view")).toHaveJSProperty("inert", true);
     await expect(round.getByRole("button", { name: "Continue" })).toBeEnabled();

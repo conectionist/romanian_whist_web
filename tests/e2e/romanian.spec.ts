@@ -64,7 +64,7 @@ test("a game in Romanian: New Game draws Romanian names, and the table, its prom
   const round = sheet(page, "round");
   await expect(round).toBeVisible();
   await expect(round.locator(".sheet-title")).toHaveText("Runda 1 · 1 carte · Normală");
-  await expect(round.locator(".th")).toHaveText(["Jucător", "Licitat", "Făcute", "Runda", "Total"]);
+  await expect(round.locator(".th")).toHaveText(["Jucător", "Licitat", "Făcute", "Rezultat"]);
   await expect(round.getByRole("button", { name: "Istoricul rundelor" })).toBeVisible();
   await round.getByRole("button", { name: "Continuă" }).click();
   await expect(page.locator(".score-round")).toHaveText("Runda 2 din 26");

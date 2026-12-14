@@ -1203,16 +1203,6 @@
       "translation": "Fără atu"
     },
     {
-      "context": "historysheet",
-      "source": "Score per round, then taken/bid",
-      "translation": "Punctajul pe rundă, apoi făcute/licitate"
-    },
-    {
-      "context": "historysheet",
-      "source": "Total",
-      "translation": "Total"
-    },
-    {
       "context": "rulessheet",
       "source": "Rules at a glance",
       "translation": "Regulile pe scurt"

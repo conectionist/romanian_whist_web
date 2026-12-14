@@ -391,6 +391,16 @@ for (const [width, height] of SIZES) {
           expect(headings.slice(0, 2)).toEqual(language === "en" ? ["Round", "Cards"] : ["Runda", "Joc de"]);
           expect(headings.slice(2).every((each) => each.length > 1)).toBe(true);
 
+          // The twelve rounds and no row of totals. A player's cell reads the bid, the taken and the score after the round, and the
+          // headings are centred and, with nothing cut, have no tooltip.
+          expect(await sheet.locator(".sheet-table .td.first").allTextContents()).toEqual(Array.from({ length: 12 }, (_, at) => String(at + 1)));
+          const cells = await sheet.locator(".sheet-table .td:not(.first)").allTextContents();
+          expect(cells).toHaveLength(12 * (headings.length - 1));
+          cells.forEach((text, at) => {
+            expect(text, `cell ${at}`).toMatch(at % (headings.length - 1) === 0 ? /^\d+$/ : /^(\d|–) \d −?\d+$/);
+          });
+          expect(await sheet.locator(".sheet-table .th").evaluateAll((nodes) => nodes.map((node) => [getComputedStyle(node).textAlign, node.hasAttribute("title")]))).toEqual(headings.map(() => ["center", false]));
+
           // The last column can be reached, and the page's own width is the window's.
           expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
           await sheet.evaluate((node) => node.scrollTo(node.scrollWidth, node.scrollHeight));

@@ -3,27 +3,30 @@ import { t } from "../i18n/t";
 import type { RoundResult, RoundSeatResult } from "../net/protocol";
 import { DASH } from "../table/hudText";
 import type { Sheet } from "./layer";
-import { roundScoreFor, toneFor } from "./roundSheet";
-import { SheetButton, SheetTable, actions, sheetNumber, type Cell, type Row, type TableFields } from "./parts";
+import { SheetButton, SheetTable, actions, sheetNumber, type Cell, type Mark, type Row, type TableFields } from "./parts";
 import { nameOf, type Seating } from "./seating";
 
 // The round history, src/ui/HistorySheet.cpp: every round of the game so far, one row each, and what
-// it was worth to every seat.
+// each seat bid, took and stood on after it.
 
-// The small muted part of a cell, after the round's score: tricks taken, then the bid, "1/2". Taken
-// first, as a seat's pill reads "Taken/Bid". A dash for a seat that never bid.
-export function noteFor(seat: RoundSeatResult): string {
-  return `${seat.won}/${seat.bet === null ? DASH : seat.bet}`;
+// The two marks of a seat's cell, the bid and then the tricks taken: both green for an exact bid, and a miss
+// has its bid struck through. A dash in the bid's place for a seat that never bid.
+export function marksFor(seat: RoundSeatResult): Mark[] {
+  if (seat.bet === null) {
+    return [{ text: DASH }, { text: String(seat.won) }];
+  }
+  if (seat.bet === seat.won) {
+    return [
+      { text: String(seat.bet), tone: "good" },
+      { text: String(seat.won), tone: "good" },
+    ];
+  }
+  return [{ text: String(seat.bet), struck: true }, { text: String(seat.won) }];
 }
 
-// Every seat's total after the last round scored, in seat order: that round's committed total plus
-// what it was worth. Zeros before any round is scored.
-export function totalsFor(rounds: readonly RoundResult[], seats: number): number[] {
-  const last = rounds[rounds.length - 1];
-  return Array.from({ length: seats }, (_, seat) => {
-    const result = last?.seats[seat];
-    return result === undefined ? 0 : result.total + result.roundScore;
-  });
+// The seat's total after the round: what it was on, plus what the round was worth.
+export function scoreAfter(seat: RoundSeatResult): string {
+  return sheetNumber(seat.total + seat.roundScore);
 }
 
 export interface HistoryFields {
@@ -35,35 +38,28 @@ export interface HistoryFields {
 export function fieldsFor(rounds: readonly RoundResult[], seating: Seating): HistoryFields {
   const seats = seating.names.length > 0 ? seating.names.length : (rounds[0]?.seats.length ?? 0);
   const columns: TableFields["columns"] = [
-    { heading: t("historysheet", "Round"), align: "left" },
-    { heading: t("historysheet", "Cards"), align: "right" },
-    ...Array.from({ length: seats }, (_, seat) => ({ heading: nameOf(seating, seat), align: "right" as const, elide: true })),
+    { heading: t("historysheet", "Round"), align: "center" },
+    { heading: t("historysheet", "Cards"), align: "center" },
+    ...Array.from({ length: seats }, (_, seat) => ({ heading: nameOf(seating, seat), align: "center" as const, elide: true })),
   ];
 
   const rows: Row[] = rounds.map((round) => {
     const cells: Cell[] = [{ text: String(round.index + 1) }, { text: String(round.tricks) }];
     for (let seat = 0; seat < seats; seat++) {
       const result = round.seats[seat];
-      cells.push(
-        result === undefined ? { text: DASH } : { text: roundScoreFor(result), tone: toneFor(result), note: noteFor(result) },
-      );
+      cells.push(result === undefined ? { text: DASH } : { text: scoreAfter(result), marks: marksFor(result) });
     }
     return cells;
   });
 
-  // The empty table: its headings, a line across them, and totals of nothing.
+  // The empty table: its headings and a line across them.
   if (rounds.length === 0) {
     rows.push({ note: t("historysheet", "No rounds finished yet.") });
   }
-  rows.push([
-    { text: t("historysheet", "Total"), strong: true, tall: true },
-    { text: "", tall: true },
-    ...totalsFor(rounds, seats).map((total) => ({ text: sheetNumber(total), strong: true, tall: true })),
-  ]);
 
   return {
     title: t("historysheet", "Round history"),
-    meta: t("historysheet", "Score per round, then taken/bid"),
+    meta: t("historysheet", "Bid, taken, and the score after each round"),
     table: { columns, rows },
   };
 }
@@ -105,8 +101,8 @@ export class HistorySheet implements Sheet {
     }
   }
 
-  // The foot of a long history is what is read: the latest round, the totals and Close. A page has Back in its bar
-  // and no Close.
+  // The foot of a long history is what is read: the latest round, whose scores are the totals, and Close. A page has
+  // Back in its bar and no Close.
   focusDefault(): void {
     const back = this.element.querySelector<HTMLElement>(".page-back");
     if (this.close.element.offsetParent === null && back !== null) {

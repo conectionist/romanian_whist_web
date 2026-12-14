@@ -1,4 +1,4 @@
-import { el, setText } from "../dom/el";
+import { el, setText, type Child } from "../dom/el";
 import { t } from "../i18n/t";
 
 // The parts every sheet is made of, src/ui/Overlay.cpp: lines of a role, buttons, and tables.
@@ -68,7 +68,7 @@ export interface Column {
   // A heading is aligned like its cells.
   align: "left" | "right" | "center";
   // A heading that gives way, with an ellipsis, to the room the others leave: a player's name over a
-  // column of numbers.
+  // column of numbers. While the table is squeezed the other columns take only what their words need.
   elide?: boolean;
   // The most a cell takes across, padding included, in the dialog under a mouse: a longer one is cut with
   // an ellipsis and has its whole text as a tooltip. Under a finger, and on a phone's sheet, nothing is cut.
@@ -76,16 +76,23 @@ export interface Column {
   widest?: number;
 }
 
+// A figure before a cell's text, with a tone of its own; a struck one has a red line across it.
+export interface Mark {
+  text: string;
+  tone?: Tone;
+  struck?: boolean;
+}
+
 export interface Cell {
   text: string;
   tone?: Tone;
   // Bold: your own row, or a winner's.
   strong?: boolean;
-  // A second, smaller part after the text, in the muted note type on the text's baseline.
-  note?: string;
   // Plain text before and after the text, which alone has the tone: "34 +6 → 40".
   lead?: string;
   tail?: string;
+  // Marks before the text: "2 1 40". A marked cell has no lead or tail.
+  marks?: Mark[];
   // A cell of a row that is taller than one line of figures.
   tall?: boolean;
 }
@@ -147,6 +154,13 @@ export class SheetTable {
     } else {
       this.element.style.removeProperty("--tracks");
     }
+    // A squeezed table lets the columns that do not elide reach their words before the others share what is left.
+    if (fields.columns.some((column) => column.elide === true)) {
+      this.element.style.setProperty("--squeezed-tracks", fields.columns.map((column) => (column.elide === true ? "minmax(auto, 1fr)" : "auto")).join(" "));
+    } else {
+      this.element.style.removeProperty("--squeezed-tracks");
+    }
+    const slots = slotsOf(fields);
 
     const nodes: HTMLElement[] = fields.columns.map((column, at) =>
       el("div", {
@@ -158,7 +172,7 @@ export class SheetTable {
       if (isNote(row)) {
         nodes.push(el("div", { class: "td span", text: row.note }));
       } else {
-        row.forEach((cell, column) => nodes.push(cellFor(cell, fields.columns[column], column === 0)));
+        row.forEach((cell, column) => nodes.push(cellFor(cell, fields.columns[column], column === 0, slots[column] ?? "")));
       }
     }
     this.element.replaceChildren(...nodes);
@@ -167,8 +181,8 @@ export class SheetTable {
 
   // The dialog gives the table its columns' natural width, as the desktop's SheetTable::naturalWidth adds it
   // up: the widest cell or whole heading of each, and COLUMN_AIR more. Where the sheet has less room, nothing
-  // is cut while the whole headings fit; then the headings that elide give way, then all of them, and past
-  // that the table scrolls.
+  // is cut while the whole headings fit; under a mouse the headings that elide then give way, then all of them,
+  // and past that the table scrolls, as it does at once under a finger.
   settle(): void {
     const table = this.element;
     const sheet = table.closest<HTMLElement>(".sheet");
@@ -221,23 +235,23 @@ export class SheetTable {
     table.classList.remove("squeezed", "tight");
   }
 
-  // A cell the cap cuts has its whole text as a tooltip, and one it does not cut has none. The stylesheet says
-  // where the cap holds, by clipping the text with an ellipsis. The browser draws the ellipsis on any overflow,
-  // so the widths compared are not rounded.
+  // A cell the cap cuts, or a heading that has given way, has its whole text as a tooltip, and one that is not cut
+  // has none. The stylesheet says where either is cut, by clipping the text with an ellipsis. The browser draws the
+  // ellipsis on any overflow, so the widths compared are not rounded.
   private tipCut(): void {
-    for (const cell of this.element.querySelectorAll<HTMLElement>(".td.capped")) {
-      const style = getComputedStyle(cell);
+    for (const node of this.element.querySelectorAll<HTMLElement>(".td.capped, .th")) {
+      const style = getComputedStyle(node);
       let cut = false;
       if (style.textOverflow === "ellipsis") {
         const range = document.createRange();
-        range.selectNodeContents(cell);
-        const room = cell.getBoundingClientRect().width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+        range.selectNodeContents(node);
+        const room = node.getBoundingClientRect().width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
         cut = range.getBoundingClientRect().width > room + LAYOUT_NOISE;
       }
       if (cut) {
-        cell.title = cell.textContent ?? "";
+        node.title = node.textContent ?? "";
       } else {
-        cell.removeAttribute("title");
+        node.removeAttribute("title");
       }
     }
   }
@@ -263,8 +277,24 @@ function alignClass(column: Column | undefined): string {
   return column === undefined || column.align === "left" ? "" : column.align;
 }
 
-function cellFor(cell: Cell, column: Column | undefined, first: boolean): HTMLElement {
-  const around = (cell.lead ?? "") !== "" || (cell.tail ?? "") !== "";
+// The longest score of each column that has marked cells, as the text its slots take their width from.
+function slotsOf(fields: TableFields): string[] {
+  const slots = fields.columns.map(() => "");
+  for (const row of fields.rows) {
+    if (!isNote(row)) {
+      row.forEach((cell, column) => {
+        if (cell.marks !== undefined && column < slots.length && cell.text.length > slots[column].length) {
+          slots[column] = cell.text;
+        }
+      });
+    }
+  }
+  return slots;
+}
+
+function cellFor(cell: Cell, column: Column | undefined, first: boolean, slot: string): HTMLElement {
+  const marked = cell.marks !== undefined;
+  const around = !marked && ((cell.lead ?? "") !== "" || (cell.tail ?? "") !== "");
   const tone = cell.tone === undefined || cell.tone === "plain" ? undefined : cell.tone;
   const classes = ["td"];
   if (first) {
@@ -283,20 +313,36 @@ function cellFor(cell: Cell, column: Column | undefined, first: boolean): HTMLEl
   if (column?.widest !== undefined) {
     classes.push("capped");
   }
-  // Where plain text stands round the text, the tone is the text's alone.
-  if (tone !== undefined && !around) {
+  if (marked) {
+    classes.push("marked");
+  }
+  // Where marks or plain text stand round the text, the tone is the text's alone.
+  if (tone !== undefined && !around && !marked) {
     classes.push(tone);
   }
   const shown = classes.join(" ");
-  const node = around
-    ? el("div", { class: shown }, cell.lead, el("span", tone === undefined ? { text: cell.text } : { class: tone, text: cell.text }), cell.tail)
-    : el("div", { class: shown, text: cell.text });
+  const node = marked
+    ? markedCell(shown, cell, tone, slot)
+    : around
+      ? el("div", { class: shown }, cell.lead, el("span", tone === undefined ? { text: cell.text } : { class: tone, text: cell.text }), cell.tail)
+      : el("div", { class: shown, text: cell.text });
   if (column?.widest !== undefined) {
     node.style.setProperty("--widest", `${column.widest}px`);
   }
-  if (cell.note !== undefined && cell.note !== "") {
-    // The gap is a space of the text's own face; the note keeps its colour whatever the tone is.
-    node.append(" ", el("span", { class: "side", text: cell.note }));
-  }
   return node;
+}
+
+// The marks and then the text, a space between the parts, so that the copied text reads "2 1 40".
+function markedCell(classes: string, cell: Cell, tone: Tone | undefined, slot: string): HTMLElement {
+  const parts: Child[] = [];
+  const marks = cell.marks ?? [];
+  marks.forEach((mark, at) => {
+    const markTone = mark.tone === undefined || mark.tone === "plain" ? "" : ` ${mark.tone}`;
+    parts.push(
+      el("span", { class: `mark${markTone}${mark.struck === true ? " struck" : ""}`, text: mark.text }),
+      el("span", { class: at === marks.length - 1 ? "gap before-slot" : "gap", text: " " }),
+    );
+  });
+  parts.push(el("span", { class: tone === undefined ? "slot" : `slot ${tone}`, data: { slot }, text: cell.text }));
+  return el("div", { class: classes }, ...parts);
 }

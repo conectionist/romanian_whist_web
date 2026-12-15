@@ -206,10 +206,10 @@
 }
 
 /* What keeps the page from going ahead is said in the bar, between the title and the button it explains, wherever the
-   page is scrolled. The title gives way to it with an ellipsis, and the bar grows by the line that does not fit. */
+   page is scrolled. The title keeps its width, and the bar grows by the line that does not fit. */
 .window[data-layout="scaled"] .sheet[data-placement="page"] .page-bar > .ng-error {
   flex: 1 1 0;
-  min-width: 50%;
+  min-width: 0;
   min-height: 0;
   margin: 0 4px 0 0;
   padding: 1px 0;
@@ -218,11 +218,9 @@
   overflow-wrap: anywhere;
 }
 
-/* Empty it takes no room. It is not hidden, so that a screen reader hears it fill, and its margin gives back the gap the bar
-   leaves beside an item without width. */
+/* Empty it takes no room: its margin gives back the gap the bar leaves beside an item without width. */
 .window[data-layout="scaled"] .sheet[data-placement="page"] .page-bar > .ng-error:empty {
   flex: none;
-  min-width: 0;
   margin: 0 0 0 -4px;
   padding: 0;
 }

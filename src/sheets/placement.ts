@@ -37,3 +37,7 @@ export const PAGE_ACTION: Readonly<Record<string, string>> = {
   "create-table": "create",
   lobby: "start",
 };
+
+// The pages that say in their bar what is wrong: their forms are longer than the window. Play online says it under the table's
+// code, since a keyboard on the screen can leave the field in sight and its bar out of it.
+export const REASON_IN_BAR: ReadonlySet<string> = new Set(["new-game", "create-table"]);

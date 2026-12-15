@@ -740,7 +740,6 @@ const FORM_REASONS: readonly (readonly [string, string, readonly string[]])[] = 
   ["newgame", 'Only a low-risk or a ducking computer player may have "LowRisk" or "Ducking" in its name.', []],
   ["newgame", "A name cannot hold control characters.", []],
   ["lobby", "Choose a name.", []],
-  ["lobby", "A table's code is six letters and digits.", []],
 ];
 
 // The sentences of the errors context that no refusal says: the banner's, the connection's, and the words that follow a refusal.
@@ -762,17 +761,13 @@ function reasonsIn(language: "en" | "ro"): string[] {
   ];
 }
 
-// The longest title a page has: Play online's, when the address names a table.
-const JOIN_TITLE = { en: "Join table ABC234", ro: "Alătură-te mesei ABC234" } as const;
-
 // What the line was measured to be, in the sheet's own units, and where its words are, in the pixels shown.
 interface Fit {
   text: string;
   lines: number;
   bar: number;
-  width: number;
-  room: number;
   whole: boolean;
+  wholeTitle: boolean;
   inBar: boolean;
   inWindow: boolean;
   clearOfTitle: boolean;
@@ -800,9 +795,8 @@ function fitEach(page: Page, texts: readonly string[]): Promise<Fit[]> {
         // A row is 20 units high, and the line has 1 over it and 1 under it.
         lines: (line.offsetHeight - 2) / 20,
         bar: bar.offsetHeight,
-        width: line.offsetWidth,
-        room: bar.clientWidth - 12,
         whole: line.scrollWidth <= line.clientWidth && line.scrollHeight <= line.clientHeight,
+        wholeTitle: title.scrollWidth <= title.clientWidth,
         inBar: at.left >= barBox.left - 0.5 && at.right <= barBox.right + 0.5 && at.top >= barBox.top - 0.5 && at.bottom <= barBox.bottom + 0.5,
         inWindow: barBox.top >= -0.5 && barBox.bottom <= window.innerHeight + 0.5 && at.bottom <= window.innerHeight + 0.5,
         clearOfTitle: at.left >= title.getBoundingClientRect().right - 0.5,
@@ -819,6 +813,7 @@ function fitEach(page: Page, texts: readonly string[]): Promise<Fit[]> {
 function faults(fit: Fit): string[] {
   const wrong: [boolean, string][] = [
     [!fit.whole, "is cut"],
+    [!fit.wholeTitle, "cuts the title"],
     [!fit.inBar, "is not inside the bar"],
     [!fit.inWindow, "is not in the window"],
     [!fit.clearOfTitle, "overlaps the title"],
@@ -826,7 +821,6 @@ function faults(fit: Fit): string[] {
     [!fit.uncovered, "is covered"],
     // The bar of 64 units holds three rows, with its own 1 under them, and grows only for a fourth.
     [fit.bar < 64 || fit.bar > Math.max(64, fit.lines * 20 + 3), `makes the bar ${fit.bar} units high for ${fit.lines} lines`],
-    [fit.width < fit.room / 2 - 1, `is ${fit.width} units wide, under half of the bar's ${fit.room}`],
   ];
   return wrong.filter(([bad]) => bad).map(([, what]) => `"${fit.text}" ${what}`);
 }
@@ -835,19 +829,12 @@ function faults(fit: Fit): string[] {
 const WITH_A_REASON: readonly (readonly [string, (page: Page) => Promise<void>])[] = [
   ["sheet-new-game", (page) => page.locator('.sheet:not([hidden]) input[name="humanName"]').fill("")],
   ["sheet-new-game-more", (page) => page.locator('.sheet:not([hidden]) input[name="humanName"]').fill("")],
-  [
-    "sheet-online",
-    async (page) => {
-      await page.locator('.sheet:not([hidden]) input[name="profileName"]').fill("Maria");
-      await page.locator('.sheet:not([hidden]) input[name="tableCode"]').fill("ab");
-    },
-  ],
   // The look page's host has no name, so the table already says so.
   ["sheet-create-table", async () => undefined],
 ];
 
 // What keeps a page from going ahead is said in its bar, between its title and the button it explains: in sight wherever
-// the form is scrolled, and the one place the on-screen keyboard leaves.
+// the form is scrolled.
 for (const [width, height] of [...SIZES, [568, 320]] as const) {
   test.describe(`the reason a page cannot go ahead, at ${width} by ${height} under a finger`, () => {
     test.use({ viewport: { width, height }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
@@ -878,16 +865,9 @@ for (const [width, height] of [...SIZES, [568, 320]] as const) {
         const wrong: string[] = [];
         for (const [name] of WITH_A_REASON) {
           await open(page, name, language);
-          // The longest title a page has stands in the bar too.
-          const titles = name === "sheet-online" ? [null, JOIN_TITLE[language]] : [null];
-          for (const title of titles) {
-            if (title !== null) {
-              await page.locator(".sheet:not([hidden]) .sheet-title").evaluate((node, words) => (node.textContent = words), title);
-            }
-            for (const fit of await fitEach(page, texts)) {
-              lines.push(fit.lines);
-              wrong.push(...faults(fit).map((fault) => `${name}${title === null ? "" : ` as ${title}`}: ${fault}`));
-            }
+          for (const fit of await fitEach(page, texts)) {
+            lines.push(fit.lines);
+            wrong.push(...faults(fit).map((fault) => `${name}: ${fault}`));
           }
         }
         expect(wrong).toEqual([]);
@@ -932,6 +912,32 @@ for (const [width, height] of [...SIZES, [568, 320]] as const) {
           expect(await bar()).toEqual(without);
         });
       }
+    }
+  });
+}
+
+// Play online is short, and its line stays in the form: close enough under the table's code for both to be seen in the share of
+// the window that an on-screen keyboard leaves, where the bar may not be.
+for (const [width, height] of [...SIZES, [568, 320]] as const) {
+  test.describe(`the reason Play online cannot go ahead, at ${width} by ${height} under a finger`, () => {
+    test.use({ viewport: { width, height }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+
+    for (const [language] of LANGUAGES) {
+      test(`stands under the table's code in ${language}, in the window and near enough to be seen with it over a keyboard`, async ({ page }) => {
+        await open(page, "sheet-online", language);
+        const sheet = page.locator(".sheet:not([hidden])");
+        const code = sheet.locator('input[name="tableCode"]');
+        const line = sheet.locator(":scope > .ng-error");
+        await sheet.locator('input[name="profileName"]').fill("Maria");
+        await code.fill("ab");
+        await expect(line).not.toHaveText("");
+        await expect(line).toBeInViewport({ ratio: 0.99 });
+        const field = (await code.boundingBox())!;
+        const said = (await line.boundingBox())!;
+        expect(said.y).toBeGreaterThanOrEqual(field.y + field.height);
+        expect(said.y + said.height - field.y).toBeLessThan(height * 0.45);
+        await expect(sheet.locator(".page-bar > *")).toHaveCount(3);
+      });
     }
   });
 }

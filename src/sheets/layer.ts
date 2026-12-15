@@ -2,7 +2,7 @@ import { el, setAttr } from "../dom/el";
 import { icon } from "../dom/icons";
 import { t } from "../i18n/t";
 import { settleTables } from "./parts";
-import { PAGE_ACTION, placementFor, type SheetKey } from "./placement";
+import { PAGE_ACTION, placementFor, REASON_IN_BAR, type SheetKey } from "./placement";
 
 // What the layer shows: a panel of its own, made once, and the button the keyboard starts on.
 export interface Sheet {
@@ -10,9 +10,9 @@ export interface Sheet {
   focusDefault(): void;
 }
 
-// A page's bar holds its Back button, its title, the line that says what is wrong and its one action, and stays where
-// it is while the rest scrolls under it. The title, the line and the action are the sheet's own elements, moved into the
-// bar for the scaled table and put back where they were for the desktop's dialog.
+// A page's bar holds its Back button, its title, its one action and, where the form is long, the line that says what is
+// wrong, and stays where it is while the rest scrolls under it. The title, the line and the action are the sheet's own
+// elements, moved into the bar for the scaled table and put back where they were for the desktop's dialog.
 const homes = new WeakMap<HTMLElement, { primary: HTMLElement | null; before: Node | null; reason: HTMLElement | null; bar: HTMLElement }>();
 
 function arrangePage(sheet: HTMLElement, scaled: boolean): void {
@@ -20,8 +20,9 @@ function arrangePage(sheet: HTMLElement, scaled: boolean): void {
   if (scaled && home === undefined) {
     const back = sheet.querySelector(":scope > .page-back");
     const title = sheet.querySelector(":scope > .sheet-title");
-    const reason = sheet.querySelector<HTMLElement>(":scope > .ng-error");
-    const action = PAGE_ACTION[sheet.dataset.sheet ?? ""];
+    const name = sheet.dataset.sheet ?? "";
+    const reason = REASON_IN_BAR.has(name) ? sheet.querySelector<HTMLElement>(":scope > .ng-error") : null;
+    const action = PAGE_ACTION[name];
     const primary = sheet.querySelector<HTMLElement>(`:scope > .sheet-actions [data-action="${action}"]`);
     const bar = el("div", { class: "page-bar" });
     homes.set(sheet, { primary, before: primary?.nextSibling ?? null, reason, bar });

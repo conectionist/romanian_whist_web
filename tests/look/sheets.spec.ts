@@ -914,7 +914,7 @@ for (const [width, height] of [...SIZES, [568, 320]] as const) {
       });
 
       for (const { name, line: selector, one: sentence, rows } of WITH_A_REASON) {
-        test(`${name} in ${language} keeps its fields where they are as a line of one row comes and goes, and its title and button where they were with nothing wrong`, async ({ page }) => {
+        test(`${name} in ${language} keeps its fields where they are as a line that fits its bar comes and goes, and its title and button where they were without one`, async ({ page }) => {
           await open(page, name, language);
           const sheet = page.locator(".sheet:not([hidden])");
           const fields = () =>

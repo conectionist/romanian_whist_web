@@ -842,9 +842,10 @@ function faults(fit: Fit): string[] {
 }
 
 // The most lines a form's longest sentence needs in a window of this width: the narrowest window, 640 units, is where the
-// Romanian words need a fourth, and no window needs a fifth. The lobby's sentences need two at every size.
+// Romanian words need a fourth, and no window needs a fifth. The lobby's sentences need two, and one in the window of
+// 754 by 247, which is the widest in units.
 const FORM_LINES = (width: number): number => (width === 568 ? 4 : 3);
-const LOBBY_LINES = (): number => 2;
+const LOBBY_LINES = (width: number): number => (width === 754 ? 1 : 2);
 
 // A page with a line in its bar: the selector of the line, how a person gets it to say something, the sentences it can be given
 // and the most lines they need, and one sentence with the rows it may take, which must not make the bar taller.
@@ -897,7 +898,7 @@ for (const [width, height] of [...SIZES, [568, 320]] as const) {
         });
       }
 
-      test(`every sentence the line can be given in ${language} fits in the bar of its page, in ${width === 568 ? "four lines or fewer for a form" : "three lines or fewer for a form"}, and two for the lobby`, async ({ page }) => {
+      test(`every sentence the line can be given in ${language} fits in the bar of its page, in ${width === 568 ? "four lines or fewer for a form" : "three lines or fewer for a form"}, and ${LOBBY_LINES(width) === 1 ? "one" : "two"} for the lobby`, async ({ page }) => {
         const wrong: string[] = [];
         const most: string[] = [];
         for (const { name, line: selector, says, most: allowed } of WITH_A_REASON) {
@@ -951,8 +952,6 @@ for (const [width, height] of [...SIZES, [568, 320]] as const) {
         });
       }
 
-      // The bar of a host's lobby says why Start is grey, and the line under the title that says nearly the same is left out of
-      // the page: a guest has no Start, so its bar says nothing and the line under its title stays.
       test(`sheet-lobby in ${language} has no line under a host's title, and three whole seats in view under the bar with the form at its top`, async ({ page }) => {
         await open(page, "sheet-lobby", language);
         const sheet = page.locator(".sheet:not([hidden])");

@@ -309,7 +309,6 @@ for (const [width, height] of [
       const lobby = sheet(page, "lobby");
       const start = lobby.locator('[data-action="start"]');
       const note = lobby.locator(".page-bar > .lobby-note");
-      // The line under the title says nearly the same, and is left out of a host's page.
       await expect(lobby.locator(":scope > .sheet-meta")).toBeHidden();
       expect(await lobby.evaluate((node) => node.scrollHeight - node.clientHeight)).toBeGreaterThan(100);
       await expect(start).toBeDisabled();

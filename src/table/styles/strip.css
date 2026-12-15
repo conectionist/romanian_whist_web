@@ -21,13 +21,13 @@
   }
 }
 
-/* Without the question the strip is as wide as its bids and its padding, and no wider than the window: nine
-   bids drawn 44 pixels apart fill a phone held upright, and stand over the padding there. A unit of the strip
-   is --s pixels, or the 44/52 it is enlarged to under a finger. */
+/* Without the question the strip is as wide as its bids and its padding, and stays 4 pixels clear of the
+   window's sides: on a phone held upright nine bids take some of the padding. A unit of the strip is --s
+   pixels, or the --pitch/52 it is enlarged to under a finger. */
 .bidstrip[data-form="bids"],
 .bidstrip[data-form="below"] {
   width: max-content;
-  max-width: calc(100vw / max(var(--s), 44 / 52));
+  max-width: calc((100vw - 8px) / max(var(--s), var(--pitch, 44) / 52));
 }
 
 .bid-question {

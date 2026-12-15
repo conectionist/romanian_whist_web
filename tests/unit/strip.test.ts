@@ -7,7 +7,7 @@ import { modelOf, type TableModel } from "../../src/play/model";
 import { Store } from "../../src/play/store";
 import { cubicBezier, easeOut } from "../../src/play/bezier";
 import { anchorOver, frameAt, keyframes, textFor } from "../../src/table/bidBubble";
-import { STRIP_BELOW_GAP, STRIP_SPARE, fieldsFor, offers, stripFormFor, stripTopFor, type StripFacts } from "../../src/table/bidStrip";
+import { STRIP_BELOW_GAP, STRIP_SPARE, fieldsFor, fingerPitchFor, offers, stripFormFor, stripTopFor, type StripFacts } from "../../src/table/bidStrip";
 import { fitBox } from "../../src/table/space";
 
 const LOOK = join(dirname(fileURLToPath(import.meta.url)), "../../libs/romanian_whist_server/protocol/look");
@@ -86,6 +86,25 @@ describe("the bid strip", () => {
 // tray's foot at 623.5 to the top of an unenlarged hand at 850.
 const HEIGHTS = { question: 135, bids: 84 };
 const facts = (strip: number, hand: number, seatCount = 4, heights = HEIGHTS): StripFacts => ({ seatCount, heights, strip, hand });
+
+describe("how far apart a finger's bids are drawn", () => {
+  it("is 44 pixels wherever all of them fit", () => {
+    expect(fingerPitchFor(9, 1280)).toBe(44);
+    expect(fingerPitchFor(9, 430)).toBe(44);
+    expect(fingerPitchFor(2, 320)).toBe(44);
+  });
+
+  it("is less on a phone, where nine bids leave air at both sides of them and of the strip", () => {
+    for (const width of [390, 375, 360, 320]) {
+      const pitch = fingerPitchFor(9, width);
+      expect(pitch).toBeLessThan(44);
+      // Nine bids of 44 units, eight gaps of 8 and 12 at each side, at pitch/52 pixels a unit, and 4 pixels a side.
+      expect((484 * pitch) / 52 + 8).toBeCloseTo(width, 9);
+    }
+    expect(fingerPitchFor(9, 390)).toBeCloseTo(41, 1);
+    expect(fingerPitchFor(9, 360)).toBeCloseTo(37.8, 1);
+  });
+});
 
 describe("the form of the desktop's strip", () => {
   it("keeps its question under a mouse, where nothing is enlarged", () => {

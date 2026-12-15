@@ -351,10 +351,11 @@ the fonts are not asked for again.
   fan 32, and the corner panels are drawn no smaller than half; the look is the mouse's everywhere else.
   Where the strip, so enlarged, does not fit between the trump's tray and your hand, it drops its question
   and keeps its bids, and the question is still its name for a screen reader; where the bids do not fit
-  either, as on a phone held upright, they stand below the table.
+  either, as on a phone held upright, they stand below the table. Nine bids take
+  nearly a phone's whole width, so there they are drawn a little smaller and closer together than 44.
 - **Small windows.** The page works down to 740 by 360: the main menu draws smaller to fit, a sheet taller
   than the window scrolls and opens at its top, and the table is fitted as always. A phone held upright is
-  told to turn it.
+  told to turn it, but not while its bids are up, which stand where the hint does on a small phone.
 
 ## The Romanian
 

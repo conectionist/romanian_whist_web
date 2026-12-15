@@ -11,9 +11,9 @@ import { LastTrickCards, fieldsFor as lastTrickFields, type MiniCard } from "./l
 import { SheetButton, actions, tabAfter } from "./parts";
 import type { Seating } from "./seating";
 
-// The scoreboard on a table that has no room for it: the round, the trick's details, and two tabs, the scores with the
-// trump and the last trick, with a button between them for the rounds so far, which need the whole window: it opens the
-// history page, and Back from it comes here again.
+// The scoreboard on a table that has no room for it: the round, the trick's details, and two tabs, the scores and the
+// last trick, with a button between them for the rounds so far, which need the whole window: it opens the history page,
+// and Back from it comes here again.
 
 export type Tab = "scores" | "last-trick";
 

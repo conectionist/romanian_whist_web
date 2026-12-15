@@ -1,5 +1,5 @@
 import type { Phase } from "../../net/protocol";
-import { sizeForHeight } from "../cards";
+import { sizeForHeight } from "../cardSize";
 import { centre, goldLineRadius, leadMarkBeside, playedCardHeight, trickGap, trumpTraySize, type Placement } from "../space";
 import { frameRotation } from "./rack";
 import { onCircle, place as seatPlace, type Place } from "./seats";

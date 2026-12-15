@@ -90,7 +90,7 @@ describe("the trick round the tray", () => {
         expect(placed.y + height / 2).toBeLessThan(handTop);
       }
     }
-    // 9 above your hand with up to four players, where it was 25.
+    // Up to four players have the larger cards, which come nearest to your hand.
     expect(handTop - (cardPlacementOf(4, 0, 0)!.y + 205 / 2)).toBeCloseTo(9.5, 9);
   });
 

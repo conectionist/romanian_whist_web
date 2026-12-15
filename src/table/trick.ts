@@ -82,7 +82,7 @@ interface Flight {
   fromHand: boolean;
 }
 
-// The played cards round the logo, one element for each card that has been played, keyed by card
+// The played cards round the table's middle, one element for each card that has been played, keyed by card
 // code and kept for the next time it is: a deck holds no duplicates.
 export class TrickView {
   readonly element: HTMLElement;

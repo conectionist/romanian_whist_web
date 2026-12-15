@@ -76,8 +76,8 @@ export function scaledArrangement(layout: ScaledLayout, seatCount: number, human
     const card = playedPlace(seatCount, angle, layout);
     const played = { x: woodLeft + card.x + card.w / 2, y: woodTop + card.y + card.h / 2, rotation: frameRotation(angle) };
 
-    // Yours sits between your card and your hand, as the desktop puts it; the others on the circle
-    // that leaves their cards and their racks room.
+    // Yours sits between your card and your hand; the others on the circle that leaves their cards and
+    // their racks room.
     let radius = layout.pipR;
     if (step === 0) {
       const handTop = toTable(layout, { x: layout.table.cx, y: layout.hand.top });

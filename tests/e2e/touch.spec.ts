@@ -529,13 +529,37 @@ test.describe("a phone held upright", () => {
     await expect(page.locator(".rotate-hint")).toContainText("Rotește telefonul: masa are nevoie de loc.");
   });
 
-  test("is asked at a table too, below it", async ({ page }) => {
-    await page.goto("/?solo=3&seed=7&speed=4");
-    await expect(page.locator("body")).toHaveAttribute("data-status", "at a table");
-    const hint = (await page.locator(".rotate-hint").boundingBox())!;
-    const felt = (await page.locator(".wood").boundingBox())!;
-    expect(hint.y).toBeGreaterThan(felt.y + felt.height);
-  });
+  // On the two smaller screens the bids stand where the hint does.
+  for (const [width, height] of [
+    [390, 844],
+    [360, 640],
+    [375, 553],
+  ] as const) {
+    test(`is asked at a table too, below it, once you have bid, at ${width} by ${height}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto("/?solo=3&seed=7&speed=4");
+      await expect(page.locator("body")).toHaveAttribute("data-status", "at a table");
+      const hint = page.locator(".rotate-hint");
+      await bids(page).first().waitFor();
+      await expect(page.locator(".bidstrip")).toHaveAttribute("data-form", "below");
+      await expect(hint).toBeHidden();
+      // A touch on a bid lands on it, and not on the hint's button.
+      const uncovered = () =>
+        bids(page).evaluateAll((options) =>
+          options.every((option) => {
+            const box = option.getBoundingClientRect();
+            return [0.1, 0.5, 0.9].every((part) => document.elementFromPoint(box.x + box.width / 2, box.y + box.height * part)?.closest(".opt") === option);
+          }),
+        );
+      await expect.poll(uncovered).toBe(true);
+
+      await bids(page).first().tap();
+      await playable(page).first().waitFor();
+      await expect(hint).toBeVisible();
+      const felt = (await page.locator(".wood").boundingBox())!;
+      expect((await hint.boundingBox())!.y).toBeGreaterThan(felt.y + felt.height);
+    });
+  }
 });
 
 test.describe("a narrow upright window with a mouse", () => {

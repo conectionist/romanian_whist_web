@@ -12,10 +12,10 @@ body,
 
 @media (pointer: coarse) {
   /* On a phone the table's scale makes a bid 11 pixels wide and a card of the fan a slice 20 wide. The
-     strip is drawn larger until a bid is 44 from the next, about its middle, and the fan until a card
-     is 32, about the foot of the table; never smaller than the table's. */
+     strip is drawn larger until a bid is --pitch from the next, 44 or what a narrow phone has room for,
+     about its middle, and the fan until a card is 32, about the foot of the table; never smaller. */
   .bidstrip {
-    scale: max(1, calc(44 / (52 * var(--s))));
+    scale: max(1, calc(var(--pitch, 44) / (52 * var(--s))));
     transform-origin: 50% 50%;
   }
 
@@ -23,8 +23,8 @@ body,
     position: relative;
   }
 
-  /* The touch area is 52 each way, which meets the next bid's half way and is 44 pixels where the strip is
-     drawn no larger than it has to be. The inset is measured from inside the bid's 1px border. */
+  /* The touch area is 52 each way, a whole pitch, so it meets the next bid's half way. The inset is
+     measured from inside the bid's 1px border. */
   .opt::after {
     content: "";
     position: absolute;
@@ -113,5 +113,10 @@ body,
     line-height: 1.3;
     text-align: center;
     pointer-events: none;
+  }
+
+  /* The bids below the table stand where the hint does on a small phone, and it waits until you have bid. */
+  .window:has(.bidstrip[data-form="below"]:not([hidden])) .rotate-hint {
+    display: none;
   }
 }

@@ -79,19 +79,19 @@ for (const [width, height, forms] of TOUCH) {
 
     for (const language of ["en", "ro"]) {
       for (const shot of ["bidding", "table-bidding-8"]) {
-        test(`${shot} in ${language} takes the form ${forms[shot]}, apart from the tray and your hand, with its bids 44 px apart`, async ({ page }) => {
+        test(`${shot} in ${language} takes the form ${forms[shot]}, apart from the tray and your hand, with its bids a finger apart`, async ({ page }) => {
           await open(page, shot, language);
           await expect(page.locator(".window")).toHaveAttribute("data-layout", "desktop");
           const m = await measure(page);
           expect(m.form).toBe(forms[shot]);
           expectApart(m.strip, m.tray, m.handTop, m.handBottom, m.panelBottom, m.form);
-          // Every bid inside the window, and under a finger a bid is 44 px from the next.
+          // Every bid inside the window, and 44 px from the next, or a little less for nine of them on a phone.
           expect(m.bids.length).toBe(shot === "bidding" ? 2 : 9);
           expect(m.bids[0].x).toBeGreaterThanOrEqual(-0.5);
           expect(m.bids[m.bids.length - 1].r).toBeLessThanOrEqual(width + 0.5);
           expect(m.strip.b).toBeLessThanOrEqual(height);
-          expect(m.bids[1].x - m.bids[0].x).toBeGreaterThanOrEqual(43.5);
-          // Two bids leave the strip its padding at every size. Nine may have to stand over it.
+          expect(m.bids[1].x - m.bids[0].x).toBeGreaterThanOrEqual(width < 420 && shot === "table-bidding-8" ? 40.5 : 43.5);
+          // Two bids leave the strip all its padding at every size. Nine may take some of it.
           if (shot === "bidding") {
             expect(m.bids[0].x - m.strip.x).toBeGreaterThan(15);
             expect(m.strip.r - m.bids[1].r).toBeGreaterThan(15);
@@ -99,6 +99,34 @@ for (const [width, height, forms] of TOUCH) {
         });
       }
     }
+  });
+}
+
+// Phones too narrow for nine bids 44 px apart.
+for (const [width, height] of [
+  [390, 664],
+  [375, 667],
+  [360, 640],
+  [320, 568],
+] as const) {
+  test.describe(`the bid strip on a narrow phone of ${width} by ${height}`, () => {
+    test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
+
+    test("has air at both sides of nine bids and of their strip, and draws two bids 44 px apart", async ({ page }) => {
+      await open(page, "table-bidding-8", "en");
+      const nine = await measure(page);
+      expect(nine.form).toBe("below");
+      expect(nine.bids).toHaveLength(9);
+      expect(nine.strip.x).toBeCloseTo(4, 0);
+      expect(width - nine.strip.r).toBeCloseTo(4, 0);
+      for (const air of [nine.bids[0].x - nine.strip.x, nine.strip.r - nine.bids[8].r]) {
+        expect(air).toBeGreaterThan(7);
+        expect(air).toBeLessThan(11);
+      }
+      await open(page, "bidding", "en");
+      const two = await measure(page);
+      expect(two.bids[1].x - two.bids[0].x).toBeGreaterThanOrEqual(43.5);
+    });
   });
 }
 

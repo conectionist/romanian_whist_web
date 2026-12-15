@@ -4,10 +4,9 @@ import { translateGendered, yourGender, type Gendered } from "../i18n/person";
 import type { TableModel } from "../play/model";
 import { centre, fitBox, handTop, stage, trumpTraySize } from "./space";
 
-// The bid strip, src/table/BidStripItem.cpp: a panel while you bid, which asks the question and offers
-// every bid from 0 to the most the hand allows. The desktop's table puts it on the felt between the tray
-// and your hand; the scaled table puts it in a band and adds how the bids stand or which bid you may not
-// make.
+// The bid strip, src/table/BidStripItem.cpp: a panel while you bid, which offers every bid from 0 to the
+// most the hand allows. The desktop's table puts it between the tray and your hand; the scaled table puts it
+// in a band, with a note on how the bids stand or which one you may not make.
 
 // "You bid last", which Romanian says as a man or as a woman: "Licitezi ultimul", "Licitezi ultima".
 const YOU_BID_LAST: Gendered = {
@@ -112,6 +111,21 @@ export const STRIP_SPARE = 12;
 
 // How far under the fit box's foot the strip stands when it is below the table, in table units.
 export const STRIP_BELOW_GAP = 24;
+
+// How far apart the desktop's strip has its bids, a bid and the gap after it, in table units.
+const DESKTOP_BID_PITCH = 52;
+const DESKTOP_BID_GAP = 8;
+
+// The least room at each side: table units between the strip's edge and its bids, and pixels between the
+// window's edge and the strip. The stylesheet's max-width has the pixels too.
+const BIDS_AIR = 12;
+const STRIP_AIR = 4;
+
+// How far apart a finger's bids are drawn, in pixels: 44, or less on a phone too narrow for all of them.
+export function fingerPitchFor(bids: number, width: number): number {
+  const strip = bids * DESKTOP_BID_PITCH - DESKTOP_BID_GAP + 2 * BIDS_AIR;
+  return Math.min(44, ((width - 2 * STRIP_AIR) * DESKTOP_BID_PITCH) / strip);
+}
 
 export interface StripFacts {
   seatCount: number;
@@ -268,9 +282,10 @@ export class BidStrip {
   // Chooses the desktop's strip's form for the room it has, and stands it there. `hand` is how much the
   // stylesheet enlarges your hand.
   fit(seatCount: number, hand: number): void {
-    if (this.band !== null || this.element.hidden) {
+    if (this.band !== null || this.element.hidden || this.fields === null) {
       return;
     }
+    this.element.style.setProperty("--pitch", String(fingerPitchFor(this.fields.highest + 1, window.innerWidth)));
     // Each form's height, as the stylesheet lays it out.
     this.setForm("question");
     const question = this.element.offsetHeight;

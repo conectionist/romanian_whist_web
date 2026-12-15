@@ -40,6 +40,12 @@ function setup(change: Partial<Setup> = {}): Setup {
   };
 }
 
+// A game of so many computer players, with no seat of yours.
+function watched(bots: number, change: Partial<Setup> = {}): Setup {
+  const bot = setup().bots[0];
+  return setup({ spectator: true, bots: Array.from({ length: bots }, (_, index) => ({ ...bot, name: `Bot ${index}` })), ...change });
+}
+
 describe("the defaults", () => {
   const made = defaults(seededRandom(11));
 
@@ -126,6 +132,44 @@ describe("the summary line", () => {
     expect(estimatedMinutes(setup({ spectator: true, botSpeed: 4 }))).toBe(0);
     expect(summaryText(setup({ spectator: true, botSpeed: 4 }))).toBe("23 rounds");
     expect(estimatedMinutes(setup({ spectator: true, botSpeed: 2 }))).toBeGreaterThan(0);
+  });
+
+  // The desktop timed whole games for these: at the slowest 5.6, 7.3, 9.2, 11.3 and 13.6 minutes for two to
+  // six computer players, and 1.4, 1.8, 2.3, 2.8 and 3.4 one step short of Instant.
+  it.each([
+    [0, [6, 7, 9, 11, 14]],
+    [1, [4, 5, 7, 8, 10]],
+    [2, [3, 4, 5, 6, 7]],
+    [3, [1, 2, 2, 3, 3]],
+    [4, [0, 0, 0, 0, 0]],
+  ])("estimates a watched game of two to six at speed %i at the time it takes", (botSpeed, minutes) => {
+    expect([2, 3, 4, 5, 6].map((bots) => estimatedMinutes(watched(bots, { botSpeed })))).toEqual(minutes);
+  });
+
+  // 8-1-8 plays its rounds of eight twice, so it has more tricks in the same number of rounds.
+  it.each([
+    [0, [6, 9, 11, 14, 17]],
+    [1, [5, 6, 8, 11, 13]],
+    [2, [3, 4, 6, 7, 9]],
+    [3, [2, 2, 3, 4, 4]],
+    [4, [0, 0, 0, 0, 0]],
+  ])("estimates a watched 8-1-8 game of two to six at speed %i by its own tricks", (botSpeed, minutes) => {
+    expect([2, 3, 4, 5, 6].map((bots) => estimatedMinutes(watched(bots, { structure: "8-1-8", botSpeed })))).toEqual(minutes);
+  });
+
+  it("takes more off a played 8-1-8 game at a faster speed, and the same time at the default", () => {
+    const five = { bots: watched(5).bots };
+    expect(estimatedMinutes(setup({ ...five, botSpeed: 4 }))).toBe(38);
+    expect(estimatedMinutes(setup({ ...five, structure: "8-1-8", botSpeed: 4 }))).toBe(35);
+    expect(estimatedMinutes(setup({ ...five, structure: "8-1-8" }))).toBe(50);
+  });
+
+  // Four at the default speed: 514 beats of 250 ms, 96 dwells of 1.2 s and 26 waits of 5 s are 373.7 s. At Instant the
+  // formula counts only the 130 s of waits.
+  it("counts the waits of a watched game that waits after each round", () => {
+    expect(estimatedMinutes(watched(4, { waitAfterRound: true }))).toBe(6);
+    expect(estimatedMinutes(watched(4, { waitAfterRound: true, botSpeed: 4 }))).toBe(2);
+    expect(summaryText(watched(4, { waitAfterRound: true }))).toBe("26 rounds - about 6 minutes");
   });
 
   it("says about a minute, and about so many minutes, in their own sentences", () => {

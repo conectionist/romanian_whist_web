@@ -181,6 +181,7 @@ export class LobbySheet implements Sheet {
     const view = lobbyFor(table);
     this.view = view;
     setText(this.title, t("lobby", "Table %1", [view.code]));
+    setAttr(this.element, "data-host", view.isHost ? "true" : null);
     setText(this.meta, view.isHost ? t("lobby", "Fill every seat, then start the game.") : t("lobby", "Waiting for the host to start the game."));
     this.link.value = address;
 

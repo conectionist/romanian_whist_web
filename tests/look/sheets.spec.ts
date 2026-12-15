@@ -746,18 +746,33 @@ const FORM_REASONS: readonly (readonly [string, string, readonly string[]])[] = 
 const LOST = "The table you left for it is gone.";
 const NOT_REFUSALS = [LOST, "Play here", "The connection was lost. Trying again…", "The server is restarting. Games in progress can go on until %1. No new game can start."];
 
-// Every sentence a form's line can be given, in a language. The longest is a refusal followed by the words about the table left for it.
-function reasonsIn(language: "en" | "ro"): string[] {
-  const say = (context: string, source: string, ...args: string[]): string => {
+// Says a sentence of a context in a language, with the numbers and the name that fill the gaps in it.
+function saying(language: "en" | "ro"): (context: string, source: string, ...args: string[]) => string {
+  return (context, source, ...args) => {
     const found = CATALOGUE.find((entry) => entry.context === context && entry.source === source);
     const text = language === "en" ? source : found?.translation;
     expect(text, `${source} in ${language}`).toBeTruthy();
     return args.reduce((words, arg, at) => words.replace(`%${at + 1}`, arg), text!);
   };
+}
+
+// Every sentence a form's line can be given, in a language. The longest is a refusal followed by the words about the table left for it.
+function reasonsIn(language: "en" | "ro"): string[] {
+  const say = saying(language);
   const refusals = CATALOGUE.filter((entry) => entry.context === "errors" && !NOT_REFUSALS.includes(entry.source)).map((entry) => entry.source);
   return [
     ...FORM_REASONS.map(([context, source, args]) => say(context, source, ...args)),
     ...refusals.flatMap((source) => [say("errors", source), `${say("errors", source)} ${say("errors", LOST)}`]),
+  ];
+}
+
+// Every sentence the lobby's line can be given, in a language: for one open seat, and for two to five, the most a host can have at
+// a table of six.
+function openSeatsIn(language: "en" | "ro"): string[] {
+  const say = saying(language);
+  return [
+    say("lobby", "One seat is still open: ask someone to join, or fill it with a computer player."),
+    ...[2, 3, 4, 5].map((open) => say("lobby", "%1 seats are still open: ask people to join, or fill them with computer players.", String(open))),
   ];
 }
 
@@ -776,10 +791,11 @@ interface Fit {
 }
 
 // Gives the page's line each of these in turn, as its sheet would, and says how each fits in the bar.
-function fitEach(page: Page, texts: readonly string[]): Promise<Fit[]> {
-  return page.evaluate((all) => {
+function fitEach(page: Page, selector: string, texts: readonly string[]): Promise<Fit[]> {
+  const given = { all: texts, within: selector };
+  return page.evaluate(({ all, within }) => {
     const bar = document.querySelector<HTMLElement>(".sheet:not([hidden]) .page-bar")!;
-    const line = bar.querySelector<HTMLElement>(":scope > .ng-error")!;
+    const line = bar.querySelector<HTMLElement>(`:scope > ${within}`)!;
     const title = bar.querySelector<HTMLElement>(".sheet-title")!;
     const button = bar.querySelector<HTMLElement>(".sheet-btn")!;
     const was = line.textContent;
@@ -806,7 +822,7 @@ function fitEach(page: Page, texts: readonly string[]): Promise<Fit[]> {
     });
     line.textContent = was;
     return fits;
-  }, texts);
+  }, given);
 }
 
 // How a fit goes wrong, if it does, in words.
@@ -825,12 +841,32 @@ function faults(fit: Fit): string[] {
   return wrong.filter(([bad]) => bad).map(([, what]) => `"${fit.text}" ${what}`);
 }
 
-// The pages with a line in their bar, and how a person gets each to say something that is wrong.
-const WITH_A_REASON: readonly (readonly [string, (page: Page) => Promise<void>])[] = [
-  ["sheet-new-game", (page) => page.locator('.sheet:not([hidden]) input[name="humanName"]').fill("")],
-  ["sheet-new-game-more", (page) => page.locator('.sheet:not([hidden]) input[name="humanName"]').fill("")],
+// The most lines a form's longest sentence needs in a window of this width: the narrowest window, 640 units, is where the
+// Romanian words need a fourth, and no window needs a fifth. The lobby's sentences need two at every size.
+const FORM_LINES = (width: number): number => (width === 568 ? 4 : 3);
+const LOBBY_LINES = (): number => 2;
+
+// A page with a line in its bar: the selector of the line, how a person gets it to say something, the sentences it can be given
+// and the most lines they need, and one sentence with the rows it may take, which must not make the bar taller.
+interface WithAReason {
+  name: string;
+  line: string;
+  give: (page: Page) => Promise<void>;
+  says: (language: "en" | "ro") => string[];
+  most: (width: number) => number;
+  one: (language: "en" | "ro") => string;
+  rows: readonly number[];
+}
+
+const A_FORM = { line: ".ng-error", says: reasonsIn, most: FORM_LINES, one: () => "Every player needs a name.", rows: [1] } as const;
+
+const WITH_A_REASON: readonly WithAReason[] = [
+  { ...A_FORM, name: "sheet-new-game", give: (page) => page.locator('.sheet:not([hidden]) input[name="humanName"]').fill("") },
+  { ...A_FORM, name: "sheet-new-game-more", give: (page) => page.locator('.sheet:not([hidden]) input[name="humanName"]').fill("") },
   // The look page's host has no name, so the table already says so.
-  ["sheet-create-table", async () => undefined],
+  { ...A_FORM, name: "sheet-create-table", give: async () => undefined },
+  // The look page's host has two seats open, so the lobby already says so. The words fit a row in a wide window.
+  { name: "sheet-lobby", line: ".lobby-note", give: async () => undefined, says: openSeatsIn, most: LOBBY_LINES, one: (language) => openSeatsIn(language)[0], rows: [1, 2] },
 ];
 
 // What keeps a page from going ahead is said in its bar, between its title and the button it explains: in sight wherever
@@ -840,51 +876,53 @@ for (const [width, height] of [...SIZES, [568, 320]] as const) {
     test.use({ viewport: { width, height }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
 
     for (const [language] of LANGUAGES) {
-      for (const [name, give] of WITH_A_REASON) {
+      for (const { name, line: selector, give, says } of WITH_A_REASON) {
         test(`${name} in ${language} says it in the bar, whole and clear of the title and the button, with the form at its top and at its foot`, async ({ page }) => {
           await open(page, name, language);
           await give(page);
           const sheet = page.locator(".sheet:not([hidden])");
-          const line = sheet.locator(".page-bar > .ng-error");
+          const line = sheet.locator(`.page-bar > ${selector}`);
           await expect(line).toHaveCount(1);
           await expect(line).not.toHaveText("");
+          // It says one of the sentences that are measured, and no other words.
+          expect(says(language)).toContain((await line.textContent()) ?? "");
           for (const [where, scroll] of [
             ["top", 0],
             ["foot", 1e6],
           ] as const) {
             await sheet.evaluate((node, to) => node.scrollTo(0, to), scroll);
-            const [fit] = await fitEach(page, [(await line.textContent()) ?? ""]);
+            const [fit] = await fitEach(page, selector, [(await line.textContent()) ?? ""]);
             expect(faults(fit), `with the form at its ${where}`).toEqual([]);
           }
         });
       }
 
-      test(`every sentence the line can be given in ${language} fits in the bar of each page, in ${width === 568 ? "four lines or fewer" : "three lines or fewer"}`, async ({ page }) => {
-        const texts = reasonsIn(language);
-        const lines: number[] = [];
+      test(`every sentence the line can be given in ${language} fits in the bar of its page, in ${width === 568 ? "four lines or fewer for a form" : "three lines or fewer for a form"}, and two for the lobby`, async ({ page }) => {
         const wrong: string[] = [];
-        for (const [name] of WITH_A_REASON) {
+        const most: string[] = [];
+        for (const { name, line: selector, says, most: allowed } of WITH_A_REASON) {
           await open(page, name, language);
-          for (const fit of await fitEach(page, texts)) {
-            lines.push(fit.lines);
-            wrong.push(...faults(fit).map((fault) => `${name}: ${fault}`));
+          const fits = await fitEach(page, selector, says(language));
+          wrong.push(...fits.flatMap((fit) => faults(fit).map((fault) => `${name}: ${fault}`)));
+          const lines = Math.max(...fits.map((fit) => fit.lines));
+          if (lines > allowed(width)) {
+            most.push(`${name} needs ${lines} lines, and ${allowed(width)} are allowed`);
           }
         }
         expect(wrong).toEqual([]);
-        // The narrowest window, 640 units, is where the Romanian words need a fourth line, and no window needs a fifth.
-        expect(Math.max(...lines)).toBeLessThanOrEqual(width === 568 ? 4 : 3);
+        expect(most).toEqual([]);
       });
 
-      for (const [name] of WITH_A_REASON) {
+      for (const { name, line: selector, one: sentence, rows } of WITH_A_REASON) {
         test(`${name} in ${language} keeps its fields where they are as a line of one row comes and goes, and its title and button where they were with nothing wrong`, async ({ page }) => {
           await open(page, name, language);
           const sheet = page.locator(".sheet:not([hidden])");
           const fields = () =>
             sheet.evaluate((node) => Array.from(node.querySelectorAll("input, select"), (field) => field.getBoundingClientRect()).filter((box) => box.width > 0).map((box) => [box.left, box.top]));
           const bar = () =>
-            sheet.evaluate((node) => {
+            sheet.evaluate((node, within) => {
               const bar = node.querySelector<HTMLElement>(".page-bar")!;
-              const line = bar.querySelector<HTMLElement>(":scope > .ng-error")!;
+              const line = bar.querySelector<HTMLElement>(`:scope > ${within}`)!;
               const title = bar.querySelector<HTMLElement>(".sheet-title")!;
               const button = bar.querySelector<HTMLElement>(".sheet-btn")!;
               line.textContent = "";
@@ -897,21 +935,44 @@ for (const [width, height] of [...SIZES, [568, 320]] as const) {
                 buttonEnds: bar.clientWidth - (button.offsetLeft + button.offsetWidth),
                 line: [line.offsetWidth, line.offsetHeight],
               };
-            });
+            }, selector);
           const without = await bar();
           // Back, 4 from the bar's left; the title 4 and 4 after it; the button 8 from its right; and the 64 units.
           expect(without).toMatchObject({ bar: 64, back: 4, title: 60, buttonEnds: 8, line: [0, 0] });
           expect(without.titleEnds).toBe(without.button - 8);
           const before = await fields();
-          await sheet.locator(".page-bar > .ng-error").evaluate((node) => (node.textContent = "Every player needs a name."));
-          const [one] = await fitEach(page, ["Every player needs a name."]);
-          expect(one.lines).toBe(1);
+          await sheet.locator(`.page-bar > ${selector}`).evaluate((node, words) => (node.textContent = words), sentence(language));
+          const [one] = await fitEach(page, selector, [sentence(language)]);
+          expect(rows).toContain(one.lines);
           expect(await fields()).toEqual(before);
-          await sheet.locator(".page-bar > .ng-error").evaluate((node) => (node.textContent = ""));
+          await sheet.locator(`.page-bar > ${selector}`).evaluate((node) => (node.textContent = ""));
           expect(await fields()).toEqual(before);
           expect(await bar()).toEqual(without);
         });
       }
+
+      // The bar of a host's lobby says why Start is grey, and the line under the title that says nearly the same is left out of
+      // the page: a guest has no Start, so its bar says nothing and the line under its title stays.
+      test(`sheet-lobby in ${language} has no line under a host's title, and three whole seats in view under the bar with the form at its top`, async ({ page }) => {
+        await open(page, "sheet-lobby", language);
+        const sheet = page.locator(".sheet:not([hidden])");
+        await expect(sheet).toHaveAttribute("data-host", "true");
+        const meta = sheet.locator(":scope > .sheet-meta");
+        await expect(meta).toHaveCount(1);
+        expect(await meta.evaluate((node) => node.getClientRects().length)).toBe(0);
+        await expect(sheet.locator(":scope > .sheet-title")).toHaveCount(0);
+        const seats = await sheet.evaluate((node) => {
+          const bar = node.querySelector<HTMLElement>(".page-bar")!.getBoundingClientRect();
+          return Array.from(node.querySelectorAll<HTMLElement>(".lobby-seat"))
+            .filter((seat) => !seat.hidden)
+            .map((seat) => seat.getBoundingClientRect())
+            .filter((at) => at.top >= bar.bottom - 0.5 && at.bottom <= window.innerHeight + 0.5).length;
+        });
+        expect(seats).toBeGreaterThanOrEqual(3);
+        // Without the mark of a host the line is there, as a guest's is.
+        await sheet.evaluate((node) => node.removeAttribute("data-host"));
+        expect(await meta.evaluate((node) => node.getClientRects().length)).toBeGreaterThan(0);
+      });
     }
   });
 }
@@ -946,23 +1007,38 @@ for (const [width, height] of [...SIZES, [568, 320]] as const) {
 test.describe("the line that says what is wrong in the dialog at 844 by 390 under a mouse", () => {
   test.use({ viewport: { width: 844, height: 390 }, hasTouch: false, isMobile: false });
 
-  for (const [name, minHeight, marginTop] of [
-    ["sheet-new-game", "0px", "0px"],
-    ["sheet-online", "21px", "14px"],
-    ["sheet-create-table", "21px", "14px"],
+  for (const [name, selector, buttons, minHeight, marginTop, lineHeight] of [
+    ["sheet-new-game", ".ng-error", "sheet-actions", "0px", "0px", "21px"],
+    ["sheet-online", ".ng-error", "sheet-actions", "21px", "14px", "21px"],
+    ["sheet-create-table", ".ng-error", "sheet-actions", "21px", "14px", "21px"],
+    ["sheet-lobby", ".lobby-note", "sheet-actions lobby-actions", "21px", "14px", "normal"],
   ] as const) {
     test(`${name} has it directly over its buttons, outside any bar, with its own room`, async ({ page }) => {
       await page.goto(`/look.html?shot=${name}`);
       await page.waitForSelector(READY);
       await expect(page.locator(".window")).toHaveAttribute("data-layout", "desktop");
-      const line = page.locator(".sheet:not([hidden]) > .ng-error");
+      const line = page.locator(`.sheet:not([hidden]) > ${selector}`);
       await expect(line).toHaveCount(1);
-      expect(await line.evaluate((node) => node.nextElementSibling?.className)).toBe("sheet-actions");
+      expect(await line.evaluate((node) => node.nextElementSibling?.className)).toBe(buttons);
       expect(await line.evaluate((node) => ({ minHeight: getComputedStyle(node).minHeight, marginTop: getComputedStyle(node).marginTop, lineHeight: getComputedStyle(node).lineHeight }))).toEqual({
         minHeight,
         marginTop,
-        lineHeight: "21px",
+        lineHeight,
       });
     });
   }
+
+  test("sheet-lobby keeps the line under the title for its host, and has no bar for it to be left out of", async ({ page }) => {
+    await page.goto("/look.html?shot=sheet-lobby");
+    await page.waitForSelector(READY);
+    await expect(page.locator(".window")).toHaveAttribute("data-layout", "desktop");
+    const sheet = page.locator(".sheet:not([hidden])");
+    await expect(sheet).toHaveAttribute("data-host", "true");
+    await expect(sheet).toHaveAttribute("data-placement", "dialog");
+    await expect(sheet.locator(".page-bar")).toHaveCount(0);
+    const meta = sheet.locator(":scope > .sheet-meta");
+    await expect(meta).toHaveText("Fill every seat, then start the game.");
+    await expect(meta).toBeVisible();
+    expect(await meta.evaluate((node) => node.previousElementSibling?.className)).toBe("sheet-title");
+  });
 });

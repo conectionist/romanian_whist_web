@@ -116,6 +116,62 @@ for (const [width, height] of [
         expect(problems).toEqual([]);
       });
     }
+
+    test("says in New Game's bar what typing made wrong, over a field that is still shown, in a window the keyboard made shorter", async ({ page }) => {
+      await page.addInitScript(() => window.localStorage.setItem("whist.pace", "off"));
+      await PAGES[0][1](page);
+      const on = sheet(page, "new-game");
+      const field = on.locator('input[name="botName1"]');
+      await field.scrollIntoViewIfNeeded();
+      await field.tap();
+      await page.setViewportSize({ width, height: Math.round(height * KEYBOARD) });
+      await page.waitForTimeout(300);
+      const first = await on.locator('input[name="botName0"]').inputValue();
+      await page.keyboard.press("ControlOrMeta+A");
+      await page.keyboard.type(first);
+      const line = on.locator(".page-bar > .ng-error");
+      await expect(line).toHaveText(`Two players cannot both be called ${first}.`);
+      const seen = await line.evaluate((node) => {
+        const box = node.getBoundingClientRect();
+        const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+        return { whole: box.top >= 0 && box.bottom <= window.innerHeight, untouched: hit !== null && node.contains(hit), window: window.innerHeight };
+      });
+      expect(seen).toEqual({ whole: true, untouched: true, window: Math.round(height * KEYBOARD) });
+      // The field is still the one typed in, shown under the bar and above the keyboard.
+      const typed = await state(field);
+      expect(typed).toMatchObject({ focused: true, visible: true, bar: true });
+      expect(typed.top).toBeGreaterThanOrEqual(-0.5);
+      expect(typed.bottom).toBeGreaterThanOrEqual(-0.5);
+    });
+
+    test("leaves Play online's refusal in sight, with the code it is about, when it covers the window and does not make it shorter", async ({ page }) => {
+      await page.addInitScript(() => window.localStorage.setItem("whist.pace", "off"));
+      await PAGES[1][1](page);
+      const on = sheet(page, "online");
+      await on.locator('input[name="profileName"]').fill("Maria");
+      const field = on.locator('input[name="tableCode"]');
+      await field.tap();
+      // Zoomed in, the window keeps its size and less of it is seen, as under a keyboard.
+      const browser = await page.context().newCDPSession(page);
+      await browser.send("Emulation.setPageScaleFactor", { pageScaleFactor: 1 / KEYBOARD });
+      await expect.poll(() => page.evaluate(() => window.visualViewport!.height / window.innerHeight)).toBeCloseTo(KEYBOARD, 1);
+      await page.keyboard.type("ZZZ999");
+      await page.keyboard.press("Enter");
+      const line = on.locator(".ng-error");
+      await expect(line).toHaveText("There is no table with that code.");
+      for (const [what, node] of [
+        ["the code", field],
+        ["the refusal", line],
+      ] as const) {
+        const at = () =>
+          node.evaluate((shown) => {
+            const box = shown.getBoundingClientRect();
+            const view = window.visualViewport!;
+            return Math.min(box.top - view.offsetTop, view.offsetTop + view.height - box.bottom);
+          });
+        await expect.poll(at, `${what} is inside what is seen`).toBeGreaterThanOrEqual(-0.5);
+      }
+    });
   });
 }
 

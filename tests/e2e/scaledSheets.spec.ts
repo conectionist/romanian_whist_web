@@ -323,6 +323,63 @@ test.describe("a page open when the window changes", () => {
     expect(await where()).toEqual({ title: false, bar: true, dealIn: "page-bar", back: "grid" });
   });
 
+  // What New Game says is wrong stands in its bar, between the title and the button, and in the dialog over the buttons. Play
+  // online's stays over its buttons. It is the one element each time, with the words it had.
+  for (const [name, onThePage, open, change, said] of [
+    [
+      "new-game",
+      "in its bar",
+      async (page: Page) => page.locator('[data-menu-page="new-game"]').tap(),
+      async (page: Page) => sheet(page, "new-game").locator('input[name="humanName"]').fill(""),
+      "Every player needs a name.",
+    ],
+    [
+      "online",
+      "over its buttons",
+      async (page: Page) => page.locator('[data-menu-page="online"]').tap(),
+      async (page: Page) => {
+        await sheet(page, "online").locator('input[name="profileName"]').fill("Maria");
+        await sheet(page, "online").locator('input[name="tableCode"]').fill("ab");
+      },
+      "A table's code is six letters and digits.",
+    ],
+  ] as const) {
+    test(`keeps ${name}'s line that says what is wrong: ${onThePage} on the page, over its buttons in the dialog, and ${onThePage} once more when turned back`, async ({ page }) => {
+      await page.goto("/");
+      await open(page);
+      await opens(page, name, "page");
+      await change(page);
+      const line = sheet(page, name).locator(".ng-error");
+      await line.evaluate((node) => ((window as unknown as { line: Element }).line = node));
+      const where = () =>
+        sheet(page, name).evaluate((node) => {
+          const line = node.querySelector(".ng-error")!;
+          return {
+            same: line === (window as unknown as { line: Element }).line,
+            lines: node.querySelectorAll(".ng-error").length,
+            text: line.textContent,
+            parent: line.parentElement!.classList.contains("page-bar") ? "bar" : line.parentElement === node ? "sheet" : "elsewhere",
+            before: line.previousElementSibling?.className.split(" ")[0] ?? null,
+            after: line.nextElementSibling?.className.split(" ")[0] ?? null,
+            role: line.getAttribute("role"),
+          };
+        });
+      const inTheBar = { same: true, lines: 1, text: said, parent: "bar", before: "sheet-title", after: "sheet-btn", role: "alert" };
+      const overTheButtons = { same: true, lines: 1, text: said, parent: "sheet", before: expect.any(String), after: "sheet-actions", role: "alert" };
+      const asAPage = onThePage === "in its bar" ? inTheBar : overTheButtons;
+      expect(await where()).toEqual(asAPage);
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await expect(page.locator(".window")).toHaveAttribute("data-layout", "desktop");
+      expect(await placementOf(page, name)).toBe("dialog");
+      expect(await where()).toEqual(overTheButtons);
+      await expect(line).toBeInViewport();
+      await page.setViewportSize(PHONE);
+      await expect(page.locator(".window")).toHaveAttribute("data-layout", "scaled");
+      expect(await placementOf(page, name)).toBe("page");
+      expect(await where()).toEqual(asAPage);
+    });
+  }
+
   test("keeps New Game's open section and what is set in it as the phone is turned, and its scroll moves to the fields", async ({ page }) => {
     await page.goto("/");
     await page.locator('[data-menu-page="new-game"]').tap();

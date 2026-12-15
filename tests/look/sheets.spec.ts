@@ -1,4 +1,4 @@
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
@@ -147,11 +147,12 @@ for (const [width, height] of SIZES) {
       expect(await bar()).toBeCloseTo(0, 0);
       await sheet.evaluate((node) => node.scrollTo(0, node.scrollHeight));
       expect(await bar()).toBeCloseTo(0, 0);
-      // The bar has Back, the title and the page's one action.
+      // The bar has Back, the title, the line that says what is wrong, and the page's one action.
       const inBar = await sheet.locator(".page-bar").evaluate((node) => Array.from(node.children, (child) => child.className.split(" ")[0] || child.tagName));
-      expect(inBar).toHaveLength(3);
+      expect(inBar).toHaveLength(4);
       expect(inBar[0]).toBe("page-back");
       expect(inBar[1]).toBe("sheet-title");
+      expect(inBar[2]).toBe("ng-error");
       await expect(sheet.locator('.page-bar [data-action="create"]')).toHaveCount(1);
     });
 
@@ -718,6 +719,250 @@ test.describe("every sheet under a mouse at 844 by 390", () => {
       expect(Math.abs(box.x + box.width / 2 - 844 / 2)).toBeLessThanOrEqual(1);
       expect(box.y).toBeGreaterThanOrEqual(16);
       expect(box.y + box.height).toBeLessThanOrEqual(390);
+    });
+  }
+});
+
+interface Entry {
+  context: string;
+  source: string;
+  translation?: string;
+}
+
+const CATALOGUE = ["ro.desktop.json", "ro.page.json"].flatMap((file) => (JSON.parse(readFileSync(join(ROOT, "src/i18n", file), "utf8")) as { entries: Entry[] }).entries);
+
+// What a form says is wrong in its own words, with the numbers and the name that fill the gaps in them.
+const FORM_REASONS: readonly (readonly [string, string, readonly string[]])[] = [
+  ["newgame", "A game needs between %1 and %2 players.", ["2", "6"]],
+  ["newgame", "Every player needs a name.", []],
+  ["newgame", "Names are at most %1 characters.", ["20"]],
+  ["newgame", "Two players cannot both be called %1.", ["Alexandru-Constantin"]],
+  ["newgame", 'Only a low-risk or a ducking computer player may have "LowRisk" or "Ducking" in its name.', []],
+  ["newgame", "A name cannot hold control characters.", []],
+  ["lobby", "Choose a name.", []],
+];
+
+// The sentences of the errors context that no refusal says: the banner's, the connection's, and the words that follow a refusal.
+const LOST = "The table you left for it is gone.";
+const NOT_REFUSALS = [LOST, "Play here", "The connection was lost. Trying again…", "The server is restarting. Games in progress can go on until %1. No new game can start."];
+
+// Every sentence a form's line can be given, in a language. The longest is a refusal followed by the words about the table left for it.
+function reasonsIn(language: "en" | "ro"): string[] {
+  const say = (context: string, source: string, ...args: string[]): string => {
+    const found = CATALOGUE.find((entry) => entry.context === context && entry.source === source);
+    const text = language === "en" ? source : found?.translation;
+    expect(text, `${source} in ${language}`).toBeTruthy();
+    return args.reduce((words, arg, at) => words.replace(`%${at + 1}`, arg), text!);
+  };
+  const refusals = CATALOGUE.filter((entry) => entry.context === "errors" && !NOT_REFUSALS.includes(entry.source)).map((entry) => entry.source);
+  return [
+    ...FORM_REASONS.map(([context, source, args]) => say(context, source, ...args)),
+    ...refusals.flatMap((source) => [say("errors", source), `${say("errors", source)} ${say("errors", LOST)}`]),
+  ];
+}
+
+// What the line was measured to be, in the sheet's own units, and where its words are, in the pixels shown.
+interface Fit {
+  text: string;
+  lines: number;
+  bar: number;
+  whole: boolean;
+  wholeTitle: boolean;
+  inBar: boolean;
+  inWindow: boolean;
+  clearOfTitle: boolean;
+  clearOfButton: boolean;
+  uncovered: boolean;
+}
+
+// Gives the page's line each of these in turn, as its sheet would, and says how each fits in the bar.
+function fitEach(page: Page, texts: readonly string[]): Promise<Fit[]> {
+  return page.evaluate((all) => {
+    const bar = document.querySelector<HTMLElement>(".sheet:not([hidden]) .page-bar")!;
+    const line = bar.querySelector<HTMLElement>(":scope > .ng-error")!;
+    const title = bar.querySelector<HTMLElement>(".sheet-title")!;
+    const button = bar.querySelector<HTMLElement>(".sheet-btn")!;
+    const was = line.textContent;
+    const fits = all.map((text) => {
+      line.textContent = text;
+      const words = document.createRange();
+      words.selectNodeContents(line);
+      const at = words.getBoundingClientRect();
+      const barBox = bar.getBoundingClientRect();
+      const hit = document.elementFromPoint(at.left + at.width / 2, at.top + at.height / 2);
+      return {
+        text,
+        // A row is 20 units high, and the line has 1 over it and 1 under it.
+        lines: (line.offsetHeight - 2) / 20,
+        bar: bar.offsetHeight,
+        whole: line.scrollWidth <= line.clientWidth && line.scrollHeight <= line.clientHeight,
+        wholeTitle: title.scrollWidth <= title.clientWidth,
+        inBar: at.left >= barBox.left - 0.5 && at.right <= barBox.right + 0.5 && at.top >= barBox.top - 0.5 && at.bottom <= barBox.bottom + 0.5,
+        inWindow: barBox.top >= -0.5 && barBox.bottom <= window.innerHeight + 0.5 && at.bottom <= window.innerHeight + 0.5,
+        clearOfTitle: at.left >= title.getBoundingClientRect().right - 0.5,
+        clearOfButton: at.right <= button.getBoundingClientRect().left + 0.5,
+        uncovered: hit !== null && line.contains(hit),
+      };
+    });
+    line.textContent = was;
+    return fits;
+  }, texts);
+}
+
+// How a fit goes wrong, if it does, in words.
+function faults(fit: Fit): string[] {
+  const wrong: [boolean, string][] = [
+    [!fit.whole, "is cut"],
+    [!fit.wholeTitle, "cuts the title"],
+    [!fit.inBar, "is not inside the bar"],
+    [!fit.inWindow, "is not in the window"],
+    [!fit.clearOfTitle, "overlaps the title"],
+    [!fit.clearOfButton, "overlaps the button"],
+    [!fit.uncovered, "is covered"],
+    // The bar of 64 units holds three rows, with its own 1 under them, and grows only for a fourth.
+    [fit.bar < 64 || fit.bar > Math.max(64, fit.lines * 20 + 3), `makes the bar ${fit.bar} units high for ${fit.lines} lines`],
+  ];
+  return wrong.filter(([bad]) => bad).map(([, what]) => `"${fit.text}" ${what}`);
+}
+
+// The pages with a line in their bar, and how a person gets each to say something that is wrong.
+const WITH_A_REASON: readonly (readonly [string, (page: Page) => Promise<void>])[] = [
+  ["sheet-new-game", (page) => page.locator('.sheet:not([hidden]) input[name="humanName"]').fill("")],
+  ["sheet-new-game-more", (page) => page.locator('.sheet:not([hidden]) input[name="humanName"]').fill("")],
+  // The look page's host has no name, so the table already says so.
+  ["sheet-create-table", async () => undefined],
+];
+
+// What keeps a page from going ahead is said in its bar, between its title and the button it explains: in sight wherever
+// the form is scrolled.
+for (const [width, height] of [...SIZES, [568, 320]] as const) {
+  test.describe(`the reason a page cannot go ahead, at ${width} by ${height} under a finger`, () => {
+    test.use({ viewport: { width, height }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+
+    for (const [language] of LANGUAGES) {
+      for (const [name, give] of WITH_A_REASON) {
+        test(`${name} in ${language} says it in the bar, whole and clear of the title and the button, with the form at its top and at its foot`, async ({ page }) => {
+          await open(page, name, language);
+          await give(page);
+          const sheet = page.locator(".sheet:not([hidden])");
+          const line = sheet.locator(".page-bar > .ng-error");
+          await expect(line).toHaveCount(1);
+          await expect(line).not.toHaveText("");
+          for (const [where, scroll] of [
+            ["top", 0],
+            ["foot", 1e6],
+          ] as const) {
+            await sheet.evaluate((node, to) => node.scrollTo(0, to), scroll);
+            const [fit] = await fitEach(page, [(await line.textContent()) ?? ""]);
+            expect(faults(fit), `with the form at its ${where}`).toEqual([]);
+          }
+        });
+      }
+
+      test(`every sentence the line can be given in ${language} fits in the bar of each page, in ${width === 568 ? "four lines or fewer" : "three lines or fewer"}`, async ({ page }) => {
+        const texts = reasonsIn(language);
+        const lines: number[] = [];
+        const wrong: string[] = [];
+        for (const [name] of WITH_A_REASON) {
+          await open(page, name, language);
+          for (const fit of await fitEach(page, texts)) {
+            lines.push(fit.lines);
+            wrong.push(...faults(fit).map((fault) => `${name}: ${fault}`));
+          }
+        }
+        expect(wrong).toEqual([]);
+        // The narrowest window, 640 units, is where the Romanian words need a fourth line, and no window needs a fifth.
+        expect(Math.max(...lines)).toBeLessThanOrEqual(width === 568 ? 4 : 3);
+      });
+
+      for (const [name] of WITH_A_REASON) {
+        test(`${name} in ${language} keeps its fields where they are as a line of one row comes and goes, and its title and button where they were with nothing wrong`, async ({ page }) => {
+          await open(page, name, language);
+          const sheet = page.locator(".sheet:not([hidden])");
+          const fields = () =>
+            sheet.evaluate((node) => Array.from(node.querySelectorAll("input, select"), (field) => field.getBoundingClientRect()).filter((box) => box.width > 0).map((box) => [box.left, box.top]));
+          const bar = () =>
+            sheet.evaluate((node) => {
+              const bar = node.querySelector<HTMLElement>(".page-bar")!;
+              const line = bar.querySelector<HTMLElement>(":scope > .ng-error")!;
+              const title = bar.querySelector<HTMLElement>(".sheet-title")!;
+              const button = bar.querySelector<HTMLElement>(".sheet-btn")!;
+              line.textContent = "";
+              return {
+                bar: bar.offsetHeight,
+                back: bar.querySelector<HTMLElement>(".page-back")!.offsetLeft,
+                title: title.offsetLeft,
+                titleEnds: title.offsetLeft + title.offsetWidth,
+                button: button.offsetLeft,
+                buttonEnds: bar.clientWidth - (button.offsetLeft + button.offsetWidth),
+                line: [line.offsetWidth, line.offsetHeight],
+              };
+            });
+          const without = await bar();
+          // Back, 4 from the bar's left; the title 4 and 4 after it; the button 8 from its right; and the 64 units.
+          expect(without).toMatchObject({ bar: 64, back: 4, title: 60, buttonEnds: 8, line: [0, 0] });
+          expect(without.titleEnds).toBe(without.button - 8);
+          const before = await fields();
+          await sheet.locator(".page-bar > .ng-error").evaluate((node) => (node.textContent = "Every player needs a name."));
+          const [one] = await fitEach(page, ["Every player needs a name."]);
+          expect(one.lines).toBe(1);
+          expect(await fields()).toEqual(before);
+          await sheet.locator(".page-bar > .ng-error").evaluate((node) => (node.textContent = ""));
+          expect(await fields()).toEqual(before);
+          expect(await bar()).toEqual(without);
+        });
+      }
+    }
+  });
+}
+
+// Play online is short, and its line stays in the form: close enough under the table's code for both to be seen in the share of
+// the window that an on-screen keyboard leaves, where the bar may not be.
+for (const [width, height] of [...SIZES, [568, 320]] as const) {
+  test.describe(`the reason Play online cannot go ahead, at ${width} by ${height} under a finger`, () => {
+    test.use({ viewport: { width, height }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+
+    for (const [language] of LANGUAGES) {
+      test(`stands under the table's code in ${language}, in the window and near enough to be seen with it over a keyboard`, async ({ page }) => {
+        await open(page, "sheet-online", language);
+        const sheet = page.locator(".sheet:not([hidden])");
+        const code = sheet.locator('input[name="tableCode"]');
+        const line = sheet.locator(":scope > .ng-error");
+        await sheet.locator('input[name="profileName"]').fill("Maria");
+        await code.fill("ab");
+        await expect(line).not.toHaveText("");
+        await expect(line).toBeInViewport({ ratio: 0.99 });
+        const field = (await code.boundingBox())!;
+        const said = (await line.boundingBox())!;
+        expect(said.y).toBeGreaterThanOrEqual(field.y + field.height);
+        expect(said.y + said.height - field.y).toBeLessThan(height * 0.45);
+        await expect(sheet.locator(".page-bar > *")).toHaveCount(3);
+      });
+    }
+  });
+}
+
+// The desktop's dialog has no bar: the line stands over the buttons, and takes room there.
+test.describe("the line that says what is wrong in the dialog at 844 by 390 under a mouse", () => {
+  test.use({ viewport: { width: 844, height: 390 }, hasTouch: false, isMobile: false });
+
+  for (const [name, minHeight, marginTop] of [
+    ["sheet-new-game", "0px", "0px"],
+    ["sheet-online", "21px", "14px"],
+    ["sheet-create-table", "21px", "14px"],
+  ] as const) {
+    test(`${name} has it directly over its buttons, outside any bar, with its own room`, async ({ page }) => {
+      await page.goto(`/look.html?shot=${name}`);
+      await page.waitForSelector(READY);
+      await expect(page.locator(".window")).toHaveAttribute("data-layout", "desktop");
+      const line = page.locator(".sheet:not([hidden]) > .ng-error");
+      await expect(line).toHaveCount(1);
+      expect(await line.evaluate((node) => node.nextElementSibling?.className)).toBe("sheet-actions");
+      expect(await line.evaluate((node) => ({ minHeight: getComputedStyle(node).minHeight, marginTop: getComputedStyle(node).marginTop, lineHeight: getComputedStyle(node).lineHeight }))).toEqual({
+        minHeight,
+        marginTop,
+        lineHeight: "21px",
+      });
     });
   }
 });

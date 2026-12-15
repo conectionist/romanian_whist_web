@@ -133,10 +133,10 @@ body,
     pointer-events: none;
   }
 
-  /* At a table it stands under the corner panels, which are drawn at half their size on a phone, and stays
-     while the bids are up. At the main menu it stays at the foot. */
+  /* At a table it stands under the corner panels, which are drawn at half their size on a phone, or under the
+     restart banner, which may reach lower, and stays while the bids are up. At the main menu it stays at the foot. */
   .window:has(.hud:not([hidden])) .rotate-hint {
-    top: calc(var(--band, 0px) + 2 * var(--hud-inset) + 0.55 * var(--round-h));
+    top: calc(var(--band, 0px) + max(2 * var(--hud-inset) + 0.55 * var(--round-h), var(--banner-room, 0px)));
     bottom: auto;
   }
 }

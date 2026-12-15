@@ -333,3 +333,28 @@ for (const [width, height] of [
     });
   });
 }
+
+// The restart banner stays up for minutes, over everything at the top of the table.
+for (const [width, height] of [
+  [390, 844],
+  [375, 553],
+  [360, 640],
+] as const) {
+  test.describe(`the hint to turn the phone at ${width} by ${height}`, () => {
+    test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
+
+    for (const language of ["en", "ro"]) {
+      test(`stands clear below the restart banner, in ${language}`, async ({ page }) => {
+        await open(page, "notice-restarting", language);
+        await expect(page.locator(".rotate-hint")).toBeVisible();
+        const gap = () =>
+          page.evaluate(() => {
+            const banner = document.querySelector('[data-notice="restart"]')!.getBoundingClientRect();
+            return document.querySelector(".rotate-hint")!.getBoundingClientRect().top - banner.bottom;
+          });
+        await expect.poll(gap).toBeGreaterThanOrEqual(6);
+        expect(await gap()).toBeLessThan(8);
+      });
+    }
+  });
+}

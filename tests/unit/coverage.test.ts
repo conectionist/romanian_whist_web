@@ -37,7 +37,7 @@ for (const each of read.flatMap((found) => found.literals)) {
 
 const placeholders = (text: string) => [...new Set(text.match(/%[1-9n]/g) ?? [])].sort();
 
-// Sentences a translation may leave a placeholder out of: the page fills in the bid total by name, cut out of the
+// Sentences a translation may leave a placeholder out of: the web app fills in the bid total by name, cut out of the
 // round panel's sentences in bold, as the desktop's translation leaves the trick count and the difference out; and the
 // refusal of a bid may name only the bid, without the sum the bids would make.
 function mayLeaveOut(literal: Literal): boolean {

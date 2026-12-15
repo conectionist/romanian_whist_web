@@ -118,8 +118,8 @@
   color: var(--muted);
 }
 
-/* The title of a dialog is centred, and the lines and buttons of the sheets that only say something. The rules'
-   list, the settings' row names and the forms' fields stay at the left, as a list and a form do, and the lobby, Online
+/* The title of a dialog is centred, and the lines and buttons of the sheets that only say something. The rules,
+   the settings' row names and the forms' fields stay at the left, as a list and a form do, and the lobby, Online
    and Create table keep their lines and buttons where they are. */
 .sheet[data-placement="dialog"] > .sheet-title {
   text-align: center;
@@ -409,13 +409,136 @@
   white-space: nowrap;
 }
 
-/* The rules: a bulleted list, lines 1.5 tall, as long as reads comfortably whatever the sheet's
-   width: 62 of the font's zeros. */
+/* The switch between a sheet's two views, src/ui/SheetSwitch.cpp: a pill 39 tall with the chosen view's 33 in it, 3 from
+   its edge. Each button is as tall as the pill, and a finger has 44. */
+.sheet-switch {
+  display: flex;
+  align-self: center;
+  width: max-content;
+  height: 39px;
+  margin-top: 14px;
+  padding: 0 3px;
+  border-radius: 22px;
+  background: var(--panel-bottom);
+  box-shadow: inset 0 0 0 1px var(--button-border);
+}
+
+.switch-tab {
+  position: relative;
+  /* Keeps the green behind the words and in front of the pill. */
+  isolation: isolate;
+  height: 100%;
+  /* Two names of a Romanian switch fit a phone held upright, 360 wide, where the padding gives way. */
+  padding: 0 clamp(8px, calc((100vw - 290px) / 4), 22px);
+  border: 0;
+  background: none;
+  font-family: var(--f-body);
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 21px;
+  white-space: nowrap;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.switch-tab[aria-selected="true"] {
+  color: var(--cream);
+}
+
+.switch-tab[aria-selected="true"]::before {
+  content: "";
+  position: absolute;
+  inset: 3px 0;
+  z-index: -1;
+  border: 1px solid var(--gold);
+  border-radius: 19px;
+  background: linear-gradient(180deg, var(--button-top), var(--button-bottom));
+}
+
+.switch-tab:hover,
+.switch-tab:focus-visible {
+  outline: none;
+  color: var(--gold-bright);
+}
+
+.switch-tab[aria-selected="true"]:is(:hover, :focus-visible)::before {
+  border-color: var(--gold-bright);
+}
+
+@media (pointer: coarse) {
+  .sheet-switch {
+    height: 44px;
+  }
+}
+
+/* The rules: the title, the switch and Close keep their height, and the views between them take what the window leaves. */
+.sheet[data-sheet="rules"] {
+  display: flex;
+  flex-direction: column;
+}
+
+.sheet[data-sheet="rules"] > * {
+  flex: none;
+}
+
+/* Both views share one place, so the sheet is the same whichever is shown. It is as tall as the taller of 460, about twenty
+   lines of the full rules, and the list at a glance; it gives way in a lower window, and under 120 the sheet scrolls. */
+.rules-views {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  position: relative;
+  margin-top: 18px;
+}
+
+.sheet[data-sheet="rules"] > .rules-views {
+  flex: 0 1 auto;
+  min-height: 120px;
+}
+
+/* The 460. The most it may be is all of the place, so it does not stick out of one that gave way. */
+.rules-views::before {
+  content: "";
+  grid-area: 1 / 1;
+  height: 460px;
+  max-height: 100%;
+}
+
+.rules-view {
+  grid-area: 1 / 1;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--panel-border) transparent;
+}
+
+/* Out of the flow: the full rules are far longer than their place, and have no part in its height. */
+.rules-view[data-view="full"] {
+  position: absolute;
+  inset: 0;
+  /* Room between the words and the scroll bar. */
+  padding-right: 14px;
+}
+
+.rules-view:focus-visible {
+  outline: 1px solid var(--gold-bright);
+  outline-offset: 5px;
+}
+
+/* A pull past the top of a view would reload the page under a finger. */
+@media (pointer: coarse) {
+  .rules-view {
+    overscroll-behavior: contain;
+  }
+}
+
+/* At a glance: a bulleted list, lines 1.5 tall, as long as reads comfortably whatever the sheet's
+   width: 62 of the font's zeros. Qt puts the first line's extra height under it, so the list starts 6 higher. */
 .rules {
   box-sizing: border-box;
   max-width: 62ch;
-  margin: 6.5px 0 0;
-  padding: 0 0 7.5px 40px;
+  margin: -6px 0 0;
+  padding: 0 0 0 40px;
   line-height: 31.5px;
   list-style: none;
 }
@@ -433,6 +556,77 @@
   height: 6px;
   border-radius: 50%;
   background: currentColor;
+}
+
+/* The full rules, rulessheet::fullRulesHtml(): lines 1.35 of the face's height tall. The sizes and margins are what Qt
+   draws from its numbers: it makes an h2 a fifth larger and adds up margins that meet. */
+.full-rules {
+  line-height: 28.35px;
+}
+
+.full-rules :is(h3, h4) {
+  text-wrap: balance;
+}
+
+.full-rules h3 {
+  margin: 30px 0 3px;
+  font-family: var(--f-head);
+  font-size: 26px;
+  font-weight: 400;
+  line-height: 30px;
+  color: var(--gold-bright);
+}
+
+.full-rules h3:first-child {
+  margin-top: 0;
+}
+
+.full-rules h4 {
+  margin: 22px 0 2px;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 21px;
+  color: var(--gold);
+}
+
+.full-rules p {
+  margin: 0 0 8px;
+}
+
+.full-rules :is(ul, ol) {
+  margin: 0 0 8px;
+  padding-left: min(40px, 8vw);
+}
+
+.full-rules li {
+  margin-bottom: 4px;
+}
+
+.rules-deck {
+  width: 100%;
+  margin: -4px 0 6px;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.rules-deck :is(th, td) {
+  padding: 6px;
+  border-bottom: 1px solid var(--sheet-row-rule);
+  line-height: 21px;
+}
+
+.rules-deck th {
+  border-bottom-color: var(--sheet-head-rule);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  line-height: 16px;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.rules-deck th:first-child {
+  width: min(120px, 20vw);
 }
 
 /* About: the licence, the links to the source, the versions, what the browser keeps and the way to forget it. */

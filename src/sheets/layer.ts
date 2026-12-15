@@ -42,7 +42,8 @@ function nameOf(sheet: Sheet): SheetKey {
   return (sheet.element.dataset.sheet ?? "") as SheetKey;
 }
 
-const FOCUSABLE = "button:not(:disabled), input:not(:disabled), select:not(:disabled), a[href], [tabindex]:not([tabindex='-1'])";
+// A control with a tabindex of -1 is reached some other way, as the arrows reach the tabs of a row.
+const FOCUSABLE = ":is(button:not(:disabled), input:not(:disabled), select:not(:disabled), a[href], [tabindex]):not([tabindex='-1'])";
 
 // The dim over the page and the one sheet on it, as MainWindow arranges them: one open at a time,
 // each made once and hidden when another is shown. Over everything but the menu bar, which stays

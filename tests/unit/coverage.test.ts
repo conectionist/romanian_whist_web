@@ -111,6 +111,14 @@ describe("the strings the page translates", () => {
   });
 });
 
+describe("the desktop's strings for the rules", () => {
+  it("are all used, so no paragraph of the full rules can be missing", () => {
+    const rules = desktopEntries.filter((entry) => entry.context === "rulessheet");
+    expect(rules.length).toBeGreaterThan(100);
+    expect(rules.filter((entry) => !literals.has(keyOf(entry.context, entry.source, entry.comment))).map((entry) => entry.source)).toEqual([]);
+  });
+});
+
 describe("the page's own Romanian strings", () => {
   it("are not the desktop's, so that importing again never needs to choose", () => {
     const desktopKeys = new Set(desktopEntries.map((entry) => keyOf(entry.context, entry.source, entry.comment)));

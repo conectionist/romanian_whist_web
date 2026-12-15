@@ -9,7 +9,8 @@ import { Flow } from "../../src/play/flow";
 import type { SheetName } from "../../src/play/sheets";
 import { fieldsFor as menuFields, listFor } from "../../src/sheets/menuListSheet";
 import { PAGE_ACTION, SIDE_MOST, placementFor, sideWidthFor, type SheetKey } from "../../src/sheets/placement";
-import { TABS, fieldsFor as scoresFields, tabAfter, tabLabel } from "../../src/sheets/scoresSheet";
+import { tabAfter } from "../../src/sheets/parts";
+import { TABS, fieldsFor as scoresFields, tabLabel } from "../../src/sheets/scoresSheet";
 import { seatingOf } from "../../src/sheets/seating";
 import { fullscreenActionFor, fullscreenOffered, smallNoticeFor, type FullscreenFacts } from "../../src/table/fullscreen";
 import { storeFor, sender } from "./support/sheetState";
@@ -30,8 +31,8 @@ function flowFor(name: string, change?: (sync: any) => void) {
 
 describe("where a sheet is placed", () => {
   const sides: SheetKey[] = ["last-trick", "scores"];
-  const bottoms: SheetKey[] = ["round", "settings", "rules", "pause", "leave", "game-over", "menu"];
-  const pages: SheetKey[] = ["history", "new-game", "online", "create-table", "lobby", "about"];
+  const bottoms: SheetKey[] = ["round", "settings", "pause", "leave", "game-over", "menu"];
+  const pages: SheetKey[] = ["history", "rules", "new-game", "online", "create-table", "lobby", "about"];
 
   it("is the centred dialog for every sheet on the desktop's table", () => {
     for (const name of [...sides, ...bottoms, ...pages]) {
@@ -39,7 +40,7 @@ describe("where a sheet is placed", () => {
     }
   });
 
-  it("is a side sheet for the last trick and the scoreboard, a bottom sheet for what ends or pauses the game, and a page for what is filled in before a table and for the history, whose table needs the whole window", () => {
+  it("is a side sheet for the last trick and the scoreboard, a bottom sheet for what ends or pauses the game, and a page for what is filled in before a table and for the history and the rules, which need the whole window", () => {
     for (const name of sides) {
       expect(placementFor(name, true), name).toBe("side");
     }
@@ -74,8 +75,8 @@ describe("where a sheet is placed", () => {
   });
 
   it("gives a page the action that does what it is for", () => {
-    // The history and About have Back and no action.
-    expect(Object.keys(PAGE_ACTION).sort()).toEqual(pages.filter((each) => each !== "history" && each !== "about").sort());
+    // The history, the rules and About have Back and no action.
+    expect(Object.keys(PAGE_ACTION).sort()).toEqual(pages.filter((each) => !["history", "rules", "about"].includes(each)).sort());
     expect(PAGE_ACTION).toMatchObject({ "new-game": "deal", online: "join", "create-table": "create", lobby: "start" });
   });
 

@@ -61,6 +61,33 @@ export function actions(...buttons: SheetButton[]): HTMLElement {
   return el("div", { class: "sheet-actions" }, ...buttons.map((button) => button.element));
 }
 
+// The keyboard starts on Close, or on a page, whose bar has Back and whose Close is not shown, on Back.
+export function focusWayOut(sheet: HTMLElement, close: SheetButton): void {
+  const back = sheet.querySelector<HTMLElement>(".page-back");
+  if (close.element.offsetParent === null && back !== null) {
+    back.focus();
+  } else {
+    close.focus();
+  }
+}
+
+// The tab a key moves to from this one: Left and Right a step, and not past the ends, Home and End to the first
+// and the last. Null for a key that moves nothing.
+export function tabAfter(current: number, count: number, key: string): number | null {
+  switch (key) {
+    case "ArrowLeft":
+      return Math.max(0, current - 1);
+    case "ArrowRight":
+      return Math.min(count - 1, current + 1);
+    case "Home":
+      return 0;
+    case "End":
+      return count - 1;
+    default:
+      return null;
+  }
+}
+
 export type Tone = "plain" | "good" | "bad" | "muted";
 
 export interface Column {

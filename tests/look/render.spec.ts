@@ -163,7 +163,7 @@ test("the menu bar has the desktop's four items, 46 pixels high, and Exit is liv
   expect(Math.round(1920 - (exit!.x + exit!.width))).toBe(16);
 });
 
-test("a sheet is placed on whole pixels in the middle of the page below the bar, and narrows and scrolls in a small window", async ({ page }) => {
+test("a sheet is placed on whole pixels in the middle of the page below the bar, and narrows and gives way in a small window", async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1034 });
   // The rules keep the full width of a sheet, whatever they say.
   await page.goto("/look.html?shot=sheet-rules");
@@ -174,7 +174,7 @@ test("a sheet is placed on whole pixels in the middle of the page below the bar,
   expect(Number.isInteger(box.x) && Number.isInteger(box.y)).toBe(true);
   expect(box.x).toBe(600);
 
-  // A window 900 wide and 500 tall: the sheet keeps 16 from the edges and its body scrolls.
+  // A window 900 wide and 500 tall: the sheet keeps 16 from the edges, and the rules scroll between its title and Close.
   await page.setViewportSize({ width: 900, height: 500 });
   await expect(sheet).toHaveCSS("overflow-y", "auto");
   // The sheet is placed by an observer of the page's size, a moment after the window changes.
@@ -183,6 +183,13 @@ test("a sheet is placed on whole pixels in the middle of the page below the bar,
   expect(small.width).toBe(720);
   expect(small.height).toBe(500 - 32);
   expect(small.y).toBe(16);
+  expect(await sheet.evaluate((node) => node.scrollHeight > node.clientHeight)).toBe(false);
+  expect(await sheet.locator('.rules-view[data-view="glance"]').evaluate((node) => node.scrollHeight > node.clientHeight)).toBe(true);
+
+  // In one 300 tall the rules have given all they can, and the whole sheet scrolls.
+  await page.setViewportSize({ width: 900, height: 300 });
+  await expect.poll(async () => (await sheet.boundingBox())!.height).toBe(300 - 32);
+  expect((await sheet.boundingBox())!.y).toBe(16);
   expect(await sheet.evaluate((node) => node.scrollHeight > node.clientHeight)).toBe(true);
 
   await page.setViewportSize({ width: 600, height: 500 });
@@ -395,7 +402,7 @@ for (const [width, height] of [
   test.describe(`a window of ${width} by ${height} under a mouse`, () => {
     test.use({ viewport: { width, height }, hasTouch: false, isMobile: false });
 
-    for (const name of ["sheet-round", "sheet-history", "sheet-last-trick", "sheet-game-over", "sheet-rules", "sheet-settings", "sheet-pause", "sheet-about"]) {
+    for (const name of ["sheet-round", "sheet-history", "sheet-last-trick", "sheet-game-over", "sheet-rules", "sheet-rules-full", "sheet-settings", "sheet-pause", "sheet-about"]) {
       test(`${name} fits, and every one of its controls can be reached`, async ({ page }) => {
         await page.goto(`/look.html?shot=${name}`);
         await page.waitForSelector("body[data-ready]");
@@ -551,6 +558,7 @@ const ACTION_SHEETS = [
   "sheet-last-trick",
   "sheet-game-over",
   "sheet-rules",
+  "sheet-rules-full",
   "sheet-settings",
   "sheet-pause",
   "sheet-new-game",

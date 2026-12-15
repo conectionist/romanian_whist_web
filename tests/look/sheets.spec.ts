@@ -17,10 +17,11 @@ const SHEETS: readonly (readonly [string, Placement])[] = [
   ["sheet-round-long", "bottom"],
   ["sheet-game-over", "bottom"],
   ["sheet-settings", "bottom"],
-  ["sheet-rules", "bottom"],
   ["sheet-pause", "bottom"],
   ["sheet-menu-online", "bottom"],
   ["sheet-history", "page"],
+  ["sheet-rules", "page"],
+  ["sheet-rules-full", "page"],
   ["sheet-last-trick", "side"],
   ["sheet-scores", "side"],
   ["sheet-new-game", "page"],
@@ -129,9 +130,10 @@ for (const [width, height] of SIZES) {
     }
 
     test("a bottom sheet keeps its actions at its foot while its body scrolls under them, and a page keeps its bar at the top", async ({ page }) => {
-      await open(page, "sheet-rules", "en");
+      await open(page, "sheet-game-over", "en");
       const sheet = page.locator(".sheet:not([hidden])");
-      expect(await sheet.evaluate((node) => node.scrollHeight > node.clientHeight), "the rules are longer than the sheet").toBe(true);
+      await expect(sheet).toHaveAttribute("data-placement", "bottom");
+      expect(await sheet.evaluate((node) => node.scrollHeight > node.clientHeight), "the results are longer than the sheet").toBe(true);
       const foot = async () => sheet.evaluate((node) => node.querySelector(".sheet-actions")!.getBoundingClientRect().bottom - node.getBoundingClientRect().bottom);
       expect(await foot()).toBeCloseTo(0, 0);
       await sheet.evaluate((node) => node.scrollTo(0, node.scrollHeight));
@@ -193,7 +195,7 @@ for (const [width, height] of SIZES) {
     });
 
     test("the table under a sheet takes no touch: the dim over it catches it", async ({ page }) => {
-      for (const name of ["sheet-last-trick", "sheet-rules"]) {
+      for (const name of ["sheet-last-trick", "sheet-settings"]) {
         await open(page, name, "en");
         const covered = await page.evaluate(() => {
           const hit = document.elementFromPoint(6, window.innerHeight / 2);
@@ -242,6 +244,25 @@ for (const [width, height] of SIZES) {
         }
       });
     }
+
+    test("the scoreboard's two tabs are one Tab stop, the chosen one, before the history and Close", async ({ page }) => {
+      await open(page, "sheet-scores", "en");
+      const focused = () => page.evaluate(() => (document.activeElement as HTMLElement).dataset.tab ?? (document.activeElement as HTMLElement).dataset.action);
+      const round: (string | undefined)[] = [await focused()];
+      for (let presses = 0; presses < 3; presses++) {
+        await page.keyboard.press("Tab");
+        round.push(await focused());
+      }
+      expect(round).toEqual(["close", "scores", "history", "close"]);
+      // With the other tab chosen, that one is the stop, and Shift and Tab go round the other way.
+      await page.locator('.sheet-tab[data-tab="last-trick"]').tap();
+      await page.keyboard.press("Tab");
+      expect(await focused()).toBe("history");
+      await page.keyboard.press("Shift+Tab");
+      expect(await focused()).toBe("last-trick");
+      await page.keyboard.press("Shift+Tab");
+      expect(await focused()).toBe("close");
+    });
 
     test("the scores tab centres the number columns, and the names start at the left edge, across the width of the sheet", async ({ page }) => {
       await open(page, "sheet-scores", "en");

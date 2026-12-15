@@ -31,4 +31,21 @@ test.describe("a sheet that scrolls, with its scroll bar showing", () => {
       expect(found.tableCut).toBe(false);
     });
   }
+
+  test("sheet-rules-full has the bar of its view beside the words, and none of its own where the window has room", async ({ page }) => {
+    await page.setViewportSize({ width: 1920, height: 600 });
+    await page.goto("/look.html?shot=sheet-rules-full");
+    await page.waitForSelector("body[data-ready]");
+    const found = await page.evaluate(() => {
+      const sheet = document.querySelector<HTMLElement>(".sheet:not([hidden])")!;
+      const view = sheet.querySelector<HTMLElement>('.rules-view[data-view="full"]')!;
+      const words = view.querySelector(".full-rules")!.getBoundingClientRect();
+      const bar = view.offsetWidth - view.clientWidth;
+      return { sheetBar: sheet.scrollHeight > sheet.clientHeight, bar, gap: view.getBoundingClientRect().right - bar - words.right, cut: view.scrollWidth > view.clientWidth };
+    });
+    expect(found.sheetBar).toBe(false);
+    expect(found.bar, "the bar takes room").toBeGreaterThan(0);
+    expect(found.gap).toBeGreaterThanOrEqual(8);
+    expect(found.cut).toBe(false);
+  });
 });

@@ -1,12 +1,15 @@
 import { el } from "../dom/el";
 import { t } from "../i18n/t";
 import type { Settings, Structure } from "../net/protocol";
+import { lowestRank, rankName } from "./deck";
+import { fullRulesElement } from "./fullRules";
 import type { Sheet } from "./layer";
-import { SheetButton, actions } from "./parts";
+import { SheetButton, actions, focusWayOut } from "./parts";
+import { SheetSwitch } from "./sheetSwitch";
 
-// The rules at a glance, src/ui/RulesSheet.cpp: the rules for the game on the table, fitted to what
-// is dealt. The sentences are display text worked out from the table's settings, as the desktop
-// works them out; the page applies no rule.
+// The rules, src/ui/RulesSheet.cpp, in two views: at a glance, the rules of the game on the table, fitted to what is
+// dealt, and the full rules. The sentences at a glance are display text worked out from the table's settings, as the
+// desktop works them out; the web app applies no rule.
 
 // What the sentences depend on.
 export interface RulesConfig {
@@ -29,29 +32,6 @@ export function configOf(settings: Pick<Settings, "seats" | "structure" | "foreh
 // of one, whichever end the game starts from.
 export function roundCount(config: Pick<RulesConfig, "seats" | "foreheadAndHidden">): number {
   return 3 * config.seats + 12 + (config.foreheadAndHidden ? 2 : 0);
-}
-
-// The lowest rank in an N-player deck, as an index into 2 3 4 5 6 7 8 9 10 J Q K A: two ranks per
-// player down from the Ace, so Jack, 9, 7, 5 and 3 for two to six players.
-export function lowestRank(seats: number): number {
-  const ace = 12;
-  return Math.min(Math.max(ace - (2 * seats - 1), 0), ace);
-}
-
-// "Jack", "9": a rank as the deck line reads it.
-export function rankName(rank: number): string {
-  switch (rank) {
-    case 9:
-      return t("rulessheet", "Jack");
-    case 10:
-      return t("rulessheet", "Queen");
-    case 11:
-      return t("rulessheet", "King");
-    case 12:
-      return t("rulessheet", "Ace");
-    default:
-      return String(rank + 2);
-  }
 }
 
 // One sentence for each rule: the deck, the schedule, the special rounds (only when this game deals
@@ -102,10 +82,10 @@ export function linesFor(config: RulesConfig): string[] {
     );
   }
   if (config.allOneCardForehead || appended) {
-    lines.push(t("rulessheet", "In a Forehead round you see everyone's card but your own while you bid."));
+    lines.push(t("rulessheet", "In a Forehead round you see everyone's card but your own."));
   }
   if (appended) {
-    lines.push(t("rulessheet", "In a Hidden round nobody sees their card until the bidding is done."));
+    lines.push(t("rulessheet", "In a Hidden round nobody sees any card."));
   }
 
   lines.push(
@@ -114,7 +94,7 @@ export function linesFor(config: RulesConfig): string[] {
       "rulessheet",
       "Everyone bids how many tricks they will take. The last bidder may not make the bids add up to the number of tricks.",
     ),
-    t("rulessheet", "Follow suit if you can, otherwise trump if you can. You never have to overtrump."),
+    t("rulessheet", "Follow suit if you can, otherwise trump if you can."),
     t(
       "rulessheet",
       "An exact bid scores 5 + bid. A miss loses the difference. Five exact bids in a row earn +10, five misses cost 10, then the count starts over; 1-card rounds neither add to a run nor break one.",
@@ -133,12 +113,22 @@ export class RulesSheet implements Sheet {
   private readonly close = new SheetButton(t("rulessheet", "Close"), "primary", "close");
   private shown = "";
 
+  // The views are made once and keep what is chosen and where each is scrolled to, so the sheet opens again where it
+  // was left.
   constructor(handlers: RulesActions) {
+    const title = "sheet-rules-title";
+    const glance = el("div", { class: "rules-view", data: { view: "glance" } }, this.list);
+    const full = el("div", { class: "rules-view", data: { view: "full" } }, fullRulesElement());
+    const views = new SheetSwitch("rules", title, [
+      { name: "glance", label: t("rulessheet", "At a glance"), panel: glance },
+      { name: "full", label: t("rulessheet", "Full rules"), panel: full },
+    ]);
     this.element = el(
       "section",
-      { class: "sheet", data: { sheet: "rules" }, attrs: { role: "dialog", "aria-modal": "true", "aria-labelledby": "sheet-rules-title" } },
-      el("h2", { class: "sheet-title", attrs: { id: "sheet-rules-title" }, text: t("rulessheet", "Rules at a glance") }),
-      this.list,
+      { class: "sheet", data: { sheet: "rules" }, attrs: { role: "dialog", "aria-modal": "true", "aria-labelledby": title } },
+      el("h2", { class: "sheet-title", attrs: { id: title }, text: t("rulessheet", "Rules") }),
+      views.element,
+      el("div", { class: "rules-views" }, glance, full),
       actions(this.close),
     );
     this.close.onClick(handlers.close);
@@ -154,6 +144,6 @@ export class RulesSheet implements Sheet {
   }
 
   focusDefault(): void {
-    this.close.focus();
+    focusWayOut(this.element, this.close);
   }
 }

@@ -116,6 +116,57 @@ for (const [width, height] of [
         expect(problems).toEqual([]);
       });
     }
+
+    // What a field typed in has just made wrong is said in the bar, which the keyboard leaves in view, and the field is still
+    // shown under it.
+    for (const [name, open, typeInto, wrong] of [
+      [
+        "new-game",
+        PAGES[0][1],
+        'input[name="botName1"]',
+        async (page: Page, on: Locator) => {
+          const first = await on.locator('input[name="botName0"]').inputValue();
+          await page.keyboard.press("ControlOrMeta+A");
+          await page.keyboard.type(first);
+          return `Two players cannot both be called ${first}.`;
+        },
+      ],
+      [
+        "online",
+        PAGES[1][1],
+        'input[name="tableCode"]',
+        async (page: Page, on: Locator) => {
+          await on.locator('input[name="profileName"]').fill("Maria");
+          await on.locator('input[name="tableCode"]').tap();
+          await page.keyboard.type("ab");
+          return "A table's code is six letters and digits.";
+        },
+      ],
+    ] as const) {
+      test(`says in the bar what typing in the ${name} page made wrong, in the window the keyboard leaves`, async ({ page }) => {
+        await page.addInitScript(() => window.localStorage.setItem("whist.pace", "off"));
+        await open(page);
+        const on = sheet(page, name);
+        const field = on.locator(typeInto);
+        await field.scrollIntoViewIfNeeded();
+        await field.tap();
+        await page.setViewportSize({ width, height: Math.round(height * KEYBOARD) });
+        await page.waitForTimeout(300);
+        const said = await wrong(page, on);
+        const line = on.locator(".page-bar > .ng-error");
+        await expect(line).toHaveText(said);
+        const seen = await line.evaluate((node) => {
+          const box = node.getBoundingClientRect();
+          const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+          return { whole: box.top >= 0 && box.bottom <= window.innerHeight, untouched: hit !== null && node.contains(hit), window: window.innerHeight };
+        });
+        expect(seen).toEqual({ whole: true, untouched: true, window: Math.round(height * KEYBOARD) });
+        // The field is still the one typed in, and is under the bar, which the line may have made taller.
+        const typed = await state(field);
+        expect(typed).toMatchObject({ focused: true, visible: true, bar: true });
+        expect(typed.top).toBeGreaterThanOrEqual(-0.5);
+      });
+    }
   });
 }
 

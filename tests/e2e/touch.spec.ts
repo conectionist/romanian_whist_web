@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { keepSetup, questionOf, swipe, tapCard, tapNothing, taken } from "./support";
+import { keepSetup, questionOf, swipe, tapCard, tapNothing, taken, unfold } from "./support";
 
 // A phone held sideways: a touch screen of 844 by 390, which Chromium emulates with touch events and
 // the coarse pointer the stylesheet asks about. Every answer here is a tap. A window smaller than 1100 by
@@ -206,6 +206,98 @@ for (const [width, height] of [
       await expect(page.locator("body")).toHaveAttribute("data-status", "at a table");
       await page.locator(".bidstrip:not([hidden]) .opt:not(:disabled), .hand .hcard.playable").first().waitFor();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    });
+  });
+}
+
+// What keeps a form from going ahead is said in the bar, beside the button, where the form is scrolled to: it is the whole
+// of the line, in the window, with nothing over it, with the form at its top and at its foot.
+async function sayingInView(form: Locator, said: string | RegExp): Promise<void> {
+  const line = form.locator(".page-bar > .ng-error");
+  await expect(line).toHaveText(said);
+  for (const to of [0, 1e6]) {
+    await form.evaluate((node, y) => node.scrollTo(0, y), to);
+    await expect(line).toBeInViewport({ ratio: 0.99 });
+    const untouched = await line.evaluate((node) => {
+      const box = node.getBoundingClientRect();
+      const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+      return hit !== null && node.contains(hit);
+    });
+    expect(untouched, `nothing is over the line with the form scrolled to ${to === 0 ? "its top" : "its foot"}`).toBe(true);
+  }
+}
+
+for (const [width, height] of [
+  [844, 390],
+  [754, 247],
+] as const) {
+  test.describe(`the reason New Game and Create table cannot go ahead, on a touch screen of ${width} by ${height}`, () => {
+    test.use({ viewport: { width, height } });
+
+    async function newGame(page: Page): Promise<Locator> {
+      await page.goto("/");
+      await keepSetup(page, { moreOptions: true });
+      await page.reload();
+      await page.locator('[data-menu-page="new-game"]').tap();
+      const game = sheet(page, "new-game");
+      await expect(game).toBeVisible();
+      await unfold(game, "more");
+      // The form is taller than the window, so that the foot of it is somewhere else than the top.
+      expect(await game.evaluate((node) => node.scrollHeight - node.clientHeight)).toBeGreaterThan(100);
+      return game;
+    }
+
+    test("is in view in New Game with More options open: an empty name, a name used twice, and a refusal from the server", async ({ page }) => {
+      const problems: string[] = [];
+      page.on("pageerror", (error) => problems.push(error.message));
+      const game = await newGame(page);
+      await game.locator('input[name="humanName"]').fill("");
+      await sayingInView(game, "Every player needs a name.");
+      await expect(game.locator('[data-action="deal"]')).toBeDisabled();
+
+      await game.locator('input[name="humanName"]').fill("Hana");
+      await game.locator('input[name="botName0"]').fill("Dan");
+      await game.locator('input[name="botName1"]').fill("Dan");
+      await sayingInView(game, "Two players cannot both be called Dan.");
+      await expect(game.locator('[data-action="deal"]')).toBeDisabled();
+
+      // A full-width A is another letter to the page and the same name to the server, which says so when Deal is tapped.
+      await game.locator('input[name="botName1"]').fill("Radu");
+      await game.locator('input[name="humanName"]').fill("\uFF21na");
+      await game.locator('input[name="botName0"]').fill("Ana");
+      await expect(game.locator(".ng-error")).toHaveText("");
+      await game.evaluate((node) => node.scrollTo(0, 1e6));
+      await game.locator('[data-action="deal"]').tap();
+      await expect(game.locator(".ng-error")).not.toHaveText("");
+      await expect(page.locator("body")).toHaveAttribute("data-status", "at no table");
+      await sayingInView(game, /./);
+      // Deal is not grey: the refusal is the only thing that says why nothing happened.
+      await expect(game.locator('[data-action="deal"]')).toBeEnabled();
+      expect(problems).toEqual([]);
+    });
+
+    test("is in view in Create table: a name used twice", async ({ page }) => {
+      await page.goto("/");
+      await page.locator('[data-menu-page="online"]').tap();
+      const online = sheet(page, "online");
+      await online.locator('input[name="profileName"]').fill("Maria");
+      await online.locator('[data-action="create"]').tap();
+      const create = sheet(page, "create-table");
+      await expect(create).toBeVisible();
+      expect(await create.evaluate((node) => node.scrollHeight - node.clientHeight)).toBeGreaterThan(100);
+      for (const seat of [0, 1]) {
+        await create.locator(`select[name="seatKind${seat}"]`).selectOption("ducking");
+      }
+      await create.locator('input[name="seatName0"]').fill("Maria");
+      await sayingInView(create, "Two players cannot both be called Maria.");
+      await expect(create.locator('[data-action="create"]')).toBeDisabled();
+
+      await create.locator('input[name="seatName0"]').fill("Ana");
+      await create.locator('input[name="seatName1"]').fill("ana");
+      await sayingInView(create, "Two players cannot both be called ana.");
+      await create.locator('input[name="seatName1"]').fill("Bea");
+      await expect(create.locator(".ng-error")).toHaveText("");
+      await expect(create.locator('[data-action="create"]')).toBeEnabled();
     });
   });
 }

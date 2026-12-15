@@ -10,27 +10,31 @@ export interface Sheet {
   focusDefault(): void;
 }
 
-// A page's bar holds its Back button, its title and its one action, and stays where it is while the rest scrolls
-// under it. The title and the action are the sheet's own elements, moved into the bar for the scaled table and put
-// back where they were for the desktop's dialog.
-const homes = new WeakMap<HTMLElement, { primary: HTMLElement | null; before: Node | null; bar: HTMLElement }>();
+// A page's bar holds its Back button, its title, the line that says what is wrong and its one action, and stays where
+// it is while the rest scrolls under it. The title, the line and the action are the sheet's own elements, moved into the
+// bar for the scaled table and put back where they were for the desktop's dialog.
+const homes = new WeakMap<HTMLElement, { primary: HTMLElement | null; before: Node | null; reason: HTMLElement | null; bar: HTMLElement }>();
 
 function arrangePage(sheet: HTMLElement, scaled: boolean): void {
   const home = homes.get(sheet);
   if (scaled && home === undefined) {
     const back = sheet.querySelector(":scope > .page-back");
     const title = sheet.querySelector(":scope > .sheet-title");
+    const reason = sheet.querySelector<HTMLElement>(":scope > .ng-error");
     const action = PAGE_ACTION[sheet.dataset.sheet ?? ""];
     const primary = sheet.querySelector<HTMLElement>(`:scope > .sheet-actions [data-action="${action}"]`);
     const bar = el("div", { class: "page-bar" });
-    homes.set(sheet, { primary, before: primary?.nextSibling ?? null, bar });
-    bar.append(...[back, title, primary].filter((node): node is Element | HTMLElement => node !== null));
+    homes.set(sheet, { primary, before: primary?.nextSibling ?? null, reason, bar });
+    bar.append(...[back, title, reason, primary].filter((node): node is Element | HTMLElement => node !== null));
     sheet.prepend(bar);
   } else if (!scaled && home !== undefined) {
-    const parent = home.primary === null ? null : sheet.querySelector(":scope > .sheet-actions");
+    const parent = sheet.querySelector(":scope > .sheet-actions");
     const [back, title] = [home.bar.querySelector(".page-back"), home.bar.querySelector(".sheet-title")];
     if (home.primary !== null && parent !== null) {
       parent.insertBefore(home.primary, home.before);
+    }
+    if (home.reason !== null) {
+      sheet.insertBefore(home.reason, parent);
     }
     home.bar.remove();
     sheet.prepend(...[back, title].filter((node): node is Element => node !== null));

@@ -2,6 +2,37 @@ import { expect, type Locator, type Page } from "@playwright/test";
 
 const ASK = ".bidstrip:not([hidden]) .opt:not(:disabled), .hand .hcard.playable";
 
+// Opens New Game's folded sections that are not open yet: Technical options stands inside More options.
+export async function unfold(game: Locator, ...names: ("more" | "technical")[]): Promise<void> {
+  for (const name of names) {
+    const fold = game.locator(`[data-fold="${name}"]`);
+    if ((await fold.getAttribute("aria-expanded")) !== "true") {
+      await fold.click();
+    }
+    await expect(fold).toHaveAttribute("aria-expanded", "true");
+  }
+}
+
+// Keeps a setup in the browser's storage, as a Deal does, for the next load of the page: Hana and two computer players,
+// with what a test sets.
+export async function keepSetup(page: Page, change: object): Promise<void> {
+  await page.evaluate((changed) => {
+    const bot = (name: string) => ({ name, gender: "male", level: "low-risk" });
+    const setup = {
+      spectator: false,
+      human: { name: "Hana", gender: "female" },
+      bots: [bot("Dan"), bot("Radu")],
+      structure: "1-8-1",
+      foreheadAndHidden: true,
+      allOneCardForehead: false,
+      botSpeed: 4,
+      waitAfterRound: false,
+      seed: null,
+    };
+    window.localStorage.setItem("whist.setup.en", JSON.stringify({ ...setup, ...changed }));
+  }, change);
+}
+
 // The desktop's screenshot tool's rule for the person: the lowest bid the strip offers, and the first
 // legal card in the order the hand is shown. A decision is a bid or a card.
 export async function decide(page: Page): Promise<void> {

@@ -82,7 +82,7 @@ select.field option {
 
 .ng-opponent {
   display: grid;
-  grid-template-columns: 2em minmax(0, 1fr) auto auto minmax(0, 1fr);
+  grid-template-columns: 20px minmax(0, 1fr) auto auto minmax(0, 1fr);
   gap: 10px;
   align-items: center;
 }
@@ -114,6 +114,257 @@ select.field option {
   line-height: 21px;
   color: var(--bad);
   white-space: pre-wrap;
+}
+
+/* A folded section's heading: an arrow, which turns down while the section is open, and bold gold words. */
+.fold {
+  display: inline-flex;
+  justify-self: start;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 8px 0 0;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  font-family: var(--f-body);
+  font-size: 17px;
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--gold);
+  cursor: pointer;
+}
+
+.fold::before {
+  content: "";
+  flex: none;
+  width: 10px;
+  height: 10px;
+  background: currentColor;
+  clip-path: polygon(20% 0, 85% 50%, 20% 100%);
+}
+
+.fold[aria-expanded="true"]::before {
+  transform: rotate(90deg);
+}
+
+.fold:hover,
+.fold:focus-visible {
+  color: var(--gold-bright);
+}
+
+.fold:focus-visible {
+  outline: 1px solid var(--gold-bright);
+  outline-offset: 2px;
+}
+
+/* A slider with a number under each tick. The input covers the numbers too, 44 tall, so that a tap on one chooses it, and
+   its groove is 11 from the top, level with the words beside it. */
+.slider.numbered {
+  height: 44px;
+}
+
+.slider.numbered input {
+  top: 0;
+  height: 44px;
+}
+
+.slider.numbered input::-webkit-slider-runnable-track {
+  align-self: flex-start;
+  margin-top: 8px;
+}
+
+/* Firefox centres the groove and takes no margin on it. */
+.slider.numbered input::-moz-range-track,
+.slider.numbered input::-moz-range-progress,
+.slider.numbered input::-moz-range-thumb {
+  transform: translateY(-11px);
+}
+
+.slider.numbered [aria-hidden] {
+  pointer-events: none;
+}
+
+.slider .numbers span {
+  position: absolute;
+  top: 23px;
+  font-size: 17px;
+  line-height: 20px;
+  color: var(--cream);
+  transform: translateX(-50%);
+}
+
+.slider .numbers .chosen {
+  font-weight: 700;
+}
+
+/* New Game's form. */
+.ng-you {
+  margin-top: 0;
+}
+
+.ng-you select {
+  flex: none;
+}
+
+.ng-lineup {
+  margin-top: 16px;
+  line-height: 22px;
+  text-align: center;
+  white-space: pre-line;
+  color: var(--muted);
+}
+
+.ng-body > .fold {
+  margin-top: 12px;
+}
+
+/* Under its heading's words, past the arrow. */
+.ng-section {
+  --indent: 18px;
+  padding-left: var(--indent);
+}
+
+.ng-section .ng-who {
+  margin-top: 0;
+}
+
+.ng-count,
+.ng-count .ng-line {
+  align-items: start;
+}
+
+.ng-count .slider {
+  flex: 1 1 auto;
+  max-width: 300px;
+}
+
+.ng-count .ng-label,
+.ng-count .sheet-note {
+  line-height: 22px;
+  white-space: nowrap;
+}
+
+/* In the middle of the sheet, as the line that says the same while the section is closed. */
+.ng-section .ng-summary {
+  margin-left: calc(-1 * var(--indent));
+}
+
+.ng-technical {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 16px;
+  margin-top: 14px;
+}
+
+/* Its line stands beside the heading, and its note under both. */
+.ng-seed {
+  display: contents;
+}
+
+.sheet.newgame .ng-technical .check {
+  margin-top: 0;
+}
+
+/* What a seed is for is a tooltip under a mouse. */
+.ng-seed-note {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  .fold {
+    height: 44px;
+  }
+
+  .ng-seed-note {
+    display: block;
+    flex: 1 0 100%;
+    margin-top: 6px;
+    line-height: 18px;
+  }
+
+  .sheet[data-sheet="new-game"] .field {
+    height: 44px;
+  }
+
+  /* Each row is 44 tall, and needs no more between them, only room over and under two lines of words. The wait stays clear
+     of the slider's touch area, which reaches below the groove. */
+  .sheet[data-sheet="new-game"] .check {
+    margin-top: 0;
+    padding: 4px 0;
+  }
+
+  .sheet[data-sheet="new-game"] .ng-speed + .check {
+    margin-top: 14px;
+  }
+}
+
+/* A dialog too narrow for an opponent's whole row: the level goes under the name, and each slider has a line of its own. */
+@container (max-width: 540px) {
+  .ng-section {
+    --indent: 10px;
+  }
+
+  .ng-section .ng-rows {
+    gap: 16px;
+  }
+
+  .ng-opponent {
+    grid-template-columns: 16px max-content minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+
+  .ng-opponent > .field:nth-child(2) {
+    grid-column: 2 / 4;
+  }
+
+  .ng-opponent > .sheet-note {
+    grid-column: 2;
+  }
+
+  .ng-opponent > .field:last-child {
+    grid-column: 3 / -1;
+  }
+
+  .ng-count .ng-line {
+    display: contents;
+  }
+
+  .ng-count .slider {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    max-width: none;
+  }
+
+  .ng-section .ng-speed {
+    grid-template-columns: max-content minmax(0, 1fr) max-content;
+    row-gap: 12px;
+  }
+
+  .ng-speed .name {
+    grid-column: 1 / -1;
+  }
+
+  /* Its words may take two lines. */
+  .sheet[data-sheet="new-game"] .check {
+    height: auto;
+  }
+}
+
+/* Your name goes under its words where the longest one would be cut beside them. */
+@container (max-width: 360px) {
+  .ng-you {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+}
+
+/* In New Game the line takes room only while it says something. It is emptied and not hidden, so that a screen reader
+   hears it fill. */
+.sheet[data-sheet="new-game"] > .ng-error:empty {
+  min-height: 0;
+  margin-top: 0;
 }
 
 /* Radios: a ring, with a dot inside it when chosen. */

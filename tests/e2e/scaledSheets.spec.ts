@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { createTable, sheet } from "./online";
-import { questionOf, tapCard, taken } from "./support";
+import { questionOf, tapCard, taken, unfold } from "./support";
 
 // The sheets and pages of the scaled table, played by touch at the window of a phone held sideways: where each opens,
 // that it closes to the one it was opened from, and the games that go through them.
@@ -321,6 +321,32 @@ test.describe("a page open when the window changes", () => {
     await expect(page.locator(".window")).toHaveAttribute("data-layout", "scaled");
     expect(await placementOf(page, "new-game")).toBe("page");
     expect(await where()).toEqual({ title: false, bar: true, dealIn: "page-bar", back: "grid" });
+  });
+
+  test("keeps New Game's open section and what is set in it as the phone is turned, and its scroll moves to the fields", async ({ page }) => {
+    await page.goto("/");
+    await page.locator('[data-menu-page="new-game"]').tap();
+    const game = sheet(page, "new-game");
+    await unfold(game, "more");
+    await game.locator('input[name="opponents"]').fill("5");
+    await game.locator('input[name="botName0"]').fill("Alexandru-Constantin");
+    // What scrolls: the whole page under its bar, or the fields between a dialog's title and its buttons.
+    const scrolls = () => game.evaluate((node) => [node, node.querySelector(".ng-body")!].map((each) => each.scrollHeight > each.clientHeight && getComputedStyle(each).overflowY !== "visible"));
+    const kept = async () => {
+      await expect(game.locator('[data-fold="more"]')).toHaveAttribute("aria-expanded", "true");
+      await expect(game.locator(".ng-opponent")).toHaveCount(5);
+      await expect(game.locator('input[name="botName0"]')).toHaveValue("Alexandru-Constantin");
+      await expect(game.locator('[data-action="deal"]')).toBeInViewport({ ratio: 0.99 });
+    };
+    expect(await scrolls()).toEqual([true, false]);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.locator(".window")).toHaveAttribute("data-layout", "desktop");
+    await kept();
+    expect(await scrolls()).toEqual([false, true]);
+    await page.setViewportSize(PHONE);
+    await expect(page.locator(".window")).toHaveAttribute("data-layout", "scaled");
+    await kept();
+    expect(await scrolls()).toEqual([true, false]);
   });
 });
 

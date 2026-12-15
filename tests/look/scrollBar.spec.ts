@@ -65,4 +65,29 @@ test.describe("a sheet that scrolls, with its scroll bar showing", () => {
     expect(found.gap).toBeGreaterThanOrEqual(8);
     expect(found.cut).toBe(false);
   });
+
+  test("sheet-new-game-all has the bar of its fields beside them, which keep their width and place whether or not they scroll", async ({ page }) => {
+    const at = async (height: number) => {
+      await page.setViewportSize({ width: 1920, height });
+      await page.goto("/look.html?shot=sheet-new-game-all");
+      await page.waitForSelector("body[data-ready]");
+      return page.evaluate(() => {
+        const sheet = document.querySelector<HTMLElement>(".sheet:not([hidden])")!;
+        const body = sheet.querySelector<HTMLElement>(".ng-body")!;
+        const fields = body.querySelector(".ng-you")!.getBoundingClientRect();
+        const right = body.getBoundingClientRect().right;
+        const bar = body.offsetWidth - body.clientWidth;
+        return { bar, gap: right - bar - fields.right, inside: sheet.getBoundingClientRect().right - right, left: fields.left, width: fields.width, cut: body.scrollWidth > body.clientWidth, sheetScrolls: sheet.scrollHeight > sheet.clientHeight };
+      });
+    };
+    const whole = await at(1034);
+    const low = await at(600);
+    expect(whole.bar).toBe(0);
+    expect(low.bar, "the bar takes room").toBeGreaterThan(0);
+    expect(low.gap).toBeGreaterThanOrEqual(8);
+    // It stands inside the line that runs round the sheet within its border.
+    expect(low.inside).toBeGreaterThanOrEqual(6);
+    expect([low.left, low.width]).toEqual([whole.left, whole.width]);
+    expect([low.cut, low.sheetScrolls]).toEqual([false, false]);
+  });
 });

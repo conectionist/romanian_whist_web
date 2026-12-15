@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { sheet } from "./online";
+import { keepSetup } from "./support";
 
 // A phone's keyboard takes over half the window's height and may shrink the layout viewport, which must change nothing: the
 // field typed in keeps the keyboard and is shown above it. Chromium has no keyboard, so the window is made as short.
@@ -10,12 +11,15 @@ const FIELDS = 'input.field:not([readonly]):not([type="checkbox"]):not([type="ra
 
 type Opener = (page: Page) => Promise<string>;
 
-// Each page of the scaled layout that has a field to type in, and how to get to it.
+// Each page of the scaled layout that has a field to type in, and how to get to it. New Game opens with its folded sections
+// open, where most of its fields are, and with a seed to type over.
 const PAGES: readonly [string, Opener][] = [
   [
     "new-game",
     async (page) => {
       await page.goto("/");
+      await keepSetup(page, { seed: 7 });
+      await page.reload();
       await page.locator('[data-menu-page="new-game"]').tap();
       return "new-game";
     },

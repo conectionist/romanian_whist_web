@@ -222,6 +222,14 @@
   margin-top: 16px;
 }
 
+/* New Game's form is a column in the middle of the window, whose whole width is too much for a name. */
+.window[data-layout="scaled"] .sheet[data-sheet="new-game"] > :is(.ng-body, .ng-error) {
+  width: calc(100% - 36px);
+  max-width: 640px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
 /* The round history: a page whose table the whole window shows, scrolling both ways where it must under the bar, with
    its headings and its first column held in view. A column is as wide as its words, and wider where the window has the
    room. */

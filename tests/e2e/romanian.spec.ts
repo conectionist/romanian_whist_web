@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { answer, waitForTurn } from "./support";
+import { answer, unfold, waitForTurn } from "./support";
 
 const ORIGIN = "http://127.0.0.1:8090";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -30,6 +30,9 @@ test("a game in Romanian: New Game draws Romanian names, and the table, its prom
   const game = sheet(page, "new-game");
   await expect(game.locator(".sheet-title")).toHaveText("Joc nou");
   await expect(game.locator('input[name="humanName"]')).toHaveValue("Jucător");
+  await expect(game.locator(".ng-lineup")).toHaveText("Tu și trei roboți\n26 de runde - cam 40 de minute", { useInnerText: true });
+  await expect(game.locator('[data-fold="more"]')).toHaveText("Mai multe opțiuni");
+  await unfold(game, "more");
   await expect(game.locator(".ng-summary")).toHaveText("26 de runde - cam 40 de minute");
   // The opponents are named from the Romanian list, as the desktop's New Game names them.
   const opponents = await game.locator('input[name^="botName"]').evaluateAll((inputs) => inputs.map((input) => (input as HTMLInputElement).value));
@@ -39,8 +42,10 @@ test("a game in Romanian: New Game draws Romanian names, and the table, its prom
   }
   await expect(game.getByRole("button", { name: "Împarte" })).toBeEnabled();
 
-  // Wait for me after each round, so the round sheet is held and can be read.
-  await game.getByLabel("Așteaptă-mă după fiecare rundă").check();
+  // It waits for me after each round, so the round sheet is held and can be read.
+  await expect(game.getByLabel("Așteaptă-mă după fiecare rundă")).toBeChecked();
+  await expect(game.locator('[data-fold="technical"]')).toHaveText("Opțiuni tehnice");
+  await unfold(game, "technical");
   await game.locator('input[name="fixedDeal"]').check();
   await game.locator('input[name="seed"]').fill("7");
   await game.locator('.sliders input[type="range"]').first().focus();

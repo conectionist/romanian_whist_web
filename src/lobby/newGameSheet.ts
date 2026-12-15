@@ -5,7 +5,7 @@ import type { Gender } from "../net/protocol";
 import type { Sheet } from "../sheets/layer";
 import { SheetButton, actions } from "../sheets/parts";
 import { drawName, nameCatalogue, type Random } from "./catalogue";
-import { Box, Choose, Refusal, formRow, hint, numberField, textField, type Choice } from "./controls";
+import { Box, Choose, Fold, NumberedSlider, Refusal, formRow, hint, numberField, textField, type Choice } from "./controls";
 import { OptionsBlock } from "./options";
 import {
   LEVEL_ORDER,
@@ -18,15 +18,17 @@ import {
   firstError,
   levelName,
   levelTooltip,
+  lineupText,
   opponentRange,
+  sameName,
   summaryText,
   type Opponent,
   type Setup,
 } from "./setup";
 
-// New Game, src/ui/NewGameDialog.cpp: one screen rather than a wizard, so the whole shape of a game
-// is seen before it starts. Its fields, their order, their words and their bounds are the dialog's, in
-// the sheets' look, which the desktop's own dialog has no picture of.
+// New Game, src/ui/NewGameDialog.cpp: one screen rather than a wizard. It opens small, on your name and who plays, so that
+// a new player can start at once; everything else is in two folded sections, one inside the other. Its fields, their order,
+// their words and their bounds are the dialog's.
 
 export function genderChoices(): Choice<Gender>[] {
   return [
@@ -61,12 +63,17 @@ export class NewGameSheet implements Sheet {
   private readonly humanName = textField({ name: "humanName", max: MAX_NAME_LENGTH, label: t("NewGameDialog", "Your name") });
   private readonly humanGender = new Choose<Gender>("humanGender", t("NewGameDialog", "Gender"), genderChoices(), "male");
   private readonly humanLabel = el("span", { class: "ng-label", text: t("NewGameDialog", "Your name") });
-  private readonly opponents = numberField({ name: "opponents", min: 1, max: 5, label: t("NewGameDialog", "Opponents"), value: 3 });
+  private readonly opponents = new NumberedSlider({ name: "opponents", min: 1, max: 5, label: t("NewGameDialog", "Opponents"), value: 3 });
   private readonly rows: Row[] = [];
   private readonly rowsBox = el("div", { class: "ng-rows" });
   private readonly options = new OptionsBlock("new-game");
   private readonly fixed = new Box("check", t("NewGameDialog", "Fixed deal, seed"), "fixedDeal");
   private readonly seed = numberField({ name: "seed", min: 0, max: MAX_SEED, label: t("NewGameDialog", "Fixed deal, seed"), value: DEFAULT_SEED });
+  private readonly lineup = el("div", { class: "ng-lineup sheet-body" });
+  // What scrolls in the dialog, between the title and the buttons.
+  private readonly body: HTMLElement;
+  private readonly more: Fold;
+  private readonly technical: Fold;
   private readonly error = el("div", { class: "ng-error", attrs: { role: "alert" } });
   private readonly cancel = new SheetButton(t("NewGameDialog", "Cancel"), "quiet", "cancel");
   private readonly deal = new SheetButton(t("NewGameDialog", "Deal"), "primary", "deal");
@@ -79,24 +86,40 @@ export class NewGameSheet implements Sheet {
     actions_: NewGameActions,
     private readonly random: Random = Math.random,
   ) {
-    const who = el("div", { class: "ng-who" }, this.playing.element, this.watching.element);
-    const grid = el(
+    const you = el("div", { class: "ng-grid ng-you" }, this.humanLabel, el("div", { class: "ng-line" }, this.humanName, this.humanGender.element));
+
+    const seedNote = t("NewGameDialog", "The same seed deals the same cards every time: to test something, or to play a game again.");
+    const note = el("div", { class: "sheet-note ng-seed-note", attrs: { id: "new-game-seed-note" }, text: seedNote });
+    this.fixed.element.title = seedNote;
+    this.seed.title = seedNote;
+    for (const input of [this.fixed.input, this.seed]) {
+      input.setAttribute("aria-describedby", note.id);
+    }
+    const technicalSection = el("div", { class: "ng-seed", attrs: { id: "new-game-technical" } }, el("div", { class: "ng-line" }, this.fixed.element, this.seed), note);
+    this.technical = new Fold(t("NewGameDialog", "Technical options"), "technical", technicalSection);
+    const technicalRow = el("div", { class: "ng-technical" }, this.technical.element, technicalSection);
+
+    const moreSection = el(
       "div",
-      { class: "ng-grid" },
-      this.humanLabel,
-      el("div", { class: "ng-line" }, this.humanName, this.humanGender.element),
-      ...formRow(t("NewGameDialog", "Opponents"), this.opponents, hint(t("NewGameDialog", "(%1-%2 at the table)", [MIN_SEATS, MAX_SEATS]))),
+      { class: "ng-section", attrs: { id: "new-game-more" } },
+      el("div", { class: "ng-who" }, this.playing.element, this.watching.element),
+      el(
+        "div",
+        { class: "ng-grid ng-count" },
+        ...formRow(t("NewGameDialog", "Opponents"), this.opponents.element, hint(t("NewGameDialog", "(%1-%2 at the table)", [MIN_SEATS, MAX_SEATS]))),
+      ),
+      this.rowsBox,
+      ...this.options.elements,
+      technicalRow,
     );
-    const seedRow = el("div", { class: "ng-line" }, this.fixed.element, this.seed);
+    this.more = new Fold(t("NewGameDialog", "More options"), "more", moreSection);
+
+    this.body = el("div", { class: "ng-body" }, you, this.lineup, this.more.element, moreSection);
     this.element = el(
       "section",
       { class: "sheet newgame", data: { sheet: "new-game" }, attrs: { role: "dialog", "aria-modal": "true", "aria-labelledby": "sheet-new-game-title" } },
       el("h2", { class: "sheet-title", attrs: { id: "sheet-new-game-title" }, text: t("NewGameDialog", "New Game") }),
-      who,
-      grid,
-      this.rowsBox,
-      ...this.options.elements,
-      seedRow,
+      this.body,
       this.error,
       actions(this.cancel, this.deal),
     );
@@ -111,15 +134,24 @@ export class NewGameSheet implements Sheet {
 
     this.playing.onChange(() => this.playingChanged());
     this.watching.onChange(() => this.playingChanged());
-    this.humanName.addEventListener("input", () => this.refresh());
+    this.humanName.addEventListener("input", () => {
+      this.redrawYourName();
+      this.refresh();
+    });
     this.humanGender.onChange(() => this.refresh());
-    this.opponents.addEventListener("input", () => this.countChanged());
+    this.opponents.onChange(() => {
+      this.buildRows();
+      this.refresh();
+    });
     this.options.onChange(() => this.refresh());
     this.fixed.onChange(() => {
       this.seed.disabled = !this.fixed.checked;
       this.refresh();
     });
     this.seed.addEventListener("input", () => this.refresh());
+    this.more.onToggle(() => this.refresh());
+    // What opened may be under the foot of a small window.
+    this.technical.onToggle(() => technicalRow.scrollIntoView({ block: "nearest" }));
   }
 
   // Opens on a setup: the last game's, so that Play again and New Game find the settings they dealt.
@@ -136,13 +168,17 @@ export class NewGameSheet implements Sheet {
     // From the setup, not from the playing bounds regardless: a watched game of six is legal and the
     // largest table there is.
     this.applyRange(!initial.spectator);
-    this.opponents.value = String(initial.bots.length);
+    this.opponents.value = initial.bots.length;
     for (const row of this.rows.splice(0)) {
       row.element.remove();
     }
     this.buildRows();
+    // A seed in use opens both, so that a fixed deal is never out of sight.
+    this.more.open = initial.moreOptions === true || initial.seed !== null;
+    this.technical.open = initial.technicalOptions === true || initial.seed !== null;
     this.refusal.clear();
     this.refresh();
+    this.body.scrollTop = 0;
   }
 
   refuse(text: string): void {
@@ -166,6 +202,8 @@ export class NewGameSheet implements Sheet {
       bots: this.rows.map((row) => ({ name: row.name.value, gender: row.gender.value, level: row.level.value })),
       ...options,
       seed: this.fixed.checked ? this.seedValue() : null,
+      moreOptions: this.more.open,
+      technicalOptions: this.technical.open,
     };
   }
 
@@ -174,38 +212,16 @@ export class NewGameSheet implements Sheet {
     return Number.isFinite(value) ? Math.min(Math.max(value, 0), MAX_SEED) : DEFAULT_SEED;
   }
 
+  // The slider holds its value to the range it is given.
   private applyRange(playing: boolean): void {
     const range = opponentRange(playing);
-    this.opponents.min = String(range.min);
-    this.opponents.max = String(range.max);
-    const now = Math.trunc(Number(this.opponents.value));
-    if (Number.isFinite(now)) {
-      this.opponents.value = String(Math.min(Math.max(now, range.min), range.max));
-    }
-  }
-
-  private wantedRows(): number {
-    const range = opponentRange(this.playing.checked);
-    const wanted = Math.trunc(Number(this.opponents.value));
-    return Math.min(Math.max(Number.isFinite(wanted) ? wanted : range.min, range.min), range.max);
+    this.opponents.setRange(range.min, range.max);
   }
 
   private playingChanged(): void {
-    const playing = this.playing.checked;
-    this.applyRange(playing);
-    this.humanName.disabled = !playing;
-    this.humanGender.element.disabled = !playing;
-    this.humanLabel.classList.toggle("off", !playing);
+    this.applyRange(this.playing.checked);
     this.buildRows();
-    this.refresh();
-  }
-
-  private countChanged(): void {
-    // A count out of range is held to it only when it is left, so a typed 1 on the way to 12 is not a game.
-    const typed = Math.trunc(Number(this.opponents.value));
-    if (Number.isFinite(typed)) {
-      this.buildRows();
-    }
+    this.redrawYourName();
     this.refresh();
   }
 
@@ -213,7 +229,7 @@ export class NewGameSheet implements Sheet {
   // rows that survive: changing the count adds a row with a pre-filled default name and opens no
   // other dialog.
   private buildRows(): void {
-    const wanted = this.wantedRows();
+    const wanted = this.opponents.value;
     while (this.rows.length > wanted) {
       this.rows.pop()?.element.remove();
     }
@@ -237,9 +253,7 @@ export class NewGameSheet implements Sheet {
       level.element,
     );
     const row: Row = { element, name, gender, level, drawn: "" };
-    // The name is drawn once the gender and the level it is drawn for are known. It avoids yours as it
-    // stands; one typed afterwards that matches a computer player's is marked and Deal disabled, which
-    // names the clash instead of renaming a seat in silence.
+    // The name is drawn once the gender and the level it is drawn for are known.
     row.drawn = this.draw(row, index);
     name.value = row.drawn;
     name.addEventListener("input", () => this.refresh());
@@ -280,9 +294,25 @@ export class NewGameSheet implements Sheet {
     row.name.value = row.drawn;
   }
 
+  // A drawn name that is now yours is drawn again: in a closed section it would keep Deal disabled for a name that is not
+  // in sight. One typed in stays, and the clash is reported.
+  private redrawYourName(): void {
+    if (!this.playing.checked) {
+      return;
+    }
+    this.rows.forEach((row, seat) => {
+      if (sameName(row.name.value, this.humanName.value)) {
+        this.redrawUntouched(seat);
+      }
+    });
+  }
+
   private refresh(): void {
     const setup = this.read();
     setText(this.options.summary, summaryText(setup));
+    setText(this.lineup, lineupText(setup));
+    // The shape of the game, in the open section, has the same summary.
+    this.lineup.hidden = this.more.open;
     const wrong = firstError(setup);
     setText(this.error, this.refusal.or(wrong ?? ""));
     this.deal.disabled = wrong !== null || this.waiting;

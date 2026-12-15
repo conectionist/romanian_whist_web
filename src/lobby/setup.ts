@@ -37,6 +37,9 @@ export interface Setup {
   waitAfterRound: boolean;
   // A fixed deal's seed, or none.
   seed: number | null;
+  // Whether New Game's two folded sections are open, each on its own. A setup stored without them is whole.
+  moreOptions?: boolean;
+  technicalOptions?: boolean;
 }
 
 // The order of the combo, which is the protocol's.
@@ -128,7 +131,7 @@ function randomGender(random: Random): Gender {
 }
 
 // A new setup: you, "Player", a man, three opponents each a man or a woman at random and named to
-// match, on 1-8-1 with the two last rounds.
+// match, on 1-8-1 with the two last rounds, waiting for you after each round.
 export function defaults(random: Random, speaks: Language = currentLanguage()): Setup {
   const human = { name: t("newgame", "Player"), gender: "male" as Gender };
   const taken = [human.name];
@@ -148,7 +151,7 @@ export function defaults(random: Random, speaks: Language = currentLanguage()): 
     foreheadAndHidden: true,
     allOneCardForehead: false,
     botSpeed: DEFAULT_BOT_SPEED,
-    waitAfterRound: false,
+    waitAfterRound: true,
     seed: null,
   };
 }
@@ -224,6 +227,38 @@ export function summaryText(setup: Setup): string {
   return t("newgame", "%1 - about %n minutes", [count], { n: minutes });
 }
 
+// A count of computer players in words: two to six.
+function botCountWord(count: number): string {
+  switch (count) {
+    case 2:
+      return t("newgame", "two", [], { comment: "bots" });
+    case 3:
+      return t("newgame", "three", [], { comment: "bots" });
+    case 4:
+      return t("newgame", "four", [], { comment: "bots" });
+    case 5:
+      return t("newgame", "five", [], { comment: "bots" });
+    case 6:
+      return t("newgame", "six", [], { comment: "bots" });
+    default:
+      return String(count);
+  }
+}
+
+function whoPlays(setup: Setup): string {
+  const bots = setup.bots.length;
+  if (setup.spectator) {
+    return t("newgame", "You watch %1 bots play", [botCountWord(bots)]);
+  }
+  return bots === 1 ? t("newgame", "You and one bot") : t("newgame", "You and %1 bots", [botCountWord(bots)]);
+}
+
+// Who plays, over the rounds and the time. It does not say 1-8-1, a term a new player does not know and does not need to
+// start.
+export function lineupText(setup: Setup): string {
+  return `${whoPlays(setup)}\n${summaryText(setup)}`;
+}
+
 function length(name: string): number {
   return [...name].length;
 }
@@ -243,8 +278,12 @@ export function reservedError(): string {
   return t("newgame", 'Only a low-risk or a ducking computer player may have "LowRisk" or "Ducking" in its name.');
 }
 
-// What is wrong with these names, or nothing. Two that differ only in case are refused, though the
-// engine takes them: "Ana" and "ana" are one name on a scoreboard.
+// Two names that differ only in case are one name on a scoreboard, though the engine takes both.
+export function sameName(one: string, other: string): boolean {
+  return one.toLocaleLowerCase() === other.toLocaleLowerCase();
+}
+
+// What is wrong with these names, or nothing.
 export function nameError(names: readonly string[]): string | null {
   for (const name of names) {
     if (DECEPTIVE.test(name)) {
@@ -260,7 +299,7 @@ export function nameError(names: readonly string[]): string | null {
   }
   for (let first = 0; first < names.length; first++) {
     for (let second = first + 1; second < names.length; second++) {
-      if (names[first].toLocaleLowerCase() === names[second].toLocaleLowerCase()) {
+      if (sameName(names[first], names[second])) {
         return t("newgame", "Two players cannot both be called %1.", [names[second]]);
       }
     }
@@ -316,6 +355,10 @@ export function settingsFor(setup: Setup, random: Random = Math.random): Setting
   return settings;
 }
 
+function isFlagOrAbsent(value: unknown): boolean {
+  return value === undefined || typeof value === "boolean";
+}
+
 function isSetup(value: unknown): value is Setup {
   const found = value as Partial<Setup> | null;
   return (
@@ -333,7 +376,9 @@ function isSetup(value: unknown): value is Setup {
     typeof found.allOneCardForehead === "boolean" &&
     Number.isInteger(found.botSpeed) &&
     typeof found.waitAfterRound === "boolean" &&
-    (found.seed === null || Number.isInteger(found.seed))
+    (found.seed === null || Number.isInteger(found.seed)) &&
+    isFlagOrAbsent(found.moreOptions) &&
+    isFlagOrAbsent(found.technicalOptions)
   );
 }
 

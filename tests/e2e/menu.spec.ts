@@ -367,6 +367,61 @@ test.describe("New Game's folded sections", () => {
     await expect(game.locator(".ng-error")).toBeInViewport();
   });
 
+  test("an opponent's wrong name keeps its section open and has the keyboard, until it is put right", async ({ page }) => {
+    await menu(page);
+    const game = await open(page);
+    await unfold(game, "more");
+    const second = game.locator('input[name="botName1"]');
+    for (const [name, wrong] of [
+      ["", "Every player needs a name."],
+      ["LowRisk", 'Only a low-risk or a ducking computer player may have "LowRisk" or "Ducking" in its name.'],
+    ]) {
+      await second.fill(name);
+      await game.locator('[data-fold="more"]').click();
+      expect(await expanded(game)).toEqual(["true", "false"]);
+      await expect(second).toBeFocused();
+      await expect(second).toBeInViewport();
+      await expect(game.locator(".ng-error")).toHaveText(wrong);
+    }
+    await second.fill("Bogdan");
+    await game.locator('[data-fold="more"]').click();
+    expect(await expanded(game)).toEqual(["false", "false"]);
+    await expect(game.locator(".ng-error")).toHaveText("");
+  });
+
+  test("the opponents' slider dragged down and back keeps what was set for each opponent", async ({ page }) => {
+    await menu(page);
+    const game = await open(page);
+    await unfold(game, "more");
+    await game.locator('input[name="botName1"]').fill("Uncle");
+    await game.locator('input[name="botName2"]').fill("Grandma");
+    await game.locator('select[name="botGender2"]').selectOption("female");
+    await game.locator('select[name="botLevel2"]').selectOption("ducking");
+    const slider = (await game.locator('input[name="opponents"]').boundingBox())!;
+    const to = (number: number) => [slider.x + 7 + ((slider.width - 14) * (number - 1)) / 4, slider.y + 11] as const;
+    await page.mouse.move(...to(3));
+    await page.mouse.down();
+    await page.mouse.move(...to(1), { steps: 6 });
+    await expect(game.locator(".ng-opponent")).toHaveCount(1);
+    await page.mouse.move(...to(3), { steps: 6 });
+    await page.mouse.up();
+    await expect(game.locator(".ng-opponent")).toHaveCount(3);
+    await expect(game.locator('input[name="botName1"]')).toHaveValue("Uncle");
+    await expect(game.locator('input[name="botName2"]')).toHaveValue("Grandma");
+    await expect(game.locator('select[name="botGender2"]')).toHaveValue("female");
+    await expect(game.locator('select[name="botLevel2"]')).toHaveValue("ducking");
+
+    // A drawn name that became yours while its row was away is drawn again.
+    const first = game.locator('input[name="opponents"]');
+    await first.fill("4");
+    const drawn = await game.locator('input[name="botName3"]').inputValue();
+    await first.fill("3");
+    await game.locator('input[name="humanName"]').fill(drawn);
+    await first.fill("4");
+    await expect(game.locator('input[name="botName3"]')).not.toHaveValue(drawn);
+    await expect(game.locator(".ng-error")).toHaveText("");
+  });
+
   test("the opponents' slider is set by a key and by a press on a number, and its number is the bold one", async ({ page }) => {
     await menu(page);
     const game = await open(page);

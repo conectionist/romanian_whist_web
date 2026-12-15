@@ -1099,7 +1099,7 @@ async function cutFields(page: Page): Promise<string[]> {
   });
 }
 
-// What is out of the fields' column, or takes more lines than it may.
+// What is out of the fields' column.
 async function overflowing(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const body = document.querySelector<HTMLElement>(".sheet:not([hidden]) .ng-body")!;

@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { keepSetup, questionOf, tapCard, tapNothing, taken } from "./support";
+import { keepSetup, questionOf, swipe, tapCard, tapNothing, taken } from "./support";
 
 // A phone held sideways: a touch screen of 844 by 390, which Chromium emulates with touch events and
 // the coarse pointer the stylesheet asks about. Every answer here is a tap. A window smaller than 1100 by
@@ -207,6 +207,40 @@ for (const [width, height] of [
       await page.locator(".bidstrip:not([hidden]) .opt:not(:disabled), .hand .hcard.playable").first().waitFor();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     });
+  });
+}
+
+// A slider moves under a finger at once, also when the finger is there to scroll the form.
+for (const [width, height, scroller] of [
+  [844, 390, ".sheet"],
+  [390, 844, ".ng-body"],
+] as const) {
+  test(`New Game scrolled by a finger on a slider keeps what was set, at ${width} by ${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    await keepSetup(page, { botSpeed: 2, moreOptions: true });
+    await page.reload();
+    await page.locator('[data-menu="new-game"], [data-menu-page="new-game"]').locator("visible=true").first().tap();
+    const game = sheet(page, "new-game");
+    const scrolls = scroller === ".sheet" ? game : game.locator(scroller);
+    const top = () => scrolls.evaluate((node) => node.scrollTop);
+    await game.locator('input[name="botName1"]').fill("Grandma");
+    await game.locator('input[name="botName1"]').blur();
+
+    const opponents = game.locator('input[name="opponents"]');
+    const speed = game.locator('.sliders input[type="range"]').first();
+    for (const [slider, by] of [
+      [opponents, -60],
+      [speed, 60],
+    ] as const) {
+      await slider.evaluate((node) => node.scrollIntoView({ block: "center" }));
+      const before = await top();
+      await swipe(page, slider, 0.96, by);
+      await expect.poll(async () => Math.sign(before - (await top())), "the form scrolls").toBe(Math.sign(by));
+      await expect(slider).toHaveValue("2");
+    }
+    await expect(game.locator(".ng-opponent")).toHaveCount(2);
+    await expect(game.locator('input[name="botName1"]')).toHaveValue("Grandma");
   });
 }
 

@@ -317,8 +317,17 @@ export function firstError(setup: Setup): string | null {
   if (wrong !== null) {
     return wrong;
   }
-  const named = (!setup.spectator && isReservedName(setup.human.name)) || setup.bots.some((bot) => bot.level !== "low-risk" && bot.level !== "ducking" && isReservedName(bot.name));
+  const named = (!setup.spectator && isReservedName(setup.human.name)) || setup.bots.some(isReservedOpponent);
   return named ? reservedError() : null;
+}
+
+function isReservedOpponent(bot: Opponent): boolean {
+  return bot.level !== "low-risk" && bot.level !== "ducking" && isReservedName(bot.name);
+}
+
+// The place of the first opponent whose name is wrong whatever yours is, or -1.
+export function wrongOpponent(bots: readonly Opponent[]): number {
+  return bots.findIndex((bot, at) => nameError([bot.name]) !== null || isReservedOpponent(bot) || bots.slice(0, at).some((other) => sameName(other.name, bot.name)));
 }
 
 // The people and computer players of a setup, in seat order, each with the level they play at.

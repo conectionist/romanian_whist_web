@@ -1,4 +1,5 @@
 import { el } from "../dom/el";
+import { undoOnScroll } from "../dom/range";
 
 // The form controls of New Game and the lobby, in the sheets' own look: dark fields, gold rules, and
 // boxes drawn as the settings sheet draws its check. Real inputs underneath, so the keyboard, a label's
@@ -40,6 +41,7 @@ export class NumberedSlider {
     this.input = el("input", { attrs: { type: "range", name: options.name, step: "1", "aria-label": options.label } });
     this.element = el("div", { class: "slider numbered" }, this.input, el("div", { attrs: { "aria-hidden": "true" } }, this.ticks, this.numbers));
     this.input.addEventListener("input", () => this.paint());
+    undoOnScroll(this.input);
     this.setRange(options.min, options.max);
     this.value = options.value;
   }

@@ -19,6 +19,7 @@ import {
   settingsFor,
   summaryText,
   wearersOf,
+  wrongOpponent,
   type Setup,
 } from "../../src/lobby/setup";
 
@@ -246,6 +247,21 @@ describe("the validation", () => {
     expect(firstError(setup({ bots: [{ name: "<b>Ana</b>", gender: "female", level: "random" }, { name: "<b>Ana</b>", gender: "female", level: "random" }] }))).toBe(
       "Two players cannot both be called <b>Ana</b>.",
     );
+  });
+});
+
+describe("the first opponent whose name is wrong", () => {
+  const named = (...names: string[]) => names.map((name) => ({ name, gender: "male" as const, level: "random" as const }));
+
+  it("is none when every name is one a player may have", () => {
+    expect(wrongOpponent(named("Ana", "Bogdan"))).toBe(-1);
+  });
+
+  it("is the one with no name, with another's name, or with a name its level may not have", () => {
+    expect(wrongOpponent(named("Ana", " "))).toBe(1);
+    expect(wrongOpponent(named("Ana", "Bogdan", "ana"))).toBe(2);
+    expect(wrongOpponent(named("Ducking", "Bogdan"))).toBe(0);
+    expect(wrongOpponent([{ name: "Ducking", gender: "male", level: "ducking" }])).toBe(-1);
   });
 });
 

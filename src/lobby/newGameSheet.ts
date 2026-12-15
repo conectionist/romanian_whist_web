@@ -22,6 +22,7 @@ import {
   opponentRange,
   sameName,
   summaryText,
+  wrongOpponent,
   type Opponent,
   type Setup,
 } from "./setup";
@@ -65,6 +66,8 @@ export class NewGameSheet implements Sheet {
   private readonly humanLabel = el("span", { class: "ng-label", text: t("NewGameDialog", "Your name") });
   private readonly opponents = new NumberedSlider({ name: "opponents", min: 1, max: 5, label: t("NewGameDialog", "Opponents"), value: 3 });
   private readonly rows: Row[] = [];
+  // The rows over the count, the last one first: a higher count brings them back as they were.
+  private readonly spare: Row[] = [];
   private readonly rowsBox = el("div", { class: "ng-rows" });
   private readonly options = new OptionsBlock("new-game");
   private readonly fixed = new Box("check", t("NewGameDialog", "Fixed deal, seed"), "fixedDeal");
@@ -149,7 +152,10 @@ export class NewGameSheet implements Sheet {
       this.refresh();
     });
     this.seed.addEventListener("input", () => this.refresh());
-    this.more.onToggle(() => this.refresh());
+    this.more.onToggle(() => {
+      this.keepWrongNameInSight();
+      this.refresh();
+    });
     // What opened may be under the foot of a small window.
     this.technical.onToggle(() => technicalRow.scrollIntoView({ block: "nearest" }));
   }
@@ -172,6 +178,7 @@ export class NewGameSheet implements Sheet {
     for (const row of this.rows.splice(0)) {
       row.element.remove();
     }
+    this.spare.length = 0;
     this.buildRows();
     // A seed in use opens both, so that a fixed deal is never out of sight.
     this.more.open = initial.moreOptions === true || initial.seed !== null;
@@ -225,16 +232,31 @@ export class NewGameSheet implements Sheet {
     this.refresh();
   }
 
-  // Adds and removes opponent rows to match the count, keeping the names and levels already typed into the
-  // rows that survive: changing the count adds a row with a pre-filled default name and opens no
-  // other dialog.
+  // Adds and removes opponent rows to match the count. A removed row is set aside with what was set in it, since a slider
+  // passes through every count on its way to another.
   private buildRows(): void {
     const wanted = this.opponents.value;
     while (this.rows.length > wanted) {
-      this.rows.pop()?.element.remove();
+      const row = this.rows.pop()!;
+      row.element.remove();
+      this.spare.push(row);
     }
     while (this.rows.length < wanted) {
-      this.addRow(this.rows.length);
+      const row = this.spare.pop();
+      if (row === undefined) {
+        this.addRow(this.rows.length);
+      } else {
+        this.bringBack(row);
+      }
+    }
+  }
+
+  // Another player may have taken its drawn name meanwhile.
+  private bringBack(row: Row): void {
+    const seat = this.rows.push(row) - 1;
+    this.rowsBox.append(row.element);
+    if (this.namesBeside(seat).some((name) => sameName(name, row.name.value))) {
+      this.redrawUntouched(seat);
     }
   }
 
@@ -270,17 +292,13 @@ export class NewGameSheet implements Sheet {
   }
 
   // Every name at the table but this row's: yours while you play, and the other rows as they now read.
+  private namesBeside(seat: number): string[] {
+    const others = this.rows.filter((_, index) => index !== seat).map((row) => row.name.value);
+    return this.playing.checked ? [this.humanName.value, ...others] : others;
+  }
+
   private draw(row: Row, seat: number): string {
-    const taken: string[] = [];
-    if (this.playing.checked) {
-      taken.push(this.humanName.value);
-    }
-    this.rows.forEach((other, index) => {
-      if (index !== seat && other !== row) {
-        taken.push(other.name.value);
-      }
-    });
-    return drawName({ gender: row.gender.value, strategy: row.level.value }, currentLanguage(), nameCatalogue(), taken, seat + 1, this.random);
+    return drawName({ gender: row.gender.value, strategy: row.level.value }, currentLanguage(), nameCatalogue(), this.namesBeside(seat), seat + 1, this.random);
   }
 
   // A new gender or level draws a new name to match, unless the row's name is no longer the one drawn
@@ -305,6 +323,15 @@ export class NewGameSheet implements Sheet {
         this.redrawUntouched(seat);
       }
     });
+  }
+
+  // The section stays open on an opponent whose name is wrong, which would keep Deal disabled from out of sight.
+  private keepWrongNameInSight(): void {
+    const wrong = this.more.open ? -1 : wrongOpponent(this.read().bots);
+    if (wrong !== -1) {
+      this.more.open = true;
+      this.rows[wrong].name.focus();
+    }
   }
 
   private refresh(): void {

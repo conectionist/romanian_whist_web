@@ -13,6 +13,20 @@ export async function unfold(game: Locator, ...names: ("more" | "technical")[]):
   }
 }
 
+// A finger that goes down on something, at a part of its width, and moves down the screen by so much, or up.
+export async function swipe(page: Page, on: Locator, across: number, by: number): Promise<void> {
+  const box = (await on.boundingBox())!;
+  const x = box.x + box.width * across;
+  const y = box.y + box.height / 2;
+  const touch = await page.context().newCDPSession(page);
+  await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+  for (let step = 1; step <= 10; step++) {
+    await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y + (by * step) / 10 }] });
+  }
+  await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await touch.detach();
+}
+
 // Keeps a setup in the browser's storage, as a Deal does, for the next load of the page: Hana and two computer players,
 // with what a test sets.
 export async function keepSetup(page: Page, change: object): Promise<void> {

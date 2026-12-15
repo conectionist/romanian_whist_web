@@ -275,6 +275,61 @@
   width: max-content;
 }
 
+/* The rules: a page with the switch over the right of its bar and no Close, whose views scroll and not the page. The words are
+   a column in the middle of the window, whose whole width is too long a line to read. */
+.window[data-layout="scaled"] .sheet[data-sheet="rules"][data-placement="page"] > .sheet-actions {
+  display: none;
+}
+
+.window[data-layout="scaled"] .sheet[data-sheet="rules"][data-placement="page"] > .sheet-switch {
+  position: absolute;
+  top: 9.5px;
+  right: 10px;
+  z-index: 6;
+  margin: 0;
+}
+
+.window[data-layout="scaled"] .sheet[data-sheet="rules"][data-placement="page"] > .rules-views {
+  flex: 1 1 0;
+  min-height: 0;
+  margin: 0;
+}
+
+.window[data-layout="scaled"] .sheet[data-sheet="rules"] .rules-views::before {
+  content: none;
+}
+
+.window[data-layout="scaled"] .sheet[data-sheet="rules"] .rules-view {
+  padding: 14px 18px 18px;
+}
+
+.window[data-layout="scaled"] .sheet[data-sheet="rules"] .rules-view:focus-visible {
+  outline-offset: -3px;
+}
+
+.window[data-layout="scaled"] .sheet[data-sheet="rules"] .rules-view > * {
+  max-width: 58ch;
+  margin: 0 auto;
+  line-height: 24px;
+}
+
+.window[data-layout="scaled"] .sheet[data-sheet="rules"] .rules {
+  padding-left: 18px;
+}
+
+.window[data-layout="scaled"] .sheet[data-sheet="rules"] .full-rules h3 {
+  font-size: 22px;
+  line-height: 26px;
+}
+
+.window[data-layout="scaled"] .sheet[data-sheet="rules"] .rules li {
+  margin-bottom: 4px;
+}
+
+.window[data-layout="scaled"] .sheet[data-sheet="rules"] .rules li::before {
+  top: 9px;
+}
+
 .page-back {
   display: none;
 }

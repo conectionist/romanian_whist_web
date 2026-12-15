@@ -3,7 +3,7 @@ import { t } from "../i18n/t";
 import type { RoundResult, RoundSeatResult } from "../net/protocol";
 import { DASH } from "../table/hudText";
 import type { Sheet } from "./layer";
-import { SheetButton, SheetTable, actions, sheetNumber, type Cell, type Mark, type Row, type TableFields } from "./parts";
+import { SheetButton, SheetTable, actions, focusWayOut, sheetNumber, type Cell, type Mark, type Row, type TableFields } from "./parts";
 import { nameOf, type Seating } from "./seating";
 
 // The round history, src/ui/HistorySheet.cpp: every round of the game so far, one row each, and what
@@ -101,14 +101,8 @@ export class HistorySheet implements Sheet {
     }
   }
 
-  // The foot of a long history is what is read: the latest round, whose scores are the totals, and Close. A page has
-  // Back in its bar and no Close.
+  // The foot of a long history is what is read: the latest round, whose scores are the totals, and Close.
   focusDefault(): void {
-    const back = this.element.querySelector<HTMLElement>(".page-back");
-    if (this.close.element.offsetParent === null && back !== null) {
-      back.focus();
-    } else {
-      this.close.focus();
-    }
+    focusWayOut(this.element, this.close);
   }
 }

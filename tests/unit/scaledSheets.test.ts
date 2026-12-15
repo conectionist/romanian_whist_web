@@ -9,7 +9,8 @@ import { Flow } from "../../src/play/flow";
 import type { SheetName } from "../../src/play/sheets";
 import { fieldsFor as menuFields, listFor } from "../../src/sheets/menuListSheet";
 import { PAGE_ACTION, SIDE_MOST, placementFor, sideWidthFor, type SheetKey } from "../../src/sheets/placement";
-import { TABS, fieldsFor as scoresFields, tabAfter, tabLabel } from "../../src/sheets/scoresSheet";
+import { tabAfter } from "../../src/sheets/parts";
+import { TABS, fieldsFor as scoresFields, tabLabel } from "../../src/sheets/scoresSheet";
 import { seatingOf } from "../../src/sheets/seating";
 import { fullscreenActionFor, fullscreenOffered, smallNoticeFor, type FullscreenFacts } from "../../src/table/fullscreen";
 import { storeFor, sender } from "./support/sheetState";
@@ -28,10 +29,12 @@ function flowFor(name: string, change?: (sync: any) => void) {
   return { flow, sent };
 }
 
+const press = (key: string, held?: string) => ({ key, altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, ...(held === undefined ? {} : { [held]: true }) });
+
 describe("where a sheet is placed", () => {
   const sides: SheetKey[] = ["last-trick", "scores"];
-  const bottoms: SheetKey[] = ["round", "settings", "rules", "pause", "leave", "game-over", "menu"];
-  const pages: SheetKey[] = ["history", "new-game", "online", "create-table", "lobby", "about"];
+  const bottoms: SheetKey[] = ["round", "settings", "pause", "leave", "game-over", "menu"];
+  const pages: SheetKey[] = ["history", "rules", "new-game", "online", "create-table", "lobby", "about"];
 
   it("is the centred dialog for every sheet on the desktop's table", () => {
     for (const name of [...sides, ...bottoms, ...pages]) {
@@ -39,7 +42,7 @@ describe("where a sheet is placed", () => {
     }
   });
 
-  it("is a side sheet for the last trick and the scoreboard, a bottom sheet for what ends or pauses the game, and a page for what is filled in before a table and for the history, whose table needs the whole window", () => {
+  it("is a side sheet for the last trick and the scoreboard, a bottom sheet for what ends or pauses the game, and a page for what is filled in before a table and for the history and the rules, which need the whole window", () => {
     for (const name of sides) {
       expect(placementFor(name, true), name).toBe("side");
     }
@@ -74,8 +77,8 @@ describe("where a sheet is placed", () => {
   });
 
   it("gives a page the action that does what it is for", () => {
-    // The history and About have Back and no action.
-    expect(Object.keys(PAGE_ACTION).sort()).toEqual(pages.filter((each) => each !== "history" && each !== "about").sort());
+    // The history, the rules and About have Back and no action.
+    expect(Object.keys(PAGE_ACTION).sort()).toEqual(pages.filter((each) => !["history", "rules", "about"].includes(each)).sort());
     expect(PAGE_ACTION).toMatchObject({ "new-game": "deal", online: "join", "create-table": "create", lobby: "start" });
   });
 
@@ -152,14 +155,20 @@ describe("the scoreboard's sheet", () => {
   });
 
   it("moves between its tabs with the arrows, stops at the ends, and goes to the first and last with Home and End", () => {
-    expect(tabAfter(0, 2, "ArrowRight")).toBe(1);
-    expect(tabAfter(1, 2, "ArrowRight")).toBe(1);
-    expect(tabAfter(1, 2, "ArrowLeft")).toBe(0);
-    expect(tabAfter(0, 2, "ArrowLeft")).toBe(0);
-    expect(tabAfter(1, 2, "Home")).toBe(0);
-    expect(tabAfter(0, 2, "End")).toBe(1);
-    expect(tabAfter(1, 2, "a")).toBeNull();
-    expect(tabAfter(1, 2, "Enter")).toBeNull();
+    expect(tabAfter(0, 2, press("ArrowRight"))).toBe(1);
+    expect(tabAfter(1, 2, press("ArrowRight"))).toBe(1);
+    expect(tabAfter(1, 2, press("ArrowLeft"))).toBe(0);
+    expect(tabAfter(0, 2, press("ArrowLeft"))).toBe(0);
+    expect(tabAfter(1, 2, press("Home"))).toBe(0);
+    expect(tabAfter(0, 2, press("End"))).toBe(1);
+    expect(tabAfter(1, 2, press("a"))).toBeNull();
+    expect(tabAfter(1, 2, press("Enter"))).toBeNull();
+  });
+
+  it("leaves a key with a modifier to the browser, whose Back is Alt and Left", () => {
+    for (const held of ["altKey", "ctrlKey", "metaKey", "shiftKey"]) {
+      expect(tabAfter(1, 2, press("ArrowLeft", held)), held).toBeNull();
+    }
   });
 });
 

@@ -8,7 +8,7 @@ import { roundText, roundTypeText } from "../table/roundText";
 import { TrickPanel } from "../table/trickPanel";
 import type { Sheet } from "./layer";
 import { LastTrickCards, fieldsFor as lastTrickFields, type MiniCard } from "./lastTrickSheet";
-import { SheetButton, actions } from "./parts";
+import { SheetButton, actions, tabAfter } from "./parts";
 import type { Seating } from "./seating";
 
 // The scoreboard on a table that has no room for it: the round, the trick's details, and two tabs, the scores with the
@@ -42,23 +42,6 @@ export function tabLabel(tab: Tab | "history"): string {
       return t("scoresheet", "History");
     case "last-trick":
       return t("TableScene", "Last trick");
-  }
-}
-
-// The tab a key moves to from this one: Left and Right a step, and not past the ends, Home and End to the first
-// and the last. Null for a key that moves nothing.
-export function tabAfter(current: number, count: number, key: string): number | null {
-  switch (key) {
-    case "ArrowLeft":
-      return Math.max(0, current - 1);
-    case "ArrowRight":
-      return Math.min(count - 1, current + 1);
-    case "Home":
-      return 0;
-    case "End":
-      return count - 1;
-    default:
-      return null;
   }
 }
 
@@ -123,7 +106,7 @@ export class ScoresSheet implements Sheet {
     this.tabs.forEach((tab, index) => {
       tab.addEventListener("click", () => this.select(index, false));
       tab.addEventListener("keydown", (event) => {
-        const next = tabAfter(index, this.tabs.length, event.key);
+        const next = tabAfter(index, this.tabs.length, event);
         if (next !== null) {
           event.preventDefault();
           this.select(next, true);

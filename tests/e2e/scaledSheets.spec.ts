@@ -108,14 +108,14 @@ test.describe("under a finger at 832 by 384, without a table", () => {
       await expect(page.locator(`[data-menu-page="${which}"]`)).toBeVisible();
     }
 
-    // Settings and Rules, with no table, are bottom sheets and close to the menu.
-    for (const [which, close] of [
-      ["settings", "done"],
-      ["rules", "close"],
+    // With no table, Settings is a bottom sheet and Rules a page, and both close to the menu.
+    for (const [which, placement, close] of [
+      ["settings", "bottom", '[data-action="done"]'],
+      ["rules", "page", ".page-back"],
     ] as const) {
       await page.locator(`[data-menu-page="${which}"]`).tap();
-      await opens(page, which, "bottom");
-      await sheet(page, which).locator(`[data-action="${close}"]`).tap();
+      await opens(page, which, placement);
+      await sheet(page, which).locator(close).tap();
       await noSheet(page);
       await expect(page.locator(".menu-page")).toBeVisible();
     }
@@ -166,7 +166,7 @@ test.describe("under a finger at 832 by 384, without a table", () => {
       ["history", "history", "page", ".page-back"],
       ["last-trick", "last-trick", "side", '[data-action="close"]'],
       ["settings", "settings", "bottom", '[data-action="done"]'],
-      ["rules", "rules", "bottom", '[data-action="close"]'],
+      ["rules", "rules", "page", ".page-back"],
     ] as const) {
       await sheet(page, "menu").locator(`[data-menu-item="${item}"]`).tap();
       await opens(page, name, placement);
@@ -175,7 +175,14 @@ test.describe("under a finger at 832 by 384, without a table", () => {
     }
     // Esc closes the sheet on top and no more: from Rules it goes back to the list, and from the list to the table.
     await sheet(page, "menu").locator('[data-menu-item="rules"]').tap();
-    await opens(page, "rules", "bottom");
+    await opens(page, "rules", "page");
+    await sheet(page, "rules").locator('.switch-tab[data-view="full"]').tap();
+    await page.keyboard.press("Escape");
+    await opens(page, "menu", "bottom");
+    // Opened again, the rules are on the view they were left on.
+    await sheet(page, "menu").locator('[data-menu-item="rules"]').tap();
+    await opens(page, "rules", "page");
+    await expect(sheet(page, "rules").locator('.rules-view[data-view="full"]')).toBeVisible();
     await page.keyboard.press("Escape");
     await opens(page, "menu", "bottom");
     await sheet(page, "menu").locator('[data-action="resume"]').tap();

@@ -17,10 +17,11 @@ const SHEETS: readonly (readonly [string, Placement])[] = [
   ["sheet-round-long", "bottom"],
   ["sheet-game-over", "bottom"],
   ["sheet-settings", "bottom"],
-  ["sheet-rules", "bottom"],
   ["sheet-pause", "bottom"],
   ["sheet-menu-online", "bottom"],
   ["sheet-history", "page"],
+  ["sheet-rules", "page"],
+  ["sheet-rules-full", "page"],
   ["sheet-last-trick", "side"],
   ["sheet-scores", "side"],
   ["sheet-new-game", "page"],
@@ -129,9 +130,10 @@ for (const [width, height] of SIZES) {
     }
 
     test("a bottom sheet keeps its actions at its foot while its body scrolls under them, and a page keeps its bar at the top", async ({ page }) => {
-      await open(page, "sheet-rules", "en");
+      await open(page, "sheet-game-over", "en");
       const sheet = page.locator(".sheet:not([hidden])");
-      expect(await sheet.evaluate((node) => node.scrollHeight > node.clientHeight), "the rules are longer than the sheet").toBe(true);
+      await expect(sheet).toHaveAttribute("data-placement", "bottom");
+      expect(await sheet.evaluate((node) => node.scrollHeight > node.clientHeight), "the results are longer than the sheet").toBe(true);
       const foot = async () => sheet.evaluate((node) => node.querySelector(".sheet-actions")!.getBoundingClientRect().bottom - node.getBoundingClientRect().bottom);
       expect(await foot()).toBeCloseTo(0, 0);
       await sheet.evaluate((node) => node.scrollTo(0, node.scrollHeight));
@@ -193,7 +195,7 @@ for (const [width, height] of SIZES) {
     });
 
     test("the table under a sheet takes no touch: the dim over it catches it", async ({ page }) => {
-      for (const name of ["sheet-last-trick", "sheet-rules"]) {
+      for (const name of ["sheet-last-trick", "sheet-settings"]) {
         await open(page, name, "en");
         const covered = await page.evaluate(() => {
           const hit = document.elementFromPoint(6, window.innerHeight / 2);
@@ -242,6 +244,25 @@ for (const [width, height] of SIZES) {
         }
       });
     }
+
+    test("the scoreboard's two tabs are one Tab stop, the chosen one, before the history and Close", async ({ page }) => {
+      await open(page, "sheet-scores", "en");
+      const focused = () => page.evaluate(() => (document.activeElement as HTMLElement).dataset.tab ?? (document.activeElement as HTMLElement).dataset.action);
+      const round: (string | undefined)[] = [await focused()];
+      for (let presses = 0; presses < 3; presses++) {
+        await page.keyboard.press("Tab");
+        round.push(await focused());
+      }
+      expect(round).toEqual(["close", "scores", "history", "close"]);
+      // With the other tab chosen, that one is the stop, and Shift and Tab go round the other way.
+      await page.locator('.sheet-tab[data-tab="last-trick"]').tap();
+      await page.keyboard.press("Tab");
+      expect(await focused()).toBe("history");
+      await page.keyboard.press("Shift+Tab");
+      expect(await focused()).toBe("last-trick");
+      await page.keyboard.press("Shift+Tab");
+      expect(await focused()).toBe("close");
+    });
 
     test("the scores tab centres the number columns, and the names start at the left edge, across the width of the sheet", async ({ page }) => {
       await open(page, "sheet-scores", "en");
@@ -598,6 +619,51 @@ test.describe("the notice for a table drawn small, at 754 by 247", () => {
     await page.setViewportSize({ width: 754, height: 247 });
     await expect(page.locator(".scaled-notice")).toBeVisible();
   });
+});
+
+// Turning a device makes a page a dialog, and back. Back and the page's action are moved into the bar and out of it, and
+// Back and Close are each shown in one of the two, so the keyboard would be left outside the sheet.
+test.describe("a device turned while a page is open", () => {
+  test.use({ viewport: { width: 832, height: 384 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+
+  const focused = (page: Page) =>
+    page.evaluate(() => {
+      const node = document.activeElement as HTMLElement;
+      return node.closest(".sheet:not([hidden])") === null ? "outside" : (node.dataset.action ?? node.dataset.view ?? node.className);
+    });
+  const turn = async (page: Page, upright: boolean) => {
+    await page.setViewportSize(upright ? { width: 384, height: 832 } : { width: 832, height: 384 });
+    await expect(page.locator(".sheet:not([hidden])")).toHaveAttribute("data-placement", upright ? "dialog" : "page");
+  };
+
+  for (const name of ["sheet-rules", "sheet-history"]) {
+    test(`${name} has the keyboard on the way out that is shown, Back or Close`, async ({ page }) => {
+      await open(page, name, "en");
+      expect(await focused(page)).toBe("page-back");
+      for (let turns = 0; turns < 2; turns++) {
+        await turn(page, true);
+        await expect.poll(() => focused(page)).toBe("close");
+        await turn(page, false);
+        await expect.poll(() => focused(page)).toBe("page-back");
+      }
+      await page.keyboard.press("Tab");
+      expect(await focused(page)).not.toBe("outside");
+    });
+  }
+
+  for (const [name, control, what] of [
+    ["sheet-rules", '.switch-tab[data-view="glance"]', "glance"],
+    ["sheet-new-game", '[data-action="deal"]', "deal"],
+  ] as const) {
+    test(`${name} keeps the keyboard on a control that both show`, async ({ page }) => {
+      await open(page, name, "en");
+      await page.locator(`.sheet:not([hidden]) ${control}`).focus();
+      for (const upright of [true, false]) {
+        await turn(page, upright);
+        await expect.poll(() => focused(page)).toBe(what);
+      }
+    });
+  }
 });
 
 // A mouse at the phone's window size has the desktop's table and every sheet as the centred dialog it was.

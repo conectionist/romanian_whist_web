@@ -155,7 +155,7 @@ test.describe("the dialogs at 1920 by 1034 under a mouse", () => {
     });
   }
 
-  for (const name of ["sheet-rules", "sheet-new-game", "sheet-online", "sheet-create-table", "sheet-lobby", "sheet-scores"]) {
+  for (const name of ["sheet-rules", "sheet-rules-full", "sheet-new-game", "sheet-online", "sheet-create-table", "sheet-lobby", "sheet-scores"]) {
     test(`${name} keeps the full 720`, async ({ page }) => {
       await open(page, name);
       expect((await measure(page)).width).toBe(720);
@@ -175,7 +175,7 @@ test.describe("the dialogs at 1920 by 1034 under a mouse", () => {
     expect(new Set(lines)).toEqual(new Set([1]));
   });
 
-  for (const name of ["sheet-round", "sheet-history", "sheet-game-over", "sheet-last-trick", "sheet-pause", "sheet-settings", "sheet-rules", "sheet-about", "sheet-new-game", "sheet-online", "sheet-create-table", "sheet-lobby"]) {
+  for (const name of ["sheet-round", "sheet-history", "sheet-game-over", "sheet-last-trick", "sheet-pause", "sheet-settings", "sheet-rules", "sheet-rules-full", "sheet-about", "sheet-new-game", "sheet-online", "sheet-create-table", "sheet-lobby"]) {
     test(`${name} has its title in the middle`, async ({ page }) => {
       await open(page, name);
       const sheet = await measure(page);
@@ -199,7 +199,7 @@ test.describe("the dialogs at 1920 by 1034 under a mouse", () => {
     });
   }
 
-  for (const name of ["sheet-round", "sheet-history", "sheet-game-over", "sheet-last-trick", "sheet-pause", "sheet-settings", "sheet-rules", "sheet-about", "sheet-new-game"]) {
+  for (const name of ["sheet-round", "sheet-history", "sheet-game-over", "sheet-last-trick", "sheet-pause", "sheet-settings", "sheet-rules", "sheet-rules-full", "sheet-about", "sheet-new-game"]) {
     test(`${name} has its buttons in the middle`, async ({ page }) => {
       await open(page, name);
       const sheet = await measure(page);

@@ -42,7 +42,8 @@ function nameOf(sheet: Sheet): SheetKey {
   return (sheet.element.dataset.sheet ?? "") as SheetKey;
 }
 
-const FOCUSABLE = "button:not(:disabled), input:not(:disabled), select:not(:disabled), a[href], [tabindex]:not([tabindex='-1'])";
+// A control with a tabindex of -1 is reached some other way, as the arrows reach the tabs of a row.
+const FOCUSABLE = ":is(button:not(:disabled), input:not(:disabled), select:not(:disabled), a[href], [tabindex]):not([tabindex='-1'])";
 
 // The dim over the page and the one sheet on it, as MainWindow arranges them: one open at a time,
 // each made once and hidden when another is shown. Over everything but the menu bar, which stays
@@ -96,6 +97,9 @@ export class SheetLayer {
       return;
     }
     this.scaled = scaled;
+    const focused = document.activeElement;
+    const held = focused instanceof HTMLElement && this.open?.element.contains(focused) === true ? focused : null;
+    const ringed = held?.matches(":focus-visible") === true;
     for (const sheet of this.sheets) {
       if (placementFor(nameOf(sheet), true) === "page") {
         arrangePage(sheet.element, scaled);
@@ -107,6 +111,19 @@ export class SheetLayer {
       sheet.element.style.top = "";
     }
     this.place();
+    if (held !== null) {
+      this.holdFocus(held, ringed);
+    }
+  }
+
+  // A control that is moved into a page's bar or out of it loses the keyboard, and so does one that the new placement
+  // does not show, as Back and Close replace each other.
+  private holdFocus(held: HTMLElement, ringed: boolean): void {
+    if (held.getClientRects().length === 0) {
+      this.focusOpen();
+    } else if (document.activeElement !== held) {
+      held.focus({ focusVisible: ringed, preventScroll: true } as FocusOptions);
+    }
   }
 
   private placeAll(): void {
@@ -140,7 +157,13 @@ export class SheetLayer {
   // The keyboard goes back to the open sheet, if the sheet has taken it: to its own button, or to its first enabled
   // one where that is disabled, since from the body the next Tab would leave the sheet.
   takeKeyboardBack(): void {
-    if (this.open === null || !this.tookKeyboard) {
+    if (this.tookKeyboard) {
+      this.focusOpen();
+    }
+  }
+
+  private focusOpen(): void {
+    if (this.open === null) {
       return;
     }
     this.open.focusDefault();

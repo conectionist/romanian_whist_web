@@ -71,8 +71,10 @@ test("a game in Romanian: New Game draws Romanian names, and the table, its prom
 
   // The rules, from the menu bar, in Romanian.
   await page.locator('[data-menu="rules"]').click();
-  await expect(sheet(page, "rules").locator(".sheet-title")).toHaveText("Regulile pe scurt");
-  await expect(sheet(page, "rules")).toContainText("26 de runde");
+  await expect(sheet(page, "rules").locator(".sheet-title")).toHaveText("Reguli");
+  await expect(sheet(page, "rules").getByRole("tabpanel")).toContainText("26 de runde");
+  await sheet(page, "rules").getByRole("tab", { name: "Regulile complete" }).click();
+  await expect(sheet(page, "rules").getByRole("tabpanel")).toContainText("Această estimare se numește pariu (sau licitație)");
   expect(problems).toEqual([]);
 });
 

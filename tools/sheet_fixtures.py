@@ -8,7 +8,8 @@ are not: tests/ScreenshotTool.cpp builds a table by hand and puts each sheet ove
 built by hand too, from its numbers (fullTable() and sheetTable() in tests/TableFixtures.h and
 ScreenshotTool.cpp, sheetRound(), sheetHistory(), sheetTrick() and the standings). A fixture is the
 look format of protocol/look/README.md, with `sheet`, the sheet the picture shows when it is not the
-round sheet or the end of the game, and `messages`, server messages applied after the state.
+round sheet or the end of the game, `rulesView`, the view of the rules that is chosen, and `messages`, server messages
+applied after the state.
 
 Run it again after changing a number here; the files it writes are committed.
 """
@@ -247,6 +248,7 @@ def main():
         {'type': 'game', 'seq': 1, 'game': 1, 'snapshot': None,
          'event': {'kind': 'gameOver', 'standings': final, 'winners': winners}}]))
     write('sheet-rules', fixture('sheet-rules.png', state(), sheet='rules'))
+    write('sheet-rules-full', fixture('sheet-rules-full.png', state(), sheet='rules', rulesView='full'))
     write('sheet-settings', fixture('sheet-settings.png', state(), sheet='settings'))
     write('sheet-history', fixture('sheet-history.png', state(history=history()), sheet='history'))
     # The history at every size of table, and with names of the longest length a player may have, which its columns are

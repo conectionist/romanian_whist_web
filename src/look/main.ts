@@ -42,6 +42,8 @@ interface Fixture {
   shot: { file: string; width: number; height: number; view: "window" | "table"; raised?: string; handOrder?: string[] };
   state: Record<string, unknown> | null;
   sheet?: "pause" | MenuSheet;
+  // The view of the rules that is chosen on its switch, when it is not the one the sheet opens on.
+  rulesView?: "full";
   // The page that is shown when there is no table: the main menu, or the language dialog, which has
   // nothing under it.
   page?: "menu" | "language";
@@ -172,6 +174,9 @@ async function main(): Promise<void> {
     const asked = fixture.sheet;
     ui = asked === undefined ? NOTHING_ASKED : { menu: asked === "pause" ? null : asked, pauseMenu: asked === "pause", joinCode: null, backAtTable: false, dismissedRound: null };
     drawSheet();
+    if (fixture.rulesView !== undefined) {
+      sheets.layer.element.querySelector<HTMLElement>(`.switch-tab[data-view="${fixture.rulesView}"]`)?.click();
+    }
     notices.set("restart", fixture.restarting === undefined ? null : restartingText(fixture.restarting, BANNER_NOW, currentLanguage()), { kind: "restart" });
     bannerRoom.update();
     menuPage.show(fixture.page === "menu");
@@ -190,6 +195,11 @@ async function main(): Promise<void> {
     tick: (now: number) => scene.updateCountdown(now),
     // Your card goes to the felt before the server has said it was played.
     playOwn: (card: string) => scene.playOwn(card as Card, false),
+    // Another sheet from the menus over the table, or none.
+    openMenu: (menu: MenuSheet | null) => {
+      ui = { ...ui, menu };
+      drawSheet();
+    },
   };
 
   // So a test can tell the nodes a second state reuses from the ones it makes.

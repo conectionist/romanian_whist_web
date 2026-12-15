@@ -1203,26 +1203,6 @@
       "translation": "Fără atu"
     },
     {
-      "context": "rulessheet",
-      "source": "Rules at a glance",
-      "translation": "Regulile pe scurt"
-    },
-    {
-      "context": "rulessheet",
-      "source": "In a Forehead round you see everyone's card but your own while you bid.",
-      "translation": "Când se joacă Fruntea, vezi cartea fiecăruia, în afară de a ta, cât timp licitezi."
-    },
-    {
-      "context": "rulessheet",
-      "source": "In a Hidden round nobody sees their card until the bidding is done.",
-      "translation": "Când se joacă Neveul, nimeni nu își vede cartea până la sfârșitul licitației."
-    },
-    {
-      "context": "rulessheet",
-      "source": "Follow suit if you can, otherwise trump if you can. You never have to overtrump.",
-      "translation": "Pui din culoarea de jos dacă poți, altfel pui atu dacă poți. Nu ești obligat să pui un atu mai mare."
-    },
-    {
       "context": "WindowMenus",
       "source": "Exit",
       "translation": "Ieșire"

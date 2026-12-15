@@ -261,7 +261,7 @@ for (const [width, height] of [
       await sayingInView(game, "Two players cannot both be called Dan.");
       await expect(game.locator('[data-action="deal"]')).toBeDisabled();
 
-      // A full-width A is another letter to the page and the same name to the server, which says so when Deal is tapped.
+      // A full-width A is another letter to the web app and the same name to the server, which says so when Deal is tapped.
       await game.locator('input[name="botName1"]').fill("Radu");
       await game.locator('input[name="humanName"]').fill("\uFF21na");
       await game.locator('input[name="botName0"]').fill("Ana");

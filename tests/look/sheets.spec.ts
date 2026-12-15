@@ -936,7 +936,7 @@ for (const [width, height] of [...SIZES, [568, 320]] as const) {
   });
 }
 
-// The desktop's dialog is as it was: the line stands over the buttons, with the room it has always had.
+// The desktop's dialog has no bar: the line stands over the buttons, and takes room there.
 test.describe("the line that says what is wrong in the dialog at 844 by 390 under a mouse", () => {
   test.use({ viewport: { width: 844, height: 390 }, hasTouch: false, isMobile: false });
 

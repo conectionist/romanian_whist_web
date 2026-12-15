@@ -71,7 +71,7 @@ export function shortNoteFor(model: TableModel): string | null {
     return t("bidstrip", "Not %1: the bids would add up to %2.", [prompt.forbidden, prompt.max]);
   }
   const bids = [model.betSum, prompt.max];
-  return prompt.max === 1 ? t("scoreboard", "Bids so far: %1 of %2 trick", bids) : t("scoreboard", "Bids so far: %1 of %2 tricks", bids);
+  return prompt.max === 1 ? t("roundpanel", "Bids so far: %1 of %2 trick", bids) : t("roundpanel", "Bids so far: %1 of %2 tricks", bids);
 }
 
 // The band the scaled table gives the strip, in its units: the strip is `w` wide from `x`, with its middle at

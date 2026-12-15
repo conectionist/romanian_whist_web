@@ -2,7 +2,7 @@ import { el } from "../dom/el";
 import { icon, type IconName } from "../dom/icons";
 import { t } from "../i18n/t";
 
-// The two buttons in the bottom-left corner, src/table/TableButtonItem.cpp, drawn as the desktop
+// The two buttons in the top-left corner, src/table/TableButtonItem.cpp, drawn as the desktop
 // draws them. A click on one asks for its sheet.
 
 function button(label: string, picture: IconName, name: string): HTMLButtonElement {

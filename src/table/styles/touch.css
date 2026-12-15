@@ -36,19 +36,37 @@ body,
     transform-origin: 768px 1024px;
   }
 
-  /* The corner buttons, their height made up to 44 pixels at the table's scale, upward, since they
+  /* The corner buttons, their height made up to 44 pixels at the table's scale, downward, since they
      stand on the window's edge. */
   .corner-buttons .btn::after {
     content: "";
     position: absolute;
-    inset: min(0px, calc(76px - 44px / var(--corner))) min(0px, calc((190px - 44px / var(--corner)) / 2)) 0;
+    inset: 0 min(0px, calc((190px - 44px / var(--corner)) / 2)) min(0px, calc(76px - 44px / var(--corner)));
   }
 
-  /* The corner panels at the table's scale have text five pixels high on a phone: they are drawn no
-     smaller than half, which a line of their text needs to be read. */
-  .trickpanel,
-  .score {
-    transform: scale(max(calc(var(--hud-scale) * var(--s)), 0.55));
+  /* The panels at the table's scale have text five pixels high on a phone: they are drawn no smaller
+     than half, which a line of their text needs to be read. */
+  .hud {
+    --hud-k: max(calc(var(--hud-scale) * var(--s)), 0.55);
+  }
+
+  /* A tab is made up to 44 pixels each way, away from its flat side: the panel or the window's edge stands
+     there. The insets are measured from inside its 1.5px border. */
+  .edge-tab::after {
+    content: "";
+    position: absolute;
+    top: min(0px, calc((var(--tab-h) - 3px - 44px / var(--hud-k)) / 2));
+    bottom: min(0px, calc((var(--tab-h) - 3px - 44px / var(--hud-k)) / 2));
+  }
+
+  .edge[data-edge="left"] .edge-tab::after {
+    left: 0;
+    right: min(0px, calc(var(--tab-w) - 1.5px - 44px / var(--hud-k)));
+  }
+
+  .edge[data-edge="right"] .edge-tab::after {
+    left: min(0px, calc(var(--tab-w) - 1.5px - 44px / var(--hud-k)));
+    right: 0;
   }
 
   .corner-buttons {
@@ -94,8 +112,8 @@ body,
   }
 }
 
-/* A phone held upright: a hint at the foot of the window, where the table, which is fitted to the
-   width, leaves room. It is no more than a hint, and takes no touch. */
+/* A phone held upright: a hint over the window, where the table, which is fitted to the width, leaves
+   room. It is no more than a hint, and takes a touch only on its button. */
 .rotate-hint {
   display: none;
 }
@@ -115,8 +133,10 @@ body,
     pointer-events: none;
   }
 
-  /* The bids below the table stand where the hint does on a small phone, and it waits until you have bid. */
-  .window:has(.bidstrip[data-form="below"]:not([hidden])) .rotate-hint {
-    display: none;
+  /* At a table it stands under the corner panels, which are drawn at half their size on a phone, and stays
+     while the bids are up. At the main menu it stays at the foot. */
+  .window:has(.hud:not([hidden])) .rotate-hint {
+    top: calc(var(--band, 0px) + 2 * var(--hud-inset) + 0.55 * var(--round-h));
+    bottom: auto;
   }
 }

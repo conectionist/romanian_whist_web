@@ -62,7 +62,7 @@ test.describe("with nothing moving", () => {
     for (const each of pages) {
       await expect(sheet(each, "lobby")).toHaveCount(0);
       await expect(each.locator(".seat:not([hidden])")).toHaveCount(4);
-      await expect(each.locator(".score-round")).toHaveText("Round 1 of 26");
+      await expect(each.locator(".rp-round")).toHaveText("Round 1 of 26");
       for (const name of ["Alice", "Bob", "Cleo"]) {
         await expect(seatOf(each, name)).toHaveCount(1);
       }
@@ -86,7 +86,7 @@ test.describe("with nothing moving", () => {
 
     for (const each of pages) {
       await expect(sheet(each, "round")).toHaveCount(0);
-      await expect(each.locator(".score-round")).toHaveText("Round 2 of 26");
+      await expect(each.locator(".rp-round")).toHaveText("Round 2 of 26");
     }
     expect(problems).toEqual([]);
     await bob.context.close();
@@ -203,7 +203,7 @@ test.describe("with nothing moving", () => {
     await lobby.locator('[data-action="start"]').click();
     await expect(lobby).toHaveCount(0);
     await expect(over).toHaveCount(0);
-    await expect(alice.locator(".score-round")).toHaveText(/^Round 1 of \d+$/);
+    await expect(alice.locator(".rp-round")).toHaveText(/^Round 1 of \d+$/);
     expect(problems).toEqual([]);
     await bob.context.close();
   });

@@ -3,7 +3,7 @@ import { answer, decide, waitForTurn } from "./support";
 
 async function table(page: Page) {
   return {
-    round: await page.locator(".score-round").textContent(),
+    round: await page.locator(".rp-round").textContent(),
     trick: await page.locator(".tp-title").textContent(),
     felt: await page.locator(".trick .card:not([hidden])").count(),
     hand: await page.locator(".hand .hcard:not([hidden])").count(),
@@ -37,7 +37,7 @@ test.describe("with nothing moving", () => {
     }
     await waitForTurn(page);
     // Every message of the bots' moves has been drawn: the table is where the desktop's picture is.
-    await expect(page.locator(".score-round")).toHaveText("Round 8 of 26");
+    await expect(page.locator(".rp-round")).toHaveText("Round 8 of 26");
 
     const before = await table(page);
     expect(before.round).toBe("Round 8 of 26");

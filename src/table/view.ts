@@ -47,8 +47,8 @@ export function woodTransform(wood: Wood): string {
   return `translate(${wood.cx - centre.x * k}px, ${wood.cy - centre.y * k}px) scale(${k})`;
 }
 
-// The room and the layers over it: the fitted table space, the corner panels pinned to the view,
-// and the bid strip over those. On the scaled table the corner panels and the bid strip are not used;
+// The room and the layers over it: the fitted table space, the panels pinned to the view, and the
+// bid strip over those. On the scaled table the panels and the bid strip are not used;
 // the stage holds the window's own units instead, scaled up whole.
 export class TableView {
   readonly root: HTMLElement;
@@ -56,7 +56,7 @@ export class TableView {
   readonly space: HTMLElement;
   // The bid strip, in the same space but over the corner panels.
   readonly top: HTMLElement;
-  // The corner panels: the view's own pixels, each scaled by --s.
+  // The corner and edge panels: the view's own pixels, each scaled by --s.
   readonly hud: HTMLElement;
   // The scaled table's layer: the window's own units, from 640 by 360 up, scaled by --scale.
   readonly stage: HTMLElement;
@@ -82,6 +82,12 @@ export class TableView {
 
   get scale(): number {
     return this.fit?.scale ?? 1;
+  }
+
+  // Where the desktop's table stands in the view, and the view's height in pixels: what the edge panels
+  // are placed by.
+  get placement(): { fit: Fit; height: number } | null {
+    return this.fit === null ? null : { fit: this.fit, height: this.root.clientHeight };
   }
 
   // Draws the desktop's table, or the scaled one for a window of this size and scale. The table's own

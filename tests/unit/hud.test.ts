@@ -6,7 +6,8 @@ import { decode } from "../../src/net/decode";
 import { modelOf, type TableModel } from "../../src/play/model";
 import { Store } from "../../src/play/store";
 import { trumpFor } from "../../src/table/scaledChrome";
-import { headerFor, rowsFor, tensionFor, tensionText, widestTensions } from "../../src/table/scoreboard";
+import { headerFor, tensionFor, tensionText, widestTensions } from "../../src/table/roundPanel";
+import { rowsFor } from "../../src/table/scoreboard";
 import { fieldsFor, plainFields, yourTurn } from "../../src/table/trickPanel";
 import { textOf } from "../../src/dom/runs";
 
@@ -25,7 +26,7 @@ function modelFor(name: string, change: (state: any) => void = () => undefined):
   return model;
 }
 
-describe("the scoreboard's header", () => {
+describe("the round panel's header", () => {
   it("says the round, the cards dealt and the round type", () => {
     expect(headerFor(modelFor("table-6-players"))).toEqual({
       round: "Round 10 of 32",

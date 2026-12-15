@@ -336,7 +336,8 @@ the fonts are not asked for again.
   go, Esc raises the pause menu or closes a sheet, and Alt+N, Alt+S, Alt+R and Alt+X are New Game,
   Settings, Rules and Exit. No key acts while a sheet holds the table, nor while the language dialog is
   over the page, nor in a text field. Tab reaches every control, the hand being one stop, and the
-  focus is always drawn.
+  focus is always drawn. The tabs at the table's edges fold the scores and hide the trick panel, by a click,
+  Enter or Space; a mouse press on one leaves the keyboard where it was, on the table.
 - **Screen readers.** Every picture of a card has a name ("Queen of spades", "Ana: Queen of hearts" for
   a face in a rack), and a card of the hand says on your turn whether it is playable, and is a pressed
   button while it is the pick, as a bid is; each name panel has a name too ("Ana, Taken/Bid: 1/2, to
@@ -348,14 +349,15 @@ the fonts are not asked for again.
   a tap anywhere else puts the pick down; a mouse plays at once, and a tap on a bid bids. A touch screen
   gets no double-tap zoom, no callout and no selection. Where the pointer is coarse the bid strip and
   the hand are drawn larger on a small window, so that a bid is 44 pixels from the next and a card of the
-  fan 32, and the corner panels are drawn no smaller than half; the look is the mouse's everywhere else.
+  fan 32, and the panels are drawn no smaller than half, with a tab or a corner button made up to 44 pixels
+  by invisible padding; the look is the mouse's everywhere else.
   Where the strip, so enlarged, does not fit between the trump's tray and your hand, it drops its question
   and keeps its bids, and the question is still its name for a screen reader; where the bids do not fit
   either, as on a phone held upright, they stand below the table. Nine bids take
   nearly a phone's whole width, so there they are drawn a little smaller and closer together than 44.
 - **Small windows.** The page works down to 740 by 360: the main menu draws smaller to fit, a sheet taller
   than the window scrolls and opens at its top, and the table is fitted as always. A phone held upright is
-  told to turn it, but not while its bids are up, which stand where the hint does on a small phone.
+  told to turn it by a hint over the table, under the corner panels, which stays while its bids are up.
 
 ## The Romanian
 

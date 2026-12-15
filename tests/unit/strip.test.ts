@@ -7,7 +7,8 @@ import { modelOf, type TableModel } from "../../src/play/model";
 import { Store } from "../../src/play/store";
 import { cubicBezier, easeOut } from "../../src/play/bezier";
 import { anchorOver, frameAt, keyframes, textFor } from "../../src/table/bidBubble";
-import { fieldsFor, offers } from "../../src/table/bidStrip";
+import { STRIP_BELOW_GAP, STRIP_SPARE, fieldsFor, fingerPitchFor, offers, stripFormFor, stripTopFor, type StripFacts } from "../../src/table/bidStrip";
+import { fitBox } from "../../src/table/space";
 
 const LOOK = join(dirname(fileURLToPath(import.meta.url)), "../../libs/romanian_whist_server/protocol/look");
 
@@ -78,6 +79,105 @@ describe("the bid strip", () => {
     const fields = { question: "", note: "", highest: 2, forbidden: 0 };
     expect([0, 1, 2].map((bet) => offers(fields, bet))).toEqual([false, true, true]);
     expect(offers({ ...fields, forbidden: null }, 0)).toBe(true);
+  });
+});
+
+// The strip's height with its question and without, in table units, and the room four players leave it: from the
+// tray's foot at 623.5 to the top of an unenlarged hand at 850.
+const HEIGHTS = { question: 135, bids: 84 };
+const facts = (strip: number, hand: number, seatCount = 4, heights = HEIGHTS): StripFacts => ({ seatCount, heights, strip, hand });
+
+describe("how far apart a finger's bids are drawn", () => {
+  it("is 44 pixels wherever all of them fit", () => {
+    expect(fingerPitchFor(9, 1280)).toBe(44);
+    expect(fingerPitchFor(9, 430)).toBe(44);
+    expect(fingerPitchFor(2, 320)).toBe(44);
+  });
+
+  it("is less on a phone, where nine bids leave air at both sides of them and of the strip", () => {
+    for (const width of [390, 375, 360, 320]) {
+      const pitch = fingerPitchFor(9, width);
+      expect(pitch).toBeLessThan(44);
+      // Nine bids of 44 units, eight gaps of 8 and 12 at each side, at pitch/52 pixels a unit, and 4 pixels a side.
+      expect((484 * pitch) / 52 + 8).toBeCloseTo(width, 9);
+    }
+    expect(fingerPitchFor(9, 390)).toBeCloseTo(41, 1);
+    expect(fingerPitchFor(9, 360)).toBeCloseTo(37.8, 1);
+  });
+});
+
+describe("the form of the desktop's strip", () => {
+  it("keeps its question under a mouse, where nothing is enlarged", () => {
+    expect(stripFormFor(facts(1, 1))).toBe("question");
+    expect(stripFormFor(facts(1, 1, 6))).toBe("question");
+  });
+
+  it("keeps its question where a finger's enlargement still leaves it room to spare", () => {
+    // About what a tablet of 1280 by 800 gives.
+    expect(stripFormFor(facts(1.43, 1))).toBe("question");
+  });
+
+  it("drops its question where the enlarged strip would be too tall for the room", () => {
+    // About a tablet of 820 by 1180: the strip is 273 with its question and 170 without, in a room of 226.5.
+    expect(stripFormFor(facts(2.02, 1))).toBe("bids");
+  });
+
+  it("asks for 12 table units to spare in all", () => {
+    expect(STRIP_SPARE).toBe(12);
+    const room = 850 - (512 + 223 / 2);
+    expect(stripFormFor(facts((room - STRIP_SPARE) / HEIGHTS.question, 1))).toBe("question");
+    expect(stripFormFor(facts((room - STRIP_SPARE + 0.1) / HEIGHTS.question, 1))).toBe("bids");
+    expect(stripFormFor(facts((room - STRIP_SPARE) / HEIGHTS.bids, 1, 4, { question: 500, bids: 84 }))).toBe("bids");
+    expect(stripFormFor(facts((room - STRIP_SPARE + 0.1) / HEIGHTS.bids, 1, 4, { question: 500, bids: 84 }))).toBe("below");
+  });
+
+  it("goes below the table where even the bids do not fit between the tray and the hand", () => {
+    // A phone held upright: the strip is drawn 4.45 times larger and the hand 2.1 times, which leaves 35.
+    expect(stripFormFor(facts(4.45, 2.1))).toBe("below");
+  });
+
+  it("has less room where a finger enlarges the hand, which grows up from the table's foot", () => {
+    // 135 drawn 1.5 times is 202.5: it fits under the hand that is not enlarged and not under one that is.
+    expect(stripFormFor(facts(1.5, 1))).toBe("question");
+    expect(stripFormFor(facts(1.5, 1.2))).toBe("bids");
+  });
+
+  it("has more room with five and six players, whose tray is smaller", () => {
+    // 223 tall at four players and 199 at six: the room is 226.5 and 238.5.
+    const strip = (226.5 - STRIP_SPARE + 0.1) / HEIGHTS.question;
+    expect(stripFormFor(facts(strip, 1, 4))).toBe("bids");
+    expect(stripFormFor(facts(strip, 1, 6))).toBe("question");
+  });
+
+  it("depends on the strip's height as measured, as a question that wraps to two lines is taller", () => {
+    expect(stripFormFor(facts(1.43, 1, 4, { question: 175, bids: 84 }))).toBe("bids");
+  });
+});
+
+describe("where the desktop's strip stands", () => {
+  it("is in the middle of the room between the tray and the hand, with or without its question", () => {
+    expect(stripTopFor("question", facts(1, 1))).toBeCloseTo((623.5 + 850) / 2 - 135 / 2, 9);
+    expect(stripTopFor("bids", facts(1, 1))).toBeCloseTo((623.5 + 850) / 2 - 84 / 2, 9);
+  });
+
+  it("is the same middle when the strip is enlarged, since it is enlarged about its middle", () => {
+    const strip = facts(1.4, 1);
+    expect(stripTopFor("question", strip) + 135 / 2).toBeCloseTo(stripTopFor("question", facts(1, 1)) + 135 / 2, 9);
+  });
+
+  it("follows the hand's top, which a finger moves up", () => {
+    const hand = 1.2;
+    expect(stripTopFor("bids", facts(1, hand)) + 84 / 2).toBeCloseTo((623.5 + 1024 - 174 * hand) / 2, 9);
+  });
+
+  it("is under the fit box's foot, with a gap, when the strip stands below the table", () => {
+    const strip = facts(4.45, 2.1);
+    const top = stripTopFor("below", strip);
+    // The strip drawn larger reaches up by as much as it reaches down, so its top edge is what stands the gap
+    // under the foot.
+    const drawnTop = top + 84 / 2 - (84 * 4.45) / 2;
+    expect(drawnTop).toBeCloseTo(fitBox.y + fitBox.h + STRIP_BELOW_GAP, 9);
+    expect(STRIP_BELOW_GAP).toBeGreaterThan(0);
   });
 });
 

@@ -79,22 +79,28 @@ export class TableTop {
   readonly element: HTMLElement;
   private readonly letters: HTMLElement;
   private readonly stack: HTMLElement;
+  private readonly logo: HTMLElement;
   private lines: string[] = [];
 
   constructor() {
     this.letters = el("div", { class: "medal-letters" });
     this.stack = el("div", { class: "medal-stack" }, ornament(false), this.letters, ornament(true));
-    const medal = el("div", { class: "medal" }, this.stack);
+    this.logo = el("div", { class: "medal" }, this.stack);
     this.element = el(
       "div",
       { class: "table-top" },
       el("div", { class: "wood" }),
       el("div", { class: "felt" }, el("div", { class: "felt-line" })),
-      medal,
+      this.logo,
     );
     this.element.style.setProperty("--wood-texture", `url("${woodUrl}")`);
     this.element.style.setProperty("--felt-texture", `url("${feltUrl}")`);
     this.setLines(logoLines());
+  }
+
+  // The scaled table draws the logo; the desktop's has the trump's tray in its place.
+  setLogoShown(shown: boolean): void {
+    this.logo.hidden = !shown;
   }
 
   // The logo is drawn this much of its size: 1 on the desktop's table, less on the scaled one, where the

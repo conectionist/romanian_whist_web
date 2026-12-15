@@ -219,39 +219,6 @@
   visibility: hidden;
 }
 
-.score-divider {
-  height: 1px;
-  margin: 8px 0;
-  background: var(--hud-rule);
-}
-
-.score-trump-label {
-  font-size: 19.8px;
-  line-height: var(--lh-body);
-  font-weight: 700;
-  letter-spacing: 0.24em;
-  margin-right: -0.24em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-
-.score-trump-card {
-  display: block;
-  width: calc(155px / 1.2);
-  height: calc(225px / 1.2);
-  margin: 8px auto 0;
-  border-radius: 10px;
-  box-shadow: 0 4px 12px var(--trump-shadow);
-}
-
-.score-trump-none {
-  margin-top: 8px;
-  font-family: var(--f-head);
-  font-size: 19.8px;
-  line-height: 1.1;
-  color: var(--cream);
-}
-
 /* ---- the corner buttons, src/table/TableButtonItem.cpp ---- */
 .btn {
   position: relative;

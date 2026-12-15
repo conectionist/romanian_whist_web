@@ -49,6 +49,7 @@ import "./table/styles/panel.css";
 import "./table/styles/rack.css";
 import "./table/styles/cards.css";
 import "./table/styles/hud.css";
+import "./table/styles/tray.css";
 import "./table/styles/strip.css";
 import "./table/styles/touch.css";
 import "./table/styles/scaled.css";

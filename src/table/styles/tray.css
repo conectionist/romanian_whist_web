@@ -1,0 +1,99 @@
+/* The trump's tray, src/table/TrumpTrayItem.cpp: the rim's wood round a dark floor, the trump on it, and a
+   sash across the corner. --k is how much the letters and the sash shrink with the cards at five or six
+   players; the frame, the air, the corners and the lines do not. */
+.trump-tray {
+  position: absolute;
+  border-radius: 9px;
+  background:
+    var(--wood-texture) center / 1020px 1020px no-repeat,
+    var(--wood-base);
+  box-shadow:
+    0 5px 16px var(--tray-shadow),
+    inset 0 0 0 1.4px var(--wood-dark);
+  pointer-events: none;
+}
+
+/* Sunk below the frame, which casts its shadow down on it. */
+.tray-floor {
+  position: absolute;
+  inset: 6px;
+  border: 1px solid var(--tray-line);
+  border-radius: 5px;
+  background: var(--tray-floor);
+  box-shadow: inset 0 1.5px 9px var(--tray-floor-shadow);
+}
+
+/* Cut in the floor and gilt: a dark lip over each stroke, a light one under it. The block is as wide as
+   the room the words have, which the script sets, and a little above the middle, clear of the sash. */
+.tray-words {
+  position: absolute;
+  left: 50%;
+  top: calc(50% - 18px * var(--k));
+  translate: calc(-50% + 1.1px * var(--k)) -50%;
+  font-family: var(--f-head);
+  font-size: calc(15.5px * var(--k));
+  line-height: 1.45;
+  letter-spacing: calc(2.2px * var(--k));
+  text-align: center;
+  text-transform: uppercase;
+  color: var(--tray-letters);
+  text-shadow:
+    0 calc(-0.7px * var(--k)) 0 var(--tray-letters-lip),
+    0 calc(0.7px * var(--k)) 0 var(--tray-letters-light);
+}
+
+/* The band runs up and to the right through a point 37 in from the corner along both sides, and the tray's
+   rounded edge cuts it off. Its shadow is cast straight down by a layer that is not turned. */
+.tray-sash {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 9px;
+}
+
+.sash-cast {
+  position: absolute;
+  inset: 0;
+  filter: drop-shadow(0 2px 6px var(--sash-shadow));
+}
+
+.sash-band {
+  position: absolute;
+  left: calc(100% - 37px * var(--k));
+  top: calc(100% - 37px * var(--k));
+  width: 600px;
+  height: calc(34px * var(--k));
+  translate: -50% -50%;
+  rotate: -45deg;
+  display: grid;
+  place-items: center;
+  background: var(--sash);
+}
+
+.sash-band::before,
+.sash-band::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: calc(1px * var(--k));
+  background: var(--gold);
+}
+
+.sash-band::before {
+  top: calc(2px * var(--k));
+}
+
+.sash-band::after {
+  bottom: calc(2px * var(--k));
+}
+
+.sash-word {
+  margin-right: calc(-5px * var(--k));
+  font-family: var(--f-head);
+  font-size: calc(18.5px * var(--k));
+  line-height: 1;
+  letter-spacing: calc(5px * var(--k));
+  text-transform: uppercase;
+  color: var(--cream);
+}

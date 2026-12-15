@@ -9,10 +9,11 @@ test("the page loads from the server, says hello, and shows the main menu over t
   await expect(page.locator("body")).toHaveAttribute("data-status", "at no table");
   expect(await page.evaluate(() => window.localStorage.getItem("whist.token"))).toMatch(/^[A-Za-z0-9_-]{22}$/);
 
-  // The room, the rim, the felt and the round logo under the menu page; no seats and no corner panels.
+  // The room, the rim and the felt under the menu page, with no logo and no tray until there is a game; no seats and no corner panels.
   await expect(page.locator(".wood")).toBeVisible();
   await expect(page.locator(".felt")).toBeVisible();
-  await expect(page.locator(".table-top .medal-letters div")).toHaveText(["Romanian", "Whist"]);
+  await expect(page.locator(".table-top .medal")).toBeHidden();
+  await expect(page.locator(".trump-tray")).toBeHidden();
   // The main menu: the plaque, New Game and Play online, and no Quit, which a page cannot do.
   await expect(page.locator(".menu-page")).toBeVisible();
   await expect(page.locator(".menu-page .medal-letters div")).toHaveText(["Romanian", "Whist"]);

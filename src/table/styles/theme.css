@@ -132,7 +132,20 @@ body {
   --panel-inner-line-hover: rgba(242, 211, 140, 0.6);
   --button-glow: rgba(242, 211, 140, 0.25);
   --hud-rule: rgba(201, 164, 92, 0.25);
-  --trump-shadow: rgba(0, 0, 0, 0.55);
+}
+
+:root {
+  /* The trump's tray, src/paint/Theme.cpp: a green darker than the felt, and the sash in the card backs'
+     burgundy. */
+  --tray-shadow: rgba(0, 0, 0, 0.65);
+  --tray-floor: #12281c;
+  --tray-floor-shadow: rgba(0, 0, 0, 0.8);
+  --tray-line: rgba(154, 122, 60, 0.9);
+  --tray-letters: #c4a260;
+  --tray-letters-lip: rgba(0, 0, 0, 0.78);
+  --tray-letters-light: rgba(150, 200, 160, 0.24);
+  --sash: #7a1c1c;
+  --sash-shadow: rgba(0, 0, 0, 0.6);
 }
 
 :root {

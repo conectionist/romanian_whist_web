@@ -9,8 +9,11 @@ import {
   marginX,
   minimumScale,
   playedCardHeight,
-  playedFromCentre,
   squareAround,
+  trickGap,
+  trumpTrayAir,
+  trumpTrayFrame,
+  trumpTraySize,
   z,
 } from "../../src/table/space";
 
@@ -48,8 +51,17 @@ describe("the table's space", () => {
     expect(playedCardHeight(6)).toBe(181.2);
   });
 
-  it("lays played cards against the round logo", () => {
-    expect(playedFromCentre).toBe(107.5);
+  it("makes the trump's tray the card with its air and its frame on every side", () => {
+    expect(trumpTrayAir).toBe(3);
+    expect(trumpTrayFrame).toBe(6);
+    expect(trumpTraySize(2)).toEqual({ w: 141 + 18, h: 205 + 18 });
+    expect(trumpTraySize(4)).toEqual({ w: 159, h: 223 });
+    expect(trumpTraySize(5)).toEqual({ w: 125 + 18, h: 181 + 18 });
+    expect(trumpTraySize(6)).toEqual({ w: 143, h: 199 });
+  });
+
+  it("keeps played cards 12 from the tray", () => {
+    expect(trickGap).toBe(12);
   });
 
   it("centres the bottom panel on the table", () => {
@@ -60,6 +72,9 @@ describe("the table's space", () => {
   it("stacks the rungs bottom to top", () => {
     const rungs = Object.values(z);
     expect([...rungs].sort((a, b) => a - b)).toEqual(rungs);
+    // The tray is over the racks and under the played cards, which fly over it.
+    expect(z.trumpTray).toBeGreaterThan(z.racks);
+    expect(z.trumpTray).toBeLessThan(z.playedCards);
     expect(z.flyingCard).toBeGreaterThan(z.hand);
     expect(z.flyingCard).toBeLessThan(z.humanPanel);
     expect(z.bidStrip).toBeGreaterThan(z.hud);

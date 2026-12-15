@@ -1,3 +1,5 @@
+import { sizeForHeight } from "./cardSize";
+
 // The table's own coordinates, and the only place their numbers are written: a fixed space of CSS
 // pixels that the view scales to the window. Ported from the desktop's src/table/TableSpace.h.
 
@@ -46,8 +48,19 @@ export const tableShadowBlur = 70;
 
 export const handCardHeight = 225;
 export const handTop = 850;
-// Every played card lies with its inner edge this far from the centre, touching the logo.
-export const playedFromCentre = logoDiameter / 2;
+
+// Your lead mark beside your played card: its middle this far left of the card's left edge. Below
+// the card there is no room for it before your hand.
+export const leadMarkBeside = 22;
+
+// The trump's tray in the middle of the felt: the trump at a played card's size, this much air round
+// it, and a wooden frame this wide.
+export const trumpTrayAir = 3;
+export const trumpTrayFrame = 6;
+
+// Each played card lies on the line to its seat as close to the centre as it can come and still keep
+// this far from the tray.
+export const trickGap = 12;
 
 // The spot a panel was tuned for, and every panel's size.
 export const panelSpot: Size = { w: 280, h: 118 };
@@ -64,8 +77,7 @@ export const hudInset = 8;
 export const hudScale = 1.2;
 export const buttonGap = 14;
 
-export const bidStripOrigin: Point = { x: 428, y: 486 };
-export const bidStripWidth = 680;
+export const bidStripWidth = 560;
 
 // The square a circle of this radius about the centre sits in.
 export function squareAround(radius: number): Rect {
@@ -89,10 +101,20 @@ export function playedCardHeight(seatCount: number): number {
   return seatCount <= 4 ? 205.2 : 181.2;
 }
 
+// The trump's tray, its frame included: a played card's size with the air and the frame on every
+// side.
+export function trumpTraySize(seatCount: number): Size {
+  const card = sizeForHeight(playedCardHeight(seatCount));
+  const margin = 2 * (trumpTrayAir + trumpTrayFrame);
+  return { w: card.w + margin, h: card.h + margin };
+}
+
 // The stacking order, bottom to top. The room is the view's background, under all of it.
 export const z = {
   table: 0,
   racks: 10,
+  // Over the racks, under the played cards, which fly over it on their way in and out.
+  trumpTray: 15,
   playedCards: 20,
   leadMark: 30,
   hand: 40,

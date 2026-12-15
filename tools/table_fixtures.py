@@ -1,29 +1,38 @@
 #!/usr/bin/env python3
-"""Write the page's look fixture for a table of two players, tests/look/fixtures/table-2-players.json.
+"""Write the web app's own look fixtures of a table, in tests/look/fixtures.
 
     python3 tools/table_fixtures.py
 
-The server's look fixtures have tables of 3 to 6 players, and the desktop's screenshot tool no table of
-two, so this one is the 3-player table with its third seat taken away: the same round, trick and hand,
-with Ana leading. The file it writes is committed.
+    table-2-players    the server's 3-player table with its third seat taken away: the same round, trick and
+                       hand, with Ana leading. The server's look fixtures have tables of 3 to 6 players.
+    table-bidding-8    the server's round of 8 a moment earlier: you bid last, with nine bids of which one is
+                       not allowed, and there is no trump.
+    table-trick-4,     the server's 4-player and 6-player tables with your card down too: a full trick, waiting to
+    table-trick-6      be cleared.
+
+The files it writes are committed.
 """
 
 import json
 import pathlib
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-SOURCE = ROOT / 'libs' / 'romanian_whist_server' / 'protocol' / 'look' / 'table-3-players.json'
+SERVER = ROOT / 'libs' / 'romanian_whist_server' / 'protocol' / 'look'
 OUT = ROOT / 'tests' / 'look' / 'fixtures'
 
 DROPPED = 2
+
+
+def source(name):
+    return json.loads((SERVER / f'{name}.json').read_text())
 
 
 def without_third(seats):
     return [seat for index, seat in enumerate(seats) if index != DROPPED]
 
 
-def main():
-    fixture = json.loads(SOURCE.read_text())
+def two_players():
+    fixture = source('table-3-players')
     state = fixture['state']
 
     state['table']['seats'] = without_third(state['table']['seats'])
@@ -43,10 +52,61 @@ def main():
     if state['lastTrick'] is not None:
         state['lastTrick']['cards'] = [played for played in state['lastTrick']['cards'] if played['seat'] != DROPPED]
 
-    fixture['shot'] = {'file': 'table-2-players.png', 'width': 1920, 'height': 1080, 'view': 'window'}
+    return fixture
+
+
+def bidding_8():
+    fixture = source('hand-8-cards')
+    state = fixture['state']
+    snapshot = state['snapshot']
+    bids = {1: 3, 2: 2, 3: 1}
+    tricks = snapshot['round']['tricks']
+    # The bid that would make them add up to the round's tricks.
+    forbidden = tricks - sum(bids.values())
+
+    snapshot['phase'] = 'betting'
+    snapshot['round']['trick'] = 0
+    snapshot['bets'] = {'placed': len(bids), 'sum': sum(bids.values())}
+    snapshot['forbiddenBet'] = forbidden
+    snapshot['table'] = {'cards': [], 'leadSuit': None, 'ledBy': snapshot['round']['leader']}
+    for index, seat in enumerate(snapshot['seats']):
+        seat['bet'] = bids.get(index)
+        seat['cards'] = tricks
+        seat['won'] = 0
+    state['prompt'] = {
+        'deadline': None, 'first': False, 'forbidden': forbidden, 'hand': snapshot['seats'][0]['hand'],
+        'id': 1, 'kind': 'bet', 'max': tricks, 'roundType': snapshot['round']['type'],
+    }
+    return fixture
+
+
+def full_trick(name):
+    fixture = source(name)
+    state = fixture['state']
+    snapshot = state['snapshot']
+    card = state['prompt']['hand'][state['prompt']['legal'][0]]
+
+    snapshot['table']['cards'].append({'card': card, 'seat': 0, 'winning': False})
+    you = snapshot['seats'][0]
+    you['hand'] = [held for held in you['hand'] if held != card]
+    you['cards'] = len(you['hand'])
+    snapshot['active'] = None
+    state['prompt'] = None
+    return fixture
+
+
+def write(name, fixture):
+    fixture['shot'] = {'file': f'{name}.png', 'width': 1920, 'height': 1080, 'view': 'window'}
     OUT.mkdir(parents=True, exist_ok=True)
-    (OUT / 'table-2-players.json').write_text(json.dumps(fixture, indent=2, sort_keys=True) + '\n')
-    print('wrote table-2-players.json')
+    (OUT / f'{name}.json').write_text(json.dumps(fixture, indent=2, sort_keys=True) + '\n')
+    print(f'wrote {name}.json')
+
+
+def main():
+    write('table-2-players', two_players())
+    write('table-bidding-8', bidding_8())
+    write('table-trick-4', full_trick('table-4-players'))
+    write('table-trick-6', full_trick('table-6-players'))
 
 
 if __name__ == '__main__':

@@ -1,5 +1,6 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { sheet } from "./online";
+import { questionOf, tapCard, taken } from "./support";
 
 // A card's picture, under the name the build gave it, and which card it is of.
 const CARD = /\/assets\/([2-9TJQKA][CDHS])-[\w-]+\.webp$/;
@@ -81,25 +82,45 @@ test.describe("on the scaled table", () => {
       }
     });
     const drawn = (selector: string) =>
-      page.locator(selector).evaluate((picture) => (picture as HTMLImageElement).complete && (picture as HTMLImageElement).naturalWidth > 0);
+      page.locator(selector).evaluateAll((pictures) => pictures.length > 0 && pictures.every((picture) => (picture as HTMLImageElement).complete && (picture as HTMLImageElement).naturalWidth > 0));
 
     await page.goto("/?solo=3&seed=7&speed=4&wait=1");
-    await page.locator(".bidstrip:not([hidden]) .opt:not(:disabled):not([hidden])").first().waitFor();
-    // The scores' sheet has a trump card of its own, which is taken out of the document when the sheet closes.
-    await page.locator('.stage [data-round-button="scores"]').tap();
-    await expect(sheet(page, "scores")).toBeVisible();
-    await expect(sheet(page, "scores").locator(".score-trump-card")).toHaveAttribute("src", CARD);
-    await sheet(page, "scores").locator('[data-action="close"]').tap();
+    const bids = page.locator(".bidstrip:not([hidden]) .opt:not(:disabled):not([hidden])");
+    await bids.first().waitFor();
+    // The first round deals one card each: a bid and a card play it, and its trick is the last one when the next round starts.
+    const before = await questionOf(page);
+    await bids.first().tap();
+    await taken(page, before);
+    const card = page.locator(".hand .hcard.playable").first();
+    await card.waitFor();
+    for (let tries = 0; tries < 20; tries++) {
+      await tapCard(page, card, 3000);
+      if (await card.evaluate((node) => node.classList.contains("selected"))) {
+        await tapCard(page, card, 3000);
+        break;
+      }
+      await page.waitForTimeout(50);
+    }
+    await sheet(page, "round").locator('[data-action="continue"]:not(:disabled)').tap();
+    await bids.first().waitFor();
+
+    // The last trick's sheet has pictures of its own, asked for while it is open and failing after it has closed.
+    await page.locator('.stage [data-round-button="last-trick"]').tap();
+    await expect(sheet(page, "last-trick")).toBeVisible();
+    await expect(sheet(page, "last-trick").locator(".mini-face")).toHaveCount(3);
+    await expect(sheet(page, "last-trick").locator(".mini-face").first()).toHaveAttribute("src", CARD);
+    expect(await drawn(".sheet:not([hidden]) .mini-face")).toBe(false);
+    await sheet(page, "last-trick").locator('[data-action="close"]').tap();
     await expect(page.locator(".sheet:not([hidden])")).toHaveCount(0);
 
     holding = false;
     await Promise.all(held.map((route) => route.abort("connectionreset")));
-    // The table's own trump card is asked for again, and so is the one the closed sheet keeps.
+    // The table's own trump card is asked for again, and so are the cards the closed sheet keeps.
     await expect.poll(() => drawn(".stage .trump-card"), { timeout: 10_000 }).toBe(true);
 
-    await page.locator('.stage [data-round-button="scores"]').tap();
-    await expect(sheet(page, "scores")).toBeVisible();
-    await expect.poll(() => drawn(".sheet:not([hidden]) .score-trump-card"), { timeout: 5000 }).toBe(true);
+    await page.locator('.stage [data-round-button="last-trick"]').tap();
+    await expect(sheet(page, "last-trick")).toBeVisible();
+    await expect.poll(() => drawn(".sheet:not([hidden]) .mini-face"), { timeout: 5000 }).toBe(true);
   });
 });
 

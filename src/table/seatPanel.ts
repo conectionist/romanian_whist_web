@@ -17,17 +17,15 @@ export interface Pill {
   state: PillState;
 }
 
-// What a seat's pill says. While anyone has still to bid, a bid is shown and not judged: nobody
-// has taken a trick, so "on target" would be a claim about nothing.
+// What a seat's pill says: "1/2", taken over bid, in every language, or "?/?" before a bid. While anyone has
+// still to bid, a bid is shown and not judged: nobody has taken a trick, so "on target" would be a claim about
+// nothing.
 export function pillFor(seat: SeatView, active: boolean, biddingOpen: boolean): Pill {
   if (!seat.hasBet) {
-    return {
-      text: active && biddingOpen ? t("SeatItem", "Bidding…") : t("SeatItem", "No bid yet"),
-      state: "neutral",
-    };
+    return { text: active && biddingOpen ? t("SeatItem", "Bidding…") : "?/?", state: "neutral" };
   }
-  // Tricks taken first, then the bid, as the label says.
-  const text = t("SeatItem", "Taken/Bid: %1/%2", [seat.tricksWon, seat.bet]);
+  // Tricks taken first, then the bid.
+  const text = `${seat.tricksWon}/${seat.bet}`;
   if (biddingOpen) {
     return { text, state: "neutral" };
   }
@@ -35,6 +33,14 @@ export function pillFor(seat: SeatView, active: boolean, biddingOpen: boolean): 
     return { text, state: "good" };
   }
   return { text, state: seat.tricksWon < seat.bet ? "warn" : "bad" };
+}
+
+// The pill in words, which a screen reader is given in its place: "1/2" alone says nothing aloud.
+export function pillWordsFor(seat: SeatView, active: boolean, biddingOpen: boolean): string {
+  if (!seat.hasBet) {
+    return active && biddingOpen ? t("SeatItem", "Bidding…") : t("SeatItem", "No bid yet");
+  }
+  return t("SeatItem", "Taken/Bid: %1/%2", [seat.tricksWon, seat.bet]);
 }
 
 // What a flat plate says in place of the pill: the taken and the bid with no words, and a word for no bid or
@@ -177,7 +183,7 @@ export class SeatPanel {
     this.badge.title = this.badge.hidden ? "" : presenceText(seat.presence, seat.gender);
     this.paintPresence();
 
-    setAttr(this.element, "aria-label", seatLabelFor(seat, { active: state.active, human: state.human, pill: pill.text }));
+    setAttr(this.element, "aria-label", seatLabelFor(seat, { active: state.active, human: state.human, pill: pillWordsFor(seat, state.active, state.biddingOpen) }));
     this.element.classList.toggle("active", state.active);
     this.element.dataset.seat = String(seat.seat);
     this.element.hidden = false;

@@ -81,7 +81,7 @@ test("every picture of a card is named: the felt, the trump, a rack in a Forehea
   await expect(page.locator("body")).toHaveAttribute("data-status", "at a table");
   await waitForTurn(page);
   const named = /^(\d+|Jack|Queen|King|Ace) of (spades|hearts|diamonds|clubs)$/;
-  // A Forehead round shows the other players' cards, each named, and the trump is named beside its label.
+  // A Forehead round shows the other players' cards, each named, and the tray names the trump.
   const faces = await page.locator(".rack-card.face img").evaluateAll((pictures) => pictures.map((picture) => picture.getAttribute("alt")));
   expect(faces).toHaveLength(2);
   // Each says whose it is.
@@ -90,7 +90,12 @@ test("every picture of a card is named: the felt, the trump, a rack in a Forehea
     expect(alt).toMatch(/^\w+: /);
     expect((alt ?? "").replace(/^\w+: /, "")).toMatch(named);
   }
-  expect(await page.locator(".score-trump-card").getAttribute("alt")).toMatch(named);
+  // The tray is one picture with one name: the trump's, and not its card and its sash apart.
+  const tray = page.locator(".trump-tray");
+  await expect(tray).toHaveAttribute("role", "img");
+  const trumpName = (await tray.getAttribute("aria-label")) ?? "";
+  expect(trumpName).toMatch(/^Trump: /);
+  expect(trumpName.replace(/^Trump: /, "")).toMatch(named);
 
   // The round played to its held sheet, where the felt still shows the trick.
   await playFirstRound(page);
@@ -114,7 +119,9 @@ test("every picture of a card is named in Romanian as the owner chose, with a ca
   await expect(page.locator("body")).toHaveAttribute("data-status", "at a table");
   await waitForTurn(page);
   const named = /^(Doi|Trei|Patru|Cinci|Șase|Șapte|Opt|Nouă|Zece|Valet|Damă|Popă|As) de (inimă neagră|inimă roșie|romb|treflă)$/;
-  expect(await page.locator(".score-trump-card").getAttribute("alt")).toMatch(named);
+  const trumpName = (await page.locator(".trump-tray").getAttribute("aria-label")) ?? "";
+  expect(trumpName).toMatch(/^Atu: /);
+  expect(trumpName.replace(/^Atu: /, "")).toMatch(named);
   const faces = await page.locator(".rack-card.face img").evaluateAll((pictures) => pictures.map((picture) => picture.getAttribute("alt")));
   expect(faces).toHaveLength(2);
   for (const alt of faces) {

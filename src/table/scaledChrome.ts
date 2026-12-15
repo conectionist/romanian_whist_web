@@ -3,6 +3,7 @@ import { el, setAttr, setSrc, setText, stamp } from "../dom/el";
 import { icon } from "../dom/icons";
 import { renderRuns, renderSuited, textOf, type Line } from "../dom/runs";
 import { t } from "../i18n/t";
+import type { Card } from "../net/protocol";
 import type { TableModel } from "../play/model";
 import { cardNameFor } from "./cardNames";
 import { fullscreenButton, type SmallNotice } from "./fullscreen";
@@ -10,7 +11,7 @@ import { COLUMN_GAP, PANEL_Y, TRUMP_LABEL, TRUMP_LEAST, type Note, type PageLayo
 import { SIDE_RUN } from "./geometry/scaled";
 import { DASH } from "./hudText";
 import { roundText } from "./roundText";
-import { rowsFor, tensionFor, trumpFor } from "./scoreboard";
+import { rowsFor, tensionFor } from "./scoreboard";
 import { fieldsFor as trickFields } from "./trickPanel";
 import { z } from "./space";
 
@@ -25,6 +26,21 @@ export interface ChromeActions {
   scores(): void;
   // The notice about a small table was put away.
   dismissNotice(): void;
+}
+
+export interface Trump {
+  card: Card | null;
+  // Said where there is no card to show.
+  name: string;
+}
+
+// Named rather than left blank: the eight-card round having no trump is a rule of the game, and an
+// empty space says the client forgot. With a card there are no words, since its face says the suit.
+export function trumpFor(model: TableModel): Trump {
+  if (model.trump === null) {
+    return { card: null, name: t("scoreboard", "None this round") };
+  }
+  return { card: model.trump, name: "" };
 }
 
 function roundButton(name: string, label: string, picture: Parameters<typeof icon>[0]): HTMLButtonElement {

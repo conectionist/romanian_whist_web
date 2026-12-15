@@ -1,6 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import { setLanguage } from "../../src/i18n/language";
 import type { SeatView } from "../../src/play/model";
-import { countdownFor, nameLineFor, pillFor } from "../../src/table/seatPanel";
+import { countdownFor, nameLineFor, pillFor, pillWordsFor, shortPillFor } from "../../src/table/seatPanel";
+
+afterEach(() => setLanguage("en"));
 
 function seat(overrides: Partial<SeatView> = {}): SeatView {
   return {
@@ -27,25 +30,25 @@ function seat(overrides: Partial<SeatView> = {}): SeatView {
 }
 
 describe("the pill", () => {
-  it("says no bid yet for a seat that has not bid", () => {
-    expect(pillFor(seat(), false, true)).toEqual({ text: "No bid yet", state: "neutral" });
+  it("says ?/? for a seat that has not bid", () => {
+    expect(pillFor(seat(), false, true)).toEqual({ text: "?/?", state: "neutral" });
   });
 
   it("says Bidding… only for the seat to bid while bids are still coming in", () => {
     expect(pillFor(seat(), true, true)).toEqual({ text: "Bidding…", state: "neutral" });
-    expect(pillFor(seat(), true, false)).toEqual({ text: "No bid yet", state: "neutral" });
+    expect(pillFor(seat(), true, false)).toEqual({ text: "?/?", state: "neutral" });
   });
 
   it("shows tricks taken first, then the bid, and judges nothing while bids are coming in", () => {
     expect(pillFor(seat({ hasBet: true, bet: 2, tricksWon: 0 }), false, true)).toEqual({
-      text: "Taken/Bid: 0/2",
+      text: "0/2",
       state: "neutral",
     });
   });
 
   it("colours a pill once every seat has bid: on target, owing, over", () => {
     expect(pillFor(seat({ hasBet: true, bet: 1, tricksWon: 1 }), false, false)).toEqual({
-      text: "Taken/Bid: 1/1",
+      text: "1/1",
       state: "good",
     });
     expect(pillFor(seat({ hasBet: true, bet: 2, tricksWon: 1 }), false, false).state).toBe("warn");
@@ -53,7 +56,40 @@ describe("the pill", () => {
   });
 
   it("tells a bid of zero from no bid", () => {
-    expect(pillFor(seat({ hasBet: true, bet: 0 }), false, false).text).toBe("Taken/Bid: 0/0");
+    expect(pillFor(seat({ hasBet: true, bet: 0 }), false, false).text).toBe("0/0");
+  });
+
+  it("is the numbers alone in every language, and the question mark pair too", () => {
+    setLanguage("ro");
+    expect(pillFor(seat({ hasBet: true, bet: 2, tricksWon: 1 }), false, false).text).toBe("1/2");
+    expect(pillFor(seat(), false, true).text).toBe("?/?");
+    expect(pillFor(seat(), true, true).text).toBe("Licitează…");
+  });
+
+  it("is what a plate shows for a bid, and the plate keeps its own words for no bid", () => {
+    const bid = seat({ hasBet: true, bet: 2, tricksWon: 1 });
+    expect(shortPillFor(bid, false, false)).toBe(pillFor(bid, false, false).text);
+    expect(shortPillFor(seat(), false, true)).toBe("No bid");
+  });
+});
+
+describe("the pill in words, which a screen reader is given", () => {
+  it("keeps the words the pill had, since 1/2 says nothing aloud", () => {
+    expect(pillWordsFor(seat({ hasBet: true, bet: 2, tricksWon: 1 }), false, false)).toBe("Taken/Bid: 1/2");
+    expect(pillWordsFor(seat({ hasBet: true, bet: 0, tricksWon: 0 }), false, true)).toBe("Taken/Bid: 0/0");
+    expect(pillWordsFor(seat(), false, true)).toBe("No bid yet");
+  });
+
+  it("says Bidding… for the seat to bid while bids are coming in", () => {
+    expect(pillWordsFor(seat(), true, true)).toBe("Bidding…");
+    expect(pillWordsFor(seat(), true, false)).toBe("No bid yet");
+  });
+
+  it("is said in Romanian", () => {
+    setLanguage("ro");
+    expect(pillWordsFor(seat({ hasBet: true, bet: 2, tricksWon: 1 }), false, false)).toBe("Făcut/Lic.: 1/2");
+    expect(pillWordsFor(seat(), false, true)).toBe("Fără licitație");
+    expect(pillWordsFor(seat(), true, true)).toBe("Licitează…");
   });
 });
 

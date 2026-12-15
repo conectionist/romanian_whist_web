@@ -1,15 +1,12 @@
-import { cardUrl } from "../assets/assets";
-import { el, setAttr, setSrc, setText, stamp } from "../dom/el";
+import { el, setAttr, setText, stamp } from "../dom/el";
 import { renderRuns, textOf, type Line } from "../dom/runs";
 import { t } from "../i18n/t";
-import type { Card } from "../net/protocol";
 import type { TableModel } from "../play/model";
-import { cardNameFor } from "./cardNames";
 import { DASH } from "./hudText";
 import { isCalledOut, roundText, roundTypeText } from "./roundText";
 
 // The scoreboard, src/table/ScoreboardItem.cpp: the round, the cards dealt and the round type, how
-// the bids stand, a row for each player in bidding order, and the trump.
+// the bids stand, and a row for each player in bidding order.
 
 export interface Header {
   round: string;
@@ -188,30 +185,14 @@ export function headingRun(): string {
   return t("scoreboard", "Run");
 }
 
-export interface Trump {
-  card: Card | null;
-  // Said where there is no card to show.
-  name: string;
-}
-
-// Named rather than left blank: the eight-card round having no trump is a rule of the game, and an
-// empty space says the client forgot. With a card there are no words, since its face says the suit.
-export function trumpFor(model: TableModel): Trump {
-  if (model.trump === null) {
-    return { card: null, name: t("scoreboard", "None this round") };
-  }
-  return { card: model.trump, name: "" };
-}
-
 export interface Shown {
   header: Header;
   tension: Line;
   rows: Row[];
-  trump: Trump;
 }
 
 export function shownFor(model: TableModel): Shown {
-  return { header: headerFor(model), tension: tensionFor(model), rows: rowsFor(model), trump: trumpFor(model) };
+  return { header: headerFor(model), tension: tensionFor(model), rows: rowsFor(model) };
 }
 
 interface RowCells {
@@ -256,11 +237,7 @@ export class Scoreboard {
   private readonly grid = el("div", { class: "score-grid" });
   private readonly sizerRow: HTMLElement[];
   private readonly rows: RowCells[] = [];
-  private readonly trumpLabel = el("div", { class: "score-trump-label" });
-  private readonly trumpCard = el("img", { class: "score-trump-card", attrs: { alt: "", draggable: "false" } });
-  private readonly trumpNone = el("div", { class: "score-trump-none" });
   private lastTension = "";
-  private lastTrump: Card | null | undefined;
 
   constructor() {
     const heads = [headingPlayer(), headingBid(), headingTaken(), headingPoints(), headingRun()].map((text, column) =>
@@ -282,13 +259,8 @@ export class Scoreboard {
       this.tension,
       this.sizers,
       this.grid,
-      el("div", { class: "score-divider" }),
-      this.trumpLabel,
-      this.trumpCard,
-      this.trumpNone,
     );
     stamp(this.element);
-    this.trumpLabel.textContent = t("scoreboard", "Trump");
     this.measureSizers();
   }
 
@@ -361,14 +333,5 @@ export class Scoreboard {
         cell.hidden = true;
       }
     }
-
-    if (shown.trump.card !== this.lastTrump) {
-      this.lastTrump = shown.trump.card;
-      this.trumpCard.hidden = shown.trump.card === null;
-      this.trumpNone.hidden = shown.trump.card !== null;
-      setSrc(this.trumpCard, shown.trump.card === null ? null : cardUrl(shown.trump.card));
-      this.trumpCard.alt = shown.trump.card === null ? "" : cardNameFor(shown.trump.card);
-    }
-    setText(this.trumpNone, shown.trump.name);
   }
 }

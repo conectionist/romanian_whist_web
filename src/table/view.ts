@@ -64,6 +64,7 @@ export class TableView {
   private fit: Fit | null = null;
   private layout: ViewLayout = { kind: "desktop" };
   private readonly observer: ResizeObserver;
+  private refitted: () => void = () => undefined;
 
   constructor(parent: HTMLElement) {
     this.space = el("div", { class: "space" });
@@ -115,6 +116,12 @@ export class TableView {
     return into;
   }
 
+  // Told when the desktop's table is fitted to the view again, as every resize does. A resize that keeps
+  // the desktop's table is said by nothing else.
+  onRefit(handler: () => void): void {
+    this.refitted = handler;
+  }
+
   // Fits the table to the view as it is now.
   refit(): void {
     if (this.layout.kind === "scaled") {
@@ -129,6 +136,7 @@ export class TableView {
     this.space.style.transform = transform;
     this.top.style.transform = transform;
     this.root.style.setProperty("--s", String(next.scale));
+    this.refitted();
   }
 
   dispose(): void {

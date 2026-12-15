@@ -21,6 +21,7 @@ import { SeatPanel, countdownFor } from "./seatPanel";
 import { TableTop } from "./tableTop";
 import { TrickView } from "./trick";
 import { TrickPanel } from "./trickPanel";
+import { TrumpTray } from "./trumpTray";
 import type { TableView, ViewLayout } from "./view";
 
 export interface SceneOptions {
@@ -60,6 +61,7 @@ export class TableScene {
   readonly top = new TableTop();
   readonly hand = new HandView();
   readonly bidStrip = new BidStrip();
+  private readonly tray = new TrumpTray();
   private readonly panels: SeatPanel[] = [];
   private readonly racks: RackView[] = [];
   private readonly bubbles: BidBubble[] = [];
@@ -84,9 +86,14 @@ export class TableScene {
     readonly view: TableView,
     private readonly options: SceneOptions = { pace: () => "off" },
   ) {
-    view.space.append(this.top.element, this.trick.element, this.leadMark.element, this.hand.element);
+    view.space.append(this.top.element, this.tray.element, this.trick.element, this.leadMark.element, this.hand.element);
     view.hud.append(this.trickPanel.element, this.scoreboard.element, this.buttons.element);
     view.top.append(this.bidStrip.element);
+    // The scene starts as the desktop's table, and mount() only runs for a change of layout: the logo is the
+    // scaled table's, and the strip is already the desktop's.
+    this.top.setLogoShown(false);
+    // A resize that keeps the desktop's table changes the strip's room and is told by the view alone.
+    view.onRefit(() => this.fitStrip(this.last));
     this.buttons.onHistory(() => this.handlers.history());
     this.buttons.onLastTrick(() => this.handlers.lastTrick());
     this.chrome = new ScaledChrome({
@@ -128,14 +135,17 @@ export class TableScene {
     const { space, stage, top } = this.view;
     if (this.layout.kind === "desktop") {
       this.trick.element.style.transform = "";
+      this.top.setLogoShown(false);
       this.top.setLogoScale(1);
-      space.append(this.top.element, this.trick.element, this.leadMark.element, this.hand.element);
+      space.append(this.top.element, this.tray.element, this.trick.element, this.leadMark.element, this.hand.element);
       this.racks.forEach((rack, seat) => space.append(rack.element, this.panels[seat].element, this.bubbles[seat].element));
       top.append(this.bidStrip.element);
       this.hand.setFan(null);
       this.bidStrip.place(null);
       return;
     }
+    this.top.setLogoShown(true);
+    this.tray.hide();
     this.trick.element.append(this.leadMark.element);
     stage.append(this.trick.element, this.hand.element, ...this.panels.map((panel) => panel.element), ...this.bubbles.map((bubble) => bubble.element), this.bidStrip.element);
     stage.append(...this.chrome.elements);
@@ -233,6 +243,7 @@ export class TableScene {
     }
     if (model === null) {
       this.ensureSeats(0);
+      this.tray.hide();
       this.trick.clear();
       this.leadMark.set(null);
       this.hand.element.hidden = true;
@@ -245,6 +256,11 @@ export class TableScene {
 
     const seatCount = model.seats.length;
     this.ensureSeats(seatCount);
+    if (scaledTable === null) {
+      this.tray.update(seatCount, model.trump);
+    } else {
+      this.tray.hide();
+    }
     const arrangement = scaledTable === null ? desktopArrangement(seatCount, model.humanSeat) : scaledArrangement(scaledTable, seatCount, model.humanSeat);
     this.arrangement = arrangement;
 
@@ -304,12 +320,21 @@ export class TableScene {
     // And the strip, while you are asked for a bid.
     this.bidStrip.update(model);
     this.fitChrome(model, scaledTable);
+    this.fitStrip(model);
 
     // Bids said out loud, never waited for.
     this.announceBids(last, model, arrangement, animate && animates(this.options.pace()));
     this.last = model;
 
     await flights;
+  }
+
+  // The desktop's bid strip, in the form its room allows. The room is what the tray, your hand and the
+  // window's size leave, and the stylesheet decides how much the strip and the hand are enlarged.
+  private fitStrip(model: TableModel | null): void {
+    if (model !== null && this.layout.kind === "desktop") {
+      this.bidStrip.fit(model.seats.length, this.hand.drawnScale().scale);
+    }
   }
 
   // The scaled table's controls and bid strip, placed for the table as it stands. The strip drops its note

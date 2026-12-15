@@ -134,7 +134,7 @@ test.describe("New Game", () => {
     const game = sheet(page, "new-game");
     await unfold(game, "more");
     await game.getByLabel("I'm watching").check();
-    // A watched game rests for five seconds on each round it waits after.
+    // With the wait on, a watched game stops after each round until Continue is pressed.
     await game.getByLabel("Wait for me after each round").uncheck();
     await game.locator('input[name="opponents"]').fill("2");
     await game.locator('input[name="botName0"]').fill("Ana");

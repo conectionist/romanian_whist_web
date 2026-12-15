@@ -146,8 +146,26 @@ describe("the summary line", () => {
     expect([2, 3, 4, 5, 6].map((bots) => estimatedMinutes(watched(bots, { botSpeed })))).toEqual(minutes);
   });
 
+  // 8-1-8 plays its rounds of eight twice, so it has more tricks in the same number of rounds.
+  it.each([
+    [0, [6, 9, 11, 14, 17]],
+    [1, [5, 6, 8, 11, 13]],
+    [2, [3, 4, 6, 7, 9]],
+    [3, [2, 2, 3, 4, 4]],
+    [4, [0, 0, 0, 0, 0]],
+  ])("estimates a watched 8-1-8 game of two to six at speed %i by its own tricks", (botSpeed, minutes) => {
+    expect([2, 3, 4, 5, 6].map((bots) => estimatedMinutes(watched(bots, { structure: "8-1-8", botSpeed })))).toEqual(minutes);
+  });
+
+  it("takes more off a played 8-1-8 game at a faster speed, and the same time at the default", () => {
+    const five = { bots: watched(5).bots };
+    expect(estimatedMinutes(setup({ ...five, botSpeed: 4 }))).toBe(38);
+    expect(estimatedMinutes(setup({ ...five, structure: "8-1-8", botSpeed: 4 }))).toBe(35);
+    expect(estimatedMinutes(setup({ ...five, structure: "8-1-8" }))).toBe(50);
+  });
+
   // Four at the default speed: 514 beats of 250 ms, 96 dwells of 1.2 s and 26 waits of 5 s are 373.7 s. At Instant the
-  // 130 s of waits are all there is.
+  // formula counts only the 130 s of waits.
   it("counts the waits of a watched game that waits after each round", () => {
     expect(estimatedMinutes(watched(4, { waitAfterRound: true }))).toBe(6);
     expect(estimatedMinutes(watched(4, { waitAfterRound: true, botSpeed: 4 }))).toBe(2);

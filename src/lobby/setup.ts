@@ -167,10 +167,11 @@ export function pacingFor(botSpeed: number): Pacing {
   return { beat: Math.trunc(700 * factor), spectatorBeat: Math.trunc(250 * factor), trickDwell: Math.trunc(1200 * factor) };
 }
 
-// Every trick the game deals, from the schedule: N rounds of one card, 2 to 7, N of eight, 7 to 2 and N
-// of one, 10N + 54 whichever end it starts from, and the appended Forehead and Hidden rounds, one each.
-function trickCount(seats: number, appended: boolean): number {
-  return 10 * seats + 54 + (appended ? 2 : 0);
+// Every trick the game deals, from the schedule: 2 to 7 and 7 to 2 are 54, the N rounds at each end and the
+// N in the middle are of one card or of eight, and the appended Forehead and Hidden rounds are one each.
+function trickCount(setup: Setup): number {
+  const blocks = setup.structure === "1-8-1" ? 1 + 8 + 1 : 8 + 1 + 8;
+  return blocks * seatCount(setup) + 54 + (setup.foreheadAndHidden ? 2 : 0);
 }
 
 // What the computer players' pace makes a game wait on them for: a beat after each bid and one as the
@@ -179,7 +180,7 @@ function trickCount(seats: number, appended: boolean): number {
 function botWaiting(setup: Setup, pacing: Pacing): number {
   const bots = setup.bots.length;
   const rounds = roundsFor({ seats: seatCount(setup), foreheadAndHidden: setup.foreheadAndHidden });
-  const tricks = trickCount(seatCount(setup), setup.foreheadAndHidden);
+  const tricks = trickCount(setup);
   const beats = rounds * (bots + 1) + tricks * bots;
   const dwells = tricks + (setup.waitAfterRound ? 0 : rounds);
   return (setup.spectator ? pacing.spectatorBeat : pacing.beat) * beats + pacing.trickDwell * dwells;

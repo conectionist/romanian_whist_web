@@ -323,19 +323,26 @@ test.describe("a page open when the window changes", () => {
     expect(await where()).toEqual({ title: false, bar: true, dealIn: "page-bar", back: "grid" });
   });
 
-  // What New Game says is wrong stands in its bar, between the title and the button, and in the dialog over the buttons. Play
-  // online's stays over its buttons. It is the one element each time, with the words it had.
-  for (const [name, onThePage, open, change, said] of [
+  // What New Game says is wrong, and the lobby's why Start is grey, stand in the bar, between the title and the button, and in
+  // the dialog over the buttons. Play online's stays over its buttons. It is the one element each time, with the
+  // words it had, and the line under a host's title in the lobby is left out of the page and back in the dialog.
+  for (const [name, selector, role, onThePage, meta, open, change, said] of [
     [
       "new-game",
+      ".ng-error",
+      "alert",
       "in its bar",
+      [null, null],
       async (page: Page) => page.locator('[data-menu-page="new-game"]').tap(),
       async (page: Page) => sheet(page, "new-game").locator('input[name="humanName"]').fill(""),
       "Every player needs a name.",
     ],
     [
       "online",
+      ".ng-error",
+      "alert",
       "over its buttons",
+      ["block", "block"],
       async (page: Page) => page.locator('[data-menu-page="online"]').tap(),
       async (page: Page) => {
         await sheet(page, "online").locator('input[name="profileName"]').fill("Maria");
@@ -343,29 +350,43 @@ test.describe("a page open when the window changes", () => {
       },
       "A table's code is six letters and digits.",
     ],
+    [
+      "lobby",
+      ".lobby-note",
+      "status",
+      "in its bar",
+      ["none", "block"],
+      async (page: Page) => {
+        await createTable(page, "Alice", { seats: 3, others: ["open", "open"] });
+      },
+      async () => undefined,
+      "2 seats are still open: ask people to join, or fill them with computer players.",
+    ],
   ] as const) {
-    test(`keeps ${name}'s line that says what is wrong: ${onThePage} on the page, over its buttons in the dialog, and ${onThePage} once more when turned back`, async ({ page }) => {
+    test(`keeps ${name}'s line that says what keeps it from going ahead: ${onThePage} on the page, over its buttons in the dialog, and ${onThePage} once more when turned back`, async ({ page }) => {
       await page.goto("/");
       await open(page);
       await opens(page, name, "page");
       await change(page);
-      const line = sheet(page, name).locator(".ng-error");
+      const line = sheet(page, name).locator(selector);
       await line.evaluate((node) => ((window as unknown as { line: Element }).line = node));
       const where = () =>
-        sheet(page, name).evaluate((node) => {
-          const line = node.querySelector(".ng-error")!;
+        sheet(page, name).evaluate((node, within) => {
+          const line = node.querySelector(within)!;
+          const under = node.querySelector(":scope > .sheet-meta");
           return {
             same: line === (window as unknown as { line: Element }).line,
-            lines: node.querySelectorAll(".ng-error").length,
+            lines: node.querySelectorAll(within).length,
             text: line.textContent,
             parent: line.parentElement!.classList.contains("page-bar") ? "bar" : line.parentElement === node ? "sheet" : "elsewhere",
             before: line.previousElementSibling?.className.split(" ")[0] ?? null,
             after: line.nextElementSibling?.className.split(" ")[0] ?? null,
             role: line.getAttribute("role"),
+            under: under === null ? null : getComputedStyle(under).display,
           };
-        });
-      const inTheBar = { same: true, lines: 1, text: said, parent: "bar", before: "sheet-title", after: "sheet-btn", role: "alert" };
-      const overTheButtons = { same: true, lines: 1, text: said, parent: "sheet", before: expect.any(String), after: "sheet-actions", role: "alert" };
+        }, selector);
+      const inTheBar = { same: true, lines: 1, text: said, parent: "bar", before: "sheet-title", after: "sheet-btn", role, under: meta[0] };
+      const overTheButtons = { same: true, lines: 1, text: said, parent: "sheet", before: expect.any(String), after: "sheet-actions", role, under: meta[1] };
       const asAPage = onThePage === "in its bar" ? inTheBar : overTheButtons;
       expect(await where()).toEqual(asAPage);
       await page.setViewportSize({ width: 1280, height: 800 });
@@ -535,6 +556,9 @@ test.describe("a whole online game under a finger at 832 by 384", () => {
     const code = /Table ([A-Z0-9]{6})/.exec((await sheet(page, "lobby").locator(".sheet-title").textContent()) ?? "")?.[1];
     expect(code).toBeDefined();
     await expect(sheet(page, "lobby").locator('.page-bar [data-action="start"]')).toBeDisabled();
+    // The host's bar says why, and the line under the title is left out of the page.
+    await expect(sheet(page, "lobby").locator(".page-bar > .lobby-note")).toHaveText("One seat is still open: ask someone to join, or fill it with a computer player.");
+    await expect(sheet(page, "lobby").locator(":scope > .sheet-meta")).toBeHidden();
 
     // Bob comes by the link, to the Play online page with the code in it, and joins.
     await bob.page.goto(`/t/${code}`);
@@ -543,6 +567,16 @@ test.describe("a whole online game under a finger at 832 by 384", () => {
     await sheet(bob.page, "online").locator('input[name="profileName"]').fill("Bob");
     await sheet(bob.page, "online").locator('.page-bar [data-action="join"]').tap();
     await opens(bob.page, "lobby", "page");
+    // A guest has no Start and nothing in the bar, and the line under the title says the host starts the game.
+    const guest = sheet(bob.page, "lobby");
+    await expect(guest.locator(":scope > .sheet-meta")).toHaveText("Waiting for the host to start the game.");
+    await expect(guest.locator(":scope > .sheet-meta")).toBeVisible();
+    await expect(guest.locator('.page-bar [data-action="start"]')).toBeHidden();
+    await expect(guest.locator(".page-bar > .lobby-note")).toHaveText("");
+    expect(await guest.locator(".page-bar > .lobby-note").evaluate((node) => [(node as HTMLElement).offsetWidth, (node as HTMLElement).offsetHeight])).toEqual([0, 0]);
+    // With every seat taken the host's line is empty too, and the line under the title is still left out.
+    await expect(sheet(page, "lobby").locator(".page-bar > .lobby-note")).toHaveText("");
+    await expect(sheet(page, "lobby").locator(":scope > .sheet-meta")).toBeHidden();
 
     await sheet(page, "lobby").locator('.page-bar [data-action="start"]:not(:disabled)').tap();
     for (const each of [alice, bob]) {

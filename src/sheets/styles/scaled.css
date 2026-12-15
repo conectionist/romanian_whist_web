@@ -207,7 +207,7 @@
 
 /* What keeps the page from going ahead is said in the bar, between the title and the button it explains, wherever the
    page is scrolled. The title keeps its width, and the bar grows by the line that does not fit. */
-.window[data-layout="scaled"] .sheet[data-placement="page"] .page-bar > .ng-error {
+.window[data-layout="scaled"] .sheet[data-placement="page"] .page-bar > :is(.ng-error, .lobby-note) {
   flex: 1 1 0;
   min-width: 0;
   min-height: 0;
@@ -215,18 +215,25 @@
   padding: 1px 0;
   line-height: 20px;
   text-align: right;
+  text-wrap: balance;
   overflow-wrap: anywhere;
 }
 
 /* Empty it takes no room: its margin gives back the gap the bar leaves beside an item without width. */
-.window[data-layout="scaled"] .sheet[data-placement="page"] .page-bar > .ng-error:empty {
+.window[data-layout="scaled"] .sheet[data-placement="page"] .page-bar > :is(.ng-error, .lobby-note):empty {
   flex: none;
   margin: 0 0 0 -4px;
   padding: 0;
 }
 
-.window[data-layout="scaled"] .sheet[data-placement="page"] .page-bar:has(> .ng-error:not(:empty)) > .sheet-title {
+.window[data-layout="scaled"] .sheet[data-placement="page"] .page-bar:has(> :is(.ng-error, .lobby-note):not(:empty)) > .sheet-title {
   flex: 0 1 auto;
+}
+
+/* A host's bar says why Start is grey, so the line under the title, which says nearly the same, is left out: also with every
+   seat taken, so that the seats do not move as the last one is filled. */
+.window[data-layout="scaled"] .sheet[data-sheet="lobby"][data-placement="page"][data-host] > .sheet-meta {
+  display: none;
 }
 
 /* The page's actions that are not its one: a button of its own in the content, and Cancel is the Back button. */

@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { createTable } from "./online";
 import { keepSetup, questionOf, swipe, tapCard, tapNothing, taken, unfold } from "./support";
 
 // A phone held sideways: a touch screen of 844 by 390, which Chromium emulates with touch events and
@@ -211,9 +212,10 @@ for (const [width, height] of [
 }
 
 // What keeps a form from going ahead is said in the bar, beside the button, where the form is scrolled to: it is the whole
-// of the line, in the window, with nothing over it, with the form at its top and at its foot.
-async function sayingInView(form: Locator, said: string | RegExp): Promise<void> {
-  const line = form.locator(".page-bar > .ng-error");
+// of the line, in the window, with nothing over it, with the form at its top and at its foot. A form's line is its error, and the
+// lobby's is its note.
+async function sayingInView(form: Locator, said: string | RegExp, selector = ".ng-error"): Promise<void> {
+  const line = form.locator(`.page-bar > ${selector}`);
   await expect(line).toHaveText(said);
   for (const to of [0, 1e6]) {
     await form.evaluate((node, y) => node.scrollTo(0, y), to);
@@ -231,7 +233,7 @@ for (const [width, height] of [
   [844, 390],
   [754, 247],
 ] as const) {
-  test.describe(`the reason New Game and Create table cannot go ahead, on a touch screen of ${width} by ${height}`, () => {
+  test.describe(`the reason New Game, Create table and the lobby cannot go ahead, on a touch screen of ${width} by ${height}`, () => {
     test.use({ viewport: { width, height } });
 
     async function newGame(page: Page): Promise<Locator> {
@@ -298,6 +300,38 @@ for (const [width, height] of [
       await create.locator('input[name="seatName1"]').fill("Bea");
       await expect(create.locator(".ng-error")).toHaveText("");
       await expect(create.locator('[data-action="create"]')).toBeEnabled();
+    });
+
+    test("is in view in the lobby of a host: five open seats, two, one, and none once they are filled, with Start grey until then", async ({ page }) => {
+      const problems: string[] = [];
+      page.on("pageerror", (error) => problems.push(error.message));
+      await createTable(page, "Maria", { seats: 6, others: ["open", "open", "open", "open", "open"] });
+      const lobby = sheet(page, "lobby");
+      const start = lobby.locator('[data-action="start"]');
+      const note = lobby.locator(".page-bar > .lobby-note");
+      await expect(lobby.locator(":scope > .sheet-meta")).toBeHidden();
+      expect(await lobby.evaluate((node) => node.scrollHeight - node.clientHeight)).toBeGreaterThan(100);
+      await expect(start).toBeDisabled();
+      await sayingInView(lobby, "5 seats are still open: ask people to join, or fill them with computer players.", ".lobby-note");
+      for (const seat of [1, 2, 3]) {
+        await lobby.locator(`select[name="lobbySeat${seat}"]`).selectOption("ducking");
+      }
+      await sayingInView(lobby, "2 seats are still open: ask people to join, or fill them with computer players.", ".lobby-note");
+      await expect(start).toBeDisabled();
+      await lobby.locator('select[name="lobbySeat4"]').selectOption("ducking");
+      await sayingInView(lobby, "One seat is still open: ask someone to join, or fill it with a computer player.", ".lobby-note");
+      await expect(start).toBeDisabled();
+
+      // Filled, the line is empty and takes no room, and Start can be tapped.
+      await lobby.locator('[data-action="fill"]').tap();
+      await expect(note).toHaveText("");
+      expect(await note.evaluate((node) => [(node as HTMLElement).offsetWidth, (node as HTMLElement).offsetHeight])).toEqual([0, 0]);
+      await expect(lobby.locator(":scope > .sheet-meta")).toBeHidden();
+      await expect(start).toBeEnabled();
+      await expect(start).toBeInViewport({ ratio: 0.99 });
+      await start.tap();
+      await expect(page.locator("body")).toHaveAttribute("data-status", "at a table");
+      expect(problems).toEqual([]);
     });
   });
 }

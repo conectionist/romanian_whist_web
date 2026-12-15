@@ -14,7 +14,7 @@ import { LanguageDialog } from "../lobby/languageDialog";
 import { MenuPage } from "../lobby/menuPage";
 import { BannerRoom } from "../lobby/bannerRoom";
 import { Notices, restartingText } from "../lobby/notices";
-import { defaults } from "../lobby/setup";
+import { defaults, type Setup } from "../lobby/setup";
 import { seededRandom } from "../lobby/catalogue";
 import { loadFonts } from "../table/fonts";
 import { LayoutWatch } from "../table/layoutWatch";
@@ -44,6 +44,8 @@ interface Fixture {
   sheet?: "pause" | MenuSheet;
   // The view of the rules that is chosen on its switch, when it is not the one the sheet opens on.
   rulesView?: "full";
+  // The folded sections that New Game opens with.
+  open?: ("more" | "technical")[];
   // The page that is shown when there is no table: the main menu, or the language dialog, which has
   // nothing under it.
   page?: "menu" | "language";
@@ -125,7 +127,9 @@ async function main(): Promise<void> {
   const store = new Store();
 
   // The sheets, as the live page has them, asking for nothing.
-  const sheets = new Sheets(NO_ACTIONS, { setup: () => defaults(seededRandom(1)), profile: () => null, pace: storedPace }, seededRandom(1));
+  let shown = first;
+  const setup = (): Setup => ({ ...defaults(seededRandom(1)), moreOptions: shown.open?.includes("more"), technicalOptions: shown.open?.includes("technical") });
+  const sheets = new Sheets(NO_ACTIONS, { setup, profile: () => null, pace: storedPace }, seededRandom(1));
   const menuPage = new MenuPage({ newGame: () => undefined, playOnline: () => undefined, language: () => undefined, settings: () => undefined, rules: () => undefined, about: () => undefined });
   menuPage.setSource(VERSIONS);
   const notices = new Notices();
@@ -163,6 +167,7 @@ async function main(): Promise<void> {
 
   // Draws the state a fixture holds, as a sync would, at once, and what it says is open over it.
   const show = async (fixture: Fixture) => {
+    shown = fixture;
     if (fixture.state !== null) {
       order = fixture.shot.handOrder;
       const message = decode(JSON.stringify({ type: "sync", seq: 0, ...fixture.state }));

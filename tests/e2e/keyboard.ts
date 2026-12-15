@@ -18,19 +18,21 @@ export async function tabTo(page: Page, selector: string, limit = 80): Promise<v
   throw new Error(`Tab did not reach ${selector}`);
 }
 
-// New Game from the main menu: Alt+N opens it, and the fields are reached with Tab. Two seats, the
-// fastest computer player, and the round sheet held for Space.
+// New Game from the main menu: Alt+N opens it, Enter unfolds More options, and the fields are reached with Tab. Two
+// seats, the fastest computer player, and the round sheet held for Space, or not.
 export async function dealByKeys(page: Page, options: { waitForMe: boolean }): Promise<void> {
   await page.keyboard.press("Alt+N");
   const game = sheet(page, "new-game");
   await expect(game).toBeVisible();
+  await tabTo(page, '[data-fold="more"]');
+  await page.keyboard.press("Enter");
   await tabTo(page, 'input[name="opponents"]');
-  await page.keyboard.press("Control+A");
-  await page.keyboard.type("1");
+  await page.keyboard.press("Home");
+  await expect(game.locator('input[name="opponents"]')).toHaveValue("1");
   await tabTo(page, '.sliders input[type="range"]');
   await page.keyboard.press("End");
-  if (options.waitForMe) {
-    await tabTo(page, 'input[name="waitEachRound"]');
+  await tabTo(page, 'input[name="waitEachRound"]');
+  if ((await game.locator('input[name="waitEachRound"]').isChecked()) !== options.waitForMe) {
     await page.keyboard.press("Space");
   }
   await tabTo(page, '[data-action="deal"]');

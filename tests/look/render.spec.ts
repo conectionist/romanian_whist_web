@@ -562,6 +562,8 @@ const ACTION_SHEETS = [
   "sheet-settings",
   "sheet-pause",
   "sheet-new-game",
+  "sheet-new-game-more",
+  "sheet-new-game-all",
   "sheet-online",
   "sheet-create-table",
   "sheet-lobby",

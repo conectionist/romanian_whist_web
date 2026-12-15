@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { questionOf, tapCard, tapNothing, taken } from "./support";
+import { keepSetup, questionOf, swipe, tapCard, tapNothing, taken } from "./support";
 
 // A phone held sideways: a touch screen of 844 by 390, which Chromium emulates with touch events and
 // the coarse pointer the stylesheet asks about. Every answer here is a tap. A window smaller than 1100 by
@@ -155,8 +155,24 @@ for (const [width, height] of [
 
       await page.locator('[data-menu-page="new-game"]').tap();
       await expect(sheet(page, "new-game")).toBeVisible();
-      // A sheet taller than the window opens at its top, and its Deal is reached by scrolling to it.
+      // Folded, New Game has nothing to scroll to, and its Deal is in the bar.
+      expect(await sheet(page, "new-game").evaluate((node) => node.scrollHeight - node.clientHeight)).toBe(0);
+      await expect(sheet(page, "new-game").locator('[data-action="deal"]')).toBeInViewport({ ratio: 0.99 });
+
+      // With its sections open it is taller than the window, and opens at its top.
+      await keepSetup(page, { moreOptions: true, technicalOptions: true });
+      await page.reload();
+      await page.locator('[data-menu-page="new-game"]').tap();
+      await expect(sheet(page, "new-game").locator('input[name="opponents"]')).toBeVisible();
       expect(await sheet(page, "new-game").evaluate((node) => node.scrollTop)).toBe(0);
+      await expect(sheet(page, "new-game").locator('[data-action="deal"]')).toBeInViewport({ ratio: 0.99 });
+      // A tap on a number of the opponents' slider chooses it.
+      for (const number of ["5", "1", "2"]) {
+        const spot = (await sheet(page, "new-game").locator(".numbers span", { hasText: number }).boundingBox())!;
+        await page.touchscreen.tap(spot.x + spot.width / 2, spot.y + spot.height / 2);
+        await expect(sheet(page, "new-game").locator('input[name="opponents"]')).toHaveValue(number);
+        await expect(sheet(page, "new-game").locator(".ng-opponent")).toHaveCount(Number(number));
+      }
       // Closed where it was scrolled to, it opens at its top again.
       await sheet(page, "new-game").evaluate((node) => (node.scrollTop = node.scrollHeight));
       expect(await sheet(page, "new-game").evaluate((node) => node.scrollTop)).toBeGreaterThan(0);
@@ -194,32 +210,77 @@ for (const [width, height] of [
   });
 }
 
+// A slider moves under a finger at once, also when the finger is there to scroll the form.
+for (const [width, height, scroller] of [
+  [844, 390, ".sheet"],
+  [390, 844, ".ng-body"],
+] as const) {
+  test(`New Game scrolled by a finger on a slider keeps what was set, at ${width} by ${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    await keepSetup(page, { botSpeed: 2, moreOptions: true });
+    await page.reload();
+    await page.locator('[data-menu="new-game"], [data-menu-page="new-game"]').locator("visible=true").first().tap();
+    const game = sheet(page, "new-game");
+    const scrolls = scroller === ".sheet" ? game : game.locator(scroller);
+    const top = () => scrolls.evaluate((node) => node.scrollTop);
+    await game.locator('input[name="botName1"]').fill("Grandma");
+    await game.locator('input[name="botName1"]').blur();
+
+    const opponents = game.locator('input[name="opponents"]');
+    const speed = game.locator('.sliders input[type="range"]').first();
+    for (const [slider, by] of [
+      [opponents, -60],
+      [speed, 60],
+    ] as const) {
+      await slider.evaluate((node) => node.scrollIntoView({ block: "center" }));
+      const before = await top();
+      await swipe(page, slider, 0.96, by);
+      await expect.poll(async () => Math.sign(before - (await top())), "the form scrolls").toBe(Math.sign(by));
+      await expect(slider).toHaveValue("2");
+    }
+    await expect(game.locator(".ng-opponent")).toHaveCount(2);
+    await expect(game.locator('input[name="botName1"]')).toHaveValue("Grandma");
+  });
+}
+
 // A sheet taller than the window opens at its top under a mouse too: focusing its Deal button, which
 // is at its foot, does not scroll to it.
 test.describe("a small window under a mouse", () => {
   test.use({ viewport: { width: 740, height: 360 }, hasTouch: false, isMobile: false });
 
-  test("New Game opens at its top, with its Deal button focused", async ({ page }) => {
+  // New Game with its sections open, whose fields scroll between its title and its buttons.
+  async function openTall(page: Page): Promise<Locator> {
     await page.goto("/");
+    await keepSetup(page, { moreOptions: true, technicalOptions: true });
+    await page.reload();
     await page.locator('[data-menu-page="new-game"]').click();
     const newGame = sheet(page, "new-game");
     await expect(newGame).toBeVisible();
+    return newGame;
+  }
+
+  const scrolled = (newGame: Locator) => newGame.evaluate((node) => [node.scrollTop, node.querySelector(".ng-body")!.scrollTop]);
+
+  test("New Game opens at its top, with its Deal button focused and in view", async ({ page }) => {
+    const newGame = await openTall(page);
     await expect(newGame.locator('[data-action="deal"]')).toBeFocused();
-    expect(await newGame.evaluate((node) => node.scrollTop)).toBe(0);
+    await expect(newGame.locator('[data-action="deal"]')).toBeInViewport({ ratio: 0.99 });
+    expect(await scrolled(newGame)).toEqual([0, 0]);
   });
 
   test("a sheet scrolled and closed opens at its top again", async ({ page }) => {
-    await page.goto("/");
-    await page.locator('[data-menu-page="new-game"]').click();
-    const newGame = sheet(page, "new-game");
-    await expect(newGame).toBeVisible();
-    await newGame.evaluate((node) => (node.scrollTop = node.scrollHeight));
-    expect(await newGame.evaluate((node) => node.scrollTop)).toBeGreaterThan(0);
+    const newGame = await openTall(page);
+    await newGame.locator(".ng-body").evaluate((node) => (node.scrollTop = node.scrollHeight));
+    expect((await scrolled(newGame))[1]).toBeGreaterThan(0);
+    // The title and the buttons stay where they are.
+    await expect(newGame.locator(".sheet-title")).toBeInViewport({ ratio: 0.99 });
+    await expect(newGame.locator('[data-action="deal"]')).toBeInViewport({ ratio: 0.99 });
     await newGame.locator('[data-action="cancel"]').click();
     await expect(newGame).toHaveCount(0);
     await page.locator('[data-menu-page="new-game"]').click();
     await expect(newGame).toBeVisible();
-    expect(await newGame.evaluate((node) => node.scrollTop)).toBe(0);
+    expect(await scrolled(newGame)).toEqual([0, 0]);
   });
 });
 

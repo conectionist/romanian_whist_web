@@ -10,6 +10,7 @@ import {
   isReservedName,
   nameError,
   levelName,
+  lineupText,
   loadSetup,
   opponentRange,
   pacingFor,
@@ -18,6 +19,7 @@ import {
   settingsFor,
   summaryText,
   wearersOf,
+  wrongOpponent,
   type Setup,
 } from "../../src/lobby/setup";
 
@@ -49,12 +51,12 @@ function watched(bots: number, change: Partial<Setup> = {}): Setup {
 describe("the defaults", () => {
   const made = defaults(seededRandom(11));
 
-  it("seat you and three opponents, on 1-8-1 with the two last rounds", () => {
+  it("seat you and three opponents, on 1-8-1 with the two last rounds, and wait after each round", () => {
     expect(made.spectator).toBe(false);
     expect(made.human).toEqual({ name: "Player", gender: "male" });
     expect(made.bots).toHaveLength(3);
     expect(seatCount(made)).toBe(4);
-    expect([made.structure, made.foreheadAndHidden, made.allOneCardForehead, made.botSpeed, made.waitAfterRound, made.seed]).toEqual(["1-8-1", true, false, 2, false, null]);
+    expect([made.structure, made.foreheadAndHidden, made.allOneCardForehead, made.botSpeed, made.waitAfterRound, made.seed]).toEqual(["1-8-1", true, false, 2, true, null]);
   });
 
   it("give the opponents the terminal's quick-game levels, and names that suit them and are not twins", () => {
@@ -184,6 +186,29 @@ describe("the summary line", () => {
   });
 });
 
+describe("who plays, as New Game says it while it is folded", () => {
+  const playing = (bots: number) => setup({ bots: watched(bots).bots });
+
+  afterEach(() => setLanguage("en"));
+
+  it("counts the computer players in words, over the rounds and the time", () => {
+    expect(lineupText(setup())).toBe("You and three bots\n26 rounds - about 40 minutes");
+    expect([1, 2, 4, 5].map((bots) => lineupText(playing(bots)).split("\n")[0])).toEqual(["You and one bot", "You and two bots", "You and four bots", "You and five bots"]);
+  });
+
+  it("says that you watch, and no time when the game takes none", () => {
+    expect(lineupText(watched(4))).toBe("You watch four bots play\n26 rounds - about 5 minutes");
+    expect(lineupText(watched(6, { botSpeed: 4 }))).toBe("You watch six bots play\n32 rounds");
+  });
+
+  it("is in Romanian in Romanian", () => {
+    setLanguage("ro");
+    expect(lineupText(setup())).toBe("Tu și trei roboți\n26 de runde - cam 40 de minute");
+    expect(lineupText(playing(1)).split("\n")[0]).toBe("Tu și un robot");
+    expect(lineupText(watched(2)).split("\n")[0]).toBe("Privești cum joacă doi roboți");
+  });
+});
+
 describe("the validation", () => {
   it("passes a setup with every player named and no two alike", () => {
     expect(firstError(setup())).toBeNull();
@@ -222,6 +247,21 @@ describe("the validation", () => {
     expect(firstError(setup({ bots: [{ name: "<b>Ana</b>", gender: "female", level: "random" }, { name: "<b>Ana</b>", gender: "female", level: "random" }] }))).toBe(
       "Two players cannot both be called <b>Ana</b>.",
     );
+  });
+});
+
+describe("the first opponent whose name is wrong", () => {
+  const named = (...names: string[]) => names.map((name) => ({ name, gender: "male" as const, level: "random" as const }));
+
+  it("is none when every name is one a player may have", () => {
+    expect(wrongOpponent(named("Ana", "Bogdan"))).toBe(-1);
+  });
+
+  it("is the one with no name, with another's name, or with a name its level may not have", () => {
+    expect(wrongOpponent(named("Ana", " "))).toBe(1);
+    expect(wrongOpponent(named("Ana", "Bogdan", "ana"))).toBe(2);
+    expect(wrongOpponent(named("Ducking", "Bogdan"))).toBe(0);
+    expect(wrongOpponent([{ name: "Ducking", gender: "male", level: "ducking" }])).toBe(-1);
   });
 });
 
@@ -271,6 +311,22 @@ describe("what is remembered between games", () => {
     expect(loadSetup(storage)).toEqual(setup({ seed: 12, structure: "8-1-8" }));
   });
 
+  it("has New Game's open sections, each on its own", () => {
+    const storage = memory();
+    saveSetup(setup({ moreOptions: true, technicalOptions: false }), storage);
+    expect(loadSetup(storage)).toEqual(setup({ moreOptions: true, technicalOptions: false }));
+  });
+
+  it("is whole without the open sections, and nothing when one of them is not a yes or a no", () => {
+    const storage = memory();
+    storage.setItem("whist.setup.en", JSON.stringify(setup({ seed: 12 })));
+    expect(loadSetup(storage)).toEqual(setup({ seed: 12 }));
+    storage.setItem("whist.setup.en", JSON.stringify({ ...setup(), moreOptions: "yes" }));
+    expect(loadSetup(storage)).toBeNull();
+    storage.setItem("whist.setup.en", JSON.stringify({ ...setup(), technicalOptions: 1 }));
+    expect(loadSetup(storage)).toBeNull();
+  });
+
   it("is nothing when nothing was kept, or what was kept cannot be read", () => {
     expect(loadSetup(memory())).toBeNull();
     const storage = memory();
@@ -301,6 +357,12 @@ describe("what is remembered between games", () => {
     storage.setItem("whist.setup", JSON.stringify({ language: "en", setup: setup({ seed: 99 }) }));
     expect(loadSetup(storage, "en")).toEqual(setup({ seed: 12 }));
     expect(storage.getItem("whist.setup")).toBeNull();
+  });
+
+  it("is moved from the old slot with the open sections it has", () => {
+    const storage = memory();
+    storage.setItem("whist.setup", JSON.stringify({ language: "ro", setup: setup({ moreOptions: true, technicalOptions: true }) }));
+    expect(loadSetup(storage, "ro")).toEqual(setup({ moreOptions: true, technicalOptions: true }));
   });
 
   it("drops what the old slot kept without saying a language, or cannot be read", () => {

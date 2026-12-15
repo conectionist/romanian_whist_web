@@ -1,5 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
-import { answer, waitForTurn } from "./support";
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import { answer, keepSetup, unfold, waitForTurn } from "./support";
 
 // Nothing flies, so what is on the table is what the server last said.
 test.beforeEach(async ({ page }) => {
@@ -18,6 +18,7 @@ test("Tab in New Game reaches the opponents' level selects", async ({ page }) =>
   await menu(page);
   await page.locator('[data-menu-page="new-game"]').click();
   const game = sheet(page, "new-game");
+  await unfold(game, "more");
   await expect(game.locator('select[name="botLevel0"]')).toBeVisible();
   await game.locator('input[name="opponents"]').focus();
   const reached = new Set<string>();
@@ -36,11 +37,13 @@ test.describe("New Game", () => {
     await page.locator('[data-menu-page="new-game"]').click();
     const game = sheet(page, "new-game");
     await expect(game.locator(".sheet-title")).toHaveText("New Game");
+    await unfold(game, "more");
     await expect(game.getByLabel("I'm playing")).toBeChecked();
     await expect(game.locator('input[name="humanName"]')).toHaveValue("Player");
     await expect(game.locator('input[name="opponents"]')).toHaveValue("3");
     await expect(game.locator(".ng-opponent")).toHaveCount(3);
     await expect(game.locator(".ng-summary")).toHaveText("26 rounds - about 40 minutes");
+    await expect(game.getByLabel("Wait for me after each round")).toBeChecked();
     // The terminal's quick-game levels, and a man or a woman each, named to match.
     expect(await game.locator('select[name="botLevel0"]').inputValue()).toBe("reckoner-beta");
     expect(await game.locator('select[name="botLevel1"]').inputValue()).toBe("cyborg");
@@ -80,6 +83,7 @@ test.describe("New Game", () => {
     await menu(page);
     await page.locator('[data-menu-page="new-game"]').click();
     const game = sheet(page, "new-game");
+    await unfold(game, "more", "technical");
     await game.locator('input[name="humanName"]').fill("Hana");
     await game.locator('input[name="opponents"]').fill("2");
     await game.locator('input[name="botName0"]').fill("Ana");
@@ -128,7 +132,10 @@ test.describe("New Game", () => {
     await menu(page);
     await page.locator('[data-menu-page="new-game"]').click();
     const game = sheet(page, "new-game");
+    await unfold(game, "more");
     await game.getByLabel("I'm watching").check();
+    // With the wait on, a watched game stops after each round until Continue is pressed.
+    await game.getByLabel("Wait for me after each round").uncheck();
     await game.locator('input[name="opponents"]').fill("2");
     await game.locator('input[name="botName0"]').fill("Ana");
     await game.locator('input[name="botName1"]').fill("Bogdan");
@@ -180,6 +187,7 @@ test.describe("New Game", () => {
     await menu(page);
     await page.locator('[data-menu-page="new-game"]').click();
     const game = sheet(page, "new-game");
+    await unfold(game, "more");
     // A full-width A is another letter to the page and the same name to the server.
     await game.locator('input[name="humanName"]').fill("\uFF21na");
     await game.locator('input[name="botName0"]').fill("Ana");
@@ -209,11 +217,250 @@ test.describe("New Game", () => {
     await expect(settings.locator('input[type="range"]').first()).toHaveValue("2");
     await settings.locator('input[type="range"]').first().focus();
     await page.keyboard.press("End");
-    await settings.locator('input[type="checkbox"]').check();
+    await expect(settings.locator('input[type="checkbox"]')).toBeChecked();
+    await settings.locator('input[type="checkbox"]').uncheck();
     await settings.getByRole("button", { name: "Done" }).click();
     await page.locator('[data-menu="new-game"]').click();
     const game = sheet(page, "new-game");
+    await unfold(game, "more");
     await expect(game.locator('.sliders input[type="range"]').first()).toHaveValue("4");
-    await expect(game.getByLabel("Wait for me after each round")).toBeChecked();
+    await expect(game.getByLabel("Wait for me after each round")).not.toBeChecked();
+  });
+});
+
+// What New Game folds away, and what it does with what is in there.
+test.describe("New Game's folded sections", () => {
+  const open = async (page: Page) => {
+    await page.locator('[data-menu="new-game"]').click();
+    const game = sheet(page, "new-game");
+    await expect(game).toBeVisible();
+    return game;
+  };
+  const expanded = (game: Locator) => game.locator(".fold").evaluateAll((folds) => folds.map((fold) => fold.getAttribute("aria-expanded")));
+
+  test("a new player sees a name, who plays and two buttons, and the keyboard reaches only them until a section is opened", async ({ page }) => {
+    await menu(page);
+    const game = await open(page);
+    expect(await expanded(game)).toEqual(["false", "false"]);
+    await expect(game.locator(".ng-lineup")).toHaveText("You and three bots\n26 rounds - about 40 minutes", { useInnerText: true });
+    const seen = () => game.locator("input:visible, select:visible, button:visible").evaluateAll((nodes) => nodes.map((node) => (node as HTMLInputElement).name || (node.textContent ?? "")));
+    expect(await seen()).toEqual(["humanName", "humanGender", "More options", "Cancel", "Deal"]);
+
+    // Once round, from Deal and back to it.
+    await expect(game.locator('[data-action="deal"]')).toBeFocused();
+    const round: string[] = [];
+    for (let press = 0; press < 5; press++) {
+      await page.keyboard.press("Tab");
+      round.push(await page.evaluate(() => (document.activeElement as HTMLInputElement).name || (document.activeElement?.textContent ?? "")));
+    }
+    expect(round).toEqual(["humanName", "humanGender", "More options", "Cancel", "Deal"]);
+
+    // Either key opens a section, and the keyboard stays on its heading.
+    const more = game.locator('[data-fold="more"]');
+    await more.focus();
+    await page.keyboard.press("Enter");
+    expect(await expanded(game)).toEqual(["true", "false"]);
+    await expect(more).toBeFocused();
+    await expect(game.locator('input[name="opponents"]')).toBeVisible();
+    await expect(game.locator('input[name="seed"]')).toBeHidden();
+    // The shape of the game says the rounds and the time while it is in sight, and they are not said twice.
+    await expect(game.locator(".ng-lineup")).toBeHidden();
+    await game.locator('[data-fold="technical"]').focus();
+    await page.keyboard.press("Space");
+    expect(await expanded(game)).toEqual(["true", "true"]);
+    await expect(game.locator('input[name="fixedDeal"]')).toBeVisible();
+    await more.focus();
+    await page.keyboard.press("Space");
+    expect(await expanded(game)).toEqual(["false", "true"]);
+    expect(await seen()).toEqual(["humanName", "humanGender", "More options", "Cancel", "Deal"]);
+  });
+
+  test("what is set in a section stays when it is closed, is said in who plays, and is dealt", async ({ page }) => {
+    await menu(page);
+    const game = await open(page);
+    await unfold(game, "more");
+    await game.locator('input[name="opponents"]').fill("1");
+    await game.locator('input[name="botName0"]').fill("Ana");
+    await game.getByLabel("End with a forehead round and a hidden round").uncheck();
+    await game.locator('[data-fold="more"]').click();
+    await expect(game.locator(".ng-lineup")).toHaveText("You and one bot\n18 rounds - about 30 minutes", { useInnerText: true });
+    await unfold(game, "more");
+    await expect(game.locator('input[name="botName0"]')).toHaveValue("Ana");
+    await game.getByLabel("I'm watching").check();
+    await game.locator('input[name="opponents"]').fill("6");
+    await game.locator('[data-fold="more"]').click();
+    await expect(game.locator(".ng-lineup")).toHaveText(/^You watch six bots play\n30 rounds - about /, { useInnerText: true });
+    await unfold(game, "more");
+    await game.getByLabel("I'm playing").check();
+    await game.locator('input[name="opponents"]').fill("1");
+    await game.locator('[data-fold="more"]').click();
+    await game.getByRole("button", { name: "Deal" }).click();
+    await waitForTurn(page);
+    await expect(page.locator(".score-round")).toHaveText("Round 1 of 18");
+    expect(await page.locator(".seat:not([hidden]) .name-text").allTextContents()).toEqual(expect.arrayContaining(["Player", "Ana"]));
+  });
+
+  test("opens as the last Deal left it, after a reload too, and a Cancel changes nothing of that", async ({ page }) => {
+    await menu(page);
+    let game = await open(page);
+    await unfold(game, "more");
+    await game.getByRole("button", { name: "Cancel" }).click();
+    game = await open(page);
+    expect(await expanded(game)).toEqual(["false", "false"]);
+
+    await unfold(game, "more", "technical");
+    await game.getByRole("button", { name: "Deal" }).click();
+    await waitForTurn(page);
+    await page.reload();
+    await waitForTurn(page);
+    game = await open(page);
+    expect(await expanded(game)).toEqual(["true", "true"]);
+
+    // Each section on its own: the inner one stays open inside the closed one.
+    await game.locator('[data-fold="more"]').click();
+    await game.getByRole("button", { name: "Deal" }).click();
+    await waitForTurn(page);
+    game = await open(page);
+    expect(await expanded(game)).toEqual(["false", "true"]);
+  });
+
+  test("a setup kept without the sections opens folded, and one with a seed opens both", async ({ page }) => {
+    await menu(page);
+    await keepSetup(page, {});
+    await page.reload();
+    let game = await open(page);
+    await expect(game.locator('input[name="humanName"]')).toHaveValue("Hana");
+    await expect(game.locator(".ng-lineup")).toContainText("You and two bots");
+    expect(await expanded(game)).toEqual(["false", "false"]);
+    // Its own wait, and not a new player's.
+    await unfold(game, "more");
+    await expect(game.getByLabel("Wait for me after each round")).not.toBeChecked();
+
+    await keepSetup(page, { seed: 7, moreOptions: false, technicalOptions: false });
+    await page.reload();
+    game = await open(page);
+    expect(await expanded(game)).toEqual(["true", "true"]);
+    await expect(game.locator('input[name="fixedDeal"]')).toBeChecked();
+    await expect(game.locator('input[name="seed"]')).toHaveValue("7");
+  });
+
+  test("a drawn name that becomes yours is drawn again, and one that was typed stays and is reported", async ({ page }) => {
+    await menu(page);
+    const game = await open(page);
+    const bot = game.locator('input[name="botName0"]');
+    const drawn = await bot.inputValue();
+    await game.locator('input[name="humanName"]').fill(drawn.toUpperCase());
+    expect((await bot.inputValue()).toLowerCase()).not.toBe(drawn.toLowerCase());
+    await expect(bot).not.toHaveValue("");
+    await expect(game.locator(".ng-error")).toHaveText("");
+    await expect(game.getByRole("button", { name: "Deal" })).toBeEnabled();
+
+    await unfold(game, "more");
+    await game.locator('input[name="humanName"]').fill("Player");
+    await bot.fill("Ana");
+    await game.locator('input[name="humanName"]').fill("ana");
+    await expect(bot).toHaveValue("Ana");
+    await expect(game.locator(".ng-error")).toHaveText("Two players cannot both be called Ana.");
+    await expect(game.getByRole("button", { name: "Deal" })).toBeDisabled();
+    // The line is read where the buttons are, with the section closed too.
+    await game.locator('[data-fold="more"]').click();
+    await expect(game.locator(".ng-error")).toBeInViewport();
+  });
+
+  test("an opponent's wrong name keeps its section open and has the keyboard, until it is put right", async ({ page }) => {
+    await menu(page);
+    const game = await open(page);
+    await unfold(game, "more");
+    const second = game.locator('input[name="botName1"]');
+    for (const [name, wrong] of [
+      ["", "Every player needs a name."],
+      ["LowRisk", 'Only a low-risk or a ducking computer player may have "LowRisk" or "Ducking" in its name.'],
+    ]) {
+      await second.fill(name);
+      await game.locator('[data-fold="more"]').click();
+      expect(await expanded(game)).toEqual(["true", "false"]);
+      await expect(second).toBeFocused();
+      await expect(second).toBeInViewport();
+      await expect(game.locator(".ng-error")).toHaveText(wrong);
+    }
+    await second.fill("Bogdan");
+    await game.locator('[data-fold="more"]').click();
+    expect(await expanded(game)).toEqual(["false", "false"]);
+    await expect(game.locator(".ng-error")).toHaveText("");
+  });
+
+  test("the opponents' slider dragged down and back keeps what was set for each opponent", async ({ page }) => {
+    await menu(page);
+    const game = await open(page);
+    await unfold(game, "more");
+    await game.locator('input[name="botName1"]').fill("Uncle");
+    await game.locator('input[name="botName2"]').fill("Grandma");
+    await game.locator('select[name="botGender2"]').selectOption("female");
+    await game.locator('select[name="botLevel2"]').selectOption("ducking");
+    const slider = (await game.locator('input[name="opponents"]').boundingBox())!;
+    const to = (number: number) => [slider.x + 7 + ((slider.width - 14) * (number - 1)) / 4, slider.y + 11] as const;
+    await page.mouse.move(...to(3));
+    await page.mouse.down();
+    await page.mouse.move(...to(1), { steps: 6 });
+    await expect(game.locator(".ng-opponent")).toHaveCount(1);
+    await page.mouse.move(...to(3), { steps: 6 });
+    await page.mouse.up();
+    await expect(game.locator(".ng-opponent")).toHaveCount(3);
+    await expect(game.locator('input[name="botName1"]')).toHaveValue("Uncle");
+    await expect(game.locator('input[name="botName2"]')).toHaveValue("Grandma");
+    await expect(game.locator('select[name="botGender2"]')).toHaveValue("female");
+    await expect(game.locator('select[name="botLevel2"]')).toHaveValue("ducking");
+
+    // A drawn name that became yours while its row was away is drawn again.
+    const first = game.locator('input[name="opponents"]');
+    await first.fill("4");
+    const drawn = await game.locator('input[name="botName3"]').inputValue();
+    await first.fill("3");
+    await game.locator('input[name="humanName"]').fill(drawn);
+    await first.fill("4");
+    await expect(game.locator('input[name="botName3"]')).not.toHaveValue(drawn);
+    await expect(game.locator(".ng-error")).toHaveText("");
+  });
+
+  test("the opponents' slider is set by a key and by a press on a number, and its number is the bold one", async ({ page }) => {
+    await menu(page);
+    const game = await open(page);
+    await unfold(game, "more");
+    const slider = game.locator('input[name="opponents"]');
+    const bold = game.locator(".numbers .chosen");
+    await expect(game.locator(".numbers span")).toHaveText(["1", "2", "3", "4", "5"]);
+    await expect(bold).toHaveText("3");
+    await slider.focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(slider).toHaveValue("4");
+    await expect(bold).toHaveText("4");
+    await expect(game.locator(".ng-opponent")).toHaveCount(4);
+    await page.keyboard.press("End");
+    await page.keyboard.press("ArrowRight");
+    await expect(slider).toHaveValue("5");
+    await page.keyboard.press("Home");
+    await expect(slider).toHaveValue("1");
+    await expect(game.locator(".ng-opponent")).toHaveCount(1);
+
+    const press = async (number: string) => {
+      const box = (await game.locator(".numbers span", { hasText: number }).boundingBox())!;
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    };
+    for (const number of ["4", "2", "5", "1"]) {
+      await press(number);
+      await expect(slider).toHaveValue(number);
+      await expect(bold).toHaveText(number);
+      await expect(game.locator(".ng-opponent")).toHaveCount(Number(number));
+    }
+
+    // Watching, it is two to six.
+    await game.getByLabel("I'm watching").check();
+    await expect(game.locator(".numbers span")).toHaveText(["2", "3", "4", "5", "6"]);
+    await expect(slider).toHaveValue("2");
+    await press("6");
+    await expect(slider).toHaveValue("6");
+    await game.getByLabel("I'm playing").check();
+    await expect(slider).toHaveValue("5");
+    await expect(bold).toHaveText("5");
   });
 });

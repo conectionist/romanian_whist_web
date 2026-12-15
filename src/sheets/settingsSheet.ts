@@ -1,4 +1,5 @@
 import { el } from "../dom/el";
+import { undoOnScroll } from "../dom/range";
 import { t } from "../i18n/t";
 import { PACES, paceAt, stopOf, type Pace } from "../play/motion";
 import type { Sheet } from "./layer";
@@ -52,6 +53,7 @@ export class Slider {
       el("span", { class: "sheet-note end", text: high }),
     ];
     this.input.addEventListener("input", () => this.paint());
+    undoOnScroll(this.input);
   }
 
   get value(): number {

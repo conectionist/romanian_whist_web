@@ -155,7 +155,7 @@ test.describe("the dialogs at 1920 by 1034 under a mouse", () => {
     });
   }
 
-  for (const name of ["sheet-rules", "sheet-rules-full", "sheet-new-game", "sheet-online", "sheet-create-table", "sheet-lobby", "sheet-scores"]) {
+  for (const name of ["sheet-rules", "sheet-rules-full", "sheet-online", "sheet-create-table", "sheet-lobby", "sheet-scores"]) {
     test(`${name} keeps the full 720`, async ({ page }) => {
       await open(page, name);
       expect((await measure(page)).width).toBe(720);
@@ -175,7 +175,7 @@ test.describe("the dialogs at 1920 by 1034 under a mouse", () => {
     expect(new Set(lines)).toEqual(new Set([1]));
   });
 
-  for (const name of ["sheet-round", "sheet-history", "sheet-game-over", "sheet-last-trick", "sheet-pause", "sheet-settings", "sheet-rules", "sheet-rules-full", "sheet-about", "sheet-new-game", "sheet-online", "sheet-create-table", "sheet-lobby"]) {
+  for (const name of ["sheet-round", "sheet-history", "sheet-game-over", "sheet-last-trick", "sheet-pause", "sheet-settings", "sheet-rules", "sheet-rules-full", "sheet-about", "sheet-new-game", "sheet-new-game-all", "sheet-online", "sheet-create-table", "sheet-lobby"]) {
     test(`${name} has its title in the middle`, async ({ page }) => {
       await open(page, name);
       const sheet = await measure(page);
@@ -199,7 +199,7 @@ test.describe("the dialogs at 1920 by 1034 under a mouse", () => {
     });
   }
 
-  for (const name of ["sheet-round", "sheet-history", "sheet-game-over", "sheet-last-trick", "sheet-pause", "sheet-settings", "sheet-rules", "sheet-rules-full", "sheet-about", "sheet-new-game"]) {
+  for (const name of ["sheet-round", "sheet-history", "sheet-game-over", "sheet-last-trick", "sheet-pause", "sheet-settings", "sheet-rules", "sheet-rules-full", "sheet-about", "sheet-new-game", "sheet-new-game-all"]) {
     test(`${name} has its buttons in the middle`, async ({ page }) => {
       await open(page, name);
       const sheet = await measure(page);
@@ -1070,3 +1070,183 @@ test.describe("a history that stops scrolling sideways, under a mouse", () => {
     await expect(node).not.toHaveAttribute("aria-labelledby", /.*/);
   });
 });
+
+const NEW_GAME = ["sheet-new-game", "sheet-new-game-more", "sheet-new-game-all"];
+
+// The fields and lists of New Game whose words do not fit in them, when every name is as long as a name may be. A list is
+// as wide as its longest choice when its width is left to it.
+async function cutFields(page: Page): Promise<string[]> {
+  const sheet = page.locator(".sheet:not([hidden])");
+  for (const name of await sheet.locator('input[type="text"]:visible').all()) {
+    await name.fill("Alexandru-Constantin");
+  }
+  return sheet.evaluate((node) => {
+    const cut: string[] = [];
+    for (const field of Array.from(node.querySelectorAll<HTMLInputElement | HTMLSelectElement>(".field")).filter((each) => each.checkVisibility())) {
+      let whole = field.scrollWidth <= field.clientWidth;
+      if (field instanceof HTMLSelectElement) {
+        const natural = field.cloneNode(true) as HTMLElement;
+        natural.style.cssText = "position: absolute; width: auto";
+        node.append(natural);
+        whole = field.offsetWidth >= natural.offsetWidth;
+        natural.remove();
+      }
+      if (!whole) {
+        cut.push(field.name);
+      }
+    }
+    return cut;
+  });
+}
+
+// What is out of the fields' column.
+async function overflowing(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const body = document.querySelector<HTMLElement>(".sheet:not([hidden]) .ng-body")!;
+    const column = body.querySelector(".ng-you")!.getBoundingClientRect();
+    return Array.from(body.querySelectorAll<HTMLElement>("*"))
+      .filter((node) => node.checkVisibility() && node.closest(".slider, .switch") === null)
+      .filter((node) => {
+        const at = node.getBoundingClientRect();
+        return at.width > 0 && (at.left < column.left - 0.5 || at.right > column.right + 0.5);
+      })
+      .map((node) => node.className || node.tagName);
+  });
+}
+
+// Where the title and the buttons are, what scrolls, and whether the buttons are whole in the window.
+async function pinned(page: Page) {
+  return page.evaluate(() => {
+    const sheet = document.querySelector<HTMLElement>(".sheet:not([hidden])")!;
+    const body = sheet.querySelector<HTMLElement>(".ng-body")!;
+    const box = (selector: string) => sheet.querySelector(selector)!.getBoundingClientRect();
+    return {
+      title: box(".sheet-title").top,
+      titleFoot: box(".sheet-title").bottom,
+      actions: box(".sheet-actions").top,
+      actionsFoot: box(".sheet-actions").bottom,
+      fields: { top: body.getBoundingClientRect().top, foot: body.getBoundingClientRect().bottom, scroll: body.scrollHeight - body.clientHeight },
+      sheet: { foot: sheet.getBoundingClientRect().bottom, scroll: sheet.scrollHeight - sheet.clientHeight },
+      window: window.innerHeight,
+    };
+  });
+}
+
+for (const language of ["en", "ro"]) {
+  test.describe(`New Game's dialog under a mouse, in ${language === "en" ? "English" : "Romanian"}`, () => {
+    test.use({ viewport: { width: 1920, height: 1034 }, hasTouch: false, isMobile: false });
+
+    test("is 460 wide while it is folded and 640 with More options open, whatever Technical options is", async ({ page }) => {
+      const widths: number[] = [];
+      for (const name of NEW_GAME) {
+        await open(page, name, language);
+        widths.push((await measure(page)).width);
+      }
+      expect(widths).toEqual([460, 640, 640]);
+
+      await open(page, "sheet-new-game", language);
+      const press = async (fold: string) => {
+        await page.locator(`.sheet:not([hidden]) [data-fold="${fold}"]`).click();
+        // The dialog is put in the middle again in the frame after its size changes.
+        await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+        return { width: (await measure(page)).width, technical: (await page.locator('.sheet:not([hidden]) [data-fold="technical"]').boundingBox())?.y };
+      };
+      const more = await press("more");
+      const technical = await press("technical");
+      expect([more.width, technical.width]).toEqual([640, 640]);
+      // What Technical options opens stands beside its heading, so the heading does not move either.
+      expect(technical.technical).toBeCloseTo(more.technical!, 0);
+      expect((await press("more")).width).toBe(460);
+    });
+
+    test("cuts no name and no choice, and has nothing out of its column", async ({ page }) => {
+      for (const name of NEW_GAME) {
+        await open(page, name, language);
+        expect(await cutFields(page), name).toEqual([]);
+        expect(await overflowing(page), name).toEqual([]);
+      }
+    });
+
+    test("fits a window 900 tall whole, with everything open", async ({ page }) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await open(page, "sheet-new-game-all", language);
+      const at = await pinned(page);
+      expect([at.fields.scroll, at.sheet.scroll]).toEqual([0, 0]);
+    });
+
+    test("keeps its title and its buttons in view at 1366 by 640, while only the fields between them scroll", async ({ page }) => {
+      await page.setViewportSize({ width: 1366, height: 640 });
+      await open(page, "sheet-new-game-all", language);
+      const top = await pinned(page);
+      expect(top.sheet.scroll, "the sheet does not scroll").toBe(0);
+      expect(top.fields.scroll, "the fields do").toBeGreaterThan(0);
+      expect(top.title).toBeGreaterThanOrEqual(0);
+      expect(top.fields.top).toBeGreaterThanOrEqual(top.titleFoot);
+      expect(top.fields.foot).toBeLessThanOrEqual(top.actions);
+      expect(top.actionsFoot).toBeLessThanOrEqual(top.sheet.foot);
+      expect(top.sheet.foot).toBeLessThanOrEqual(top.window);
+      await page.locator(".sheet:not([hidden]) .ng-body").evaluate((node) => (node.scrollTop = node.scrollHeight));
+      const foot = await pinned(page);
+      expect([foot.title, foot.actions]).toEqual([top.title, top.actions]);
+      const seed = (await page.locator('.sheet:not([hidden]) input[name="seed"]').boundingBox())!;
+      expect(seed.y + seed.height).toBeLessThanOrEqual(foot.fields.foot);
+    });
+
+    test("shows what is wrong over its buttons, and takes no room for it while nothing is", async ({ page }) => {
+      await page.setViewportSize({ width: 1366, height: 640 });
+      await open(page, "sheet-new-game-all", language);
+      const line = page.locator(".sheet:not([hidden]) .ng-error");
+      expect(await line.evaluate((node) => node.getBoundingClientRect().height)).toBe(0);
+      await page.locator('.sheet:not([hidden]) input[name="humanName"]').fill("");
+      const wrong = (await line.boundingBox())!;
+      const at = await pinned(page);
+      expect(wrong.height).toBeGreaterThan(10);
+      expect(wrong.y).toBeGreaterThanOrEqual(at.fields.foot);
+      expect(wrong.y + wrong.height).toBeLessThanOrEqual(at.actions);
+      expect(at.actionsFoot).toBeLessThanOrEqual(at.sheet.foot);
+    });
+
+    test("scrolls whole in a window too low for its fields to have 120 between the title and the buttons", async ({ page }) => {
+      await page.setViewportSize({ width: 740, height: 260 });
+      await open(page, "sheet-new-game-all", language);
+      const at = await pinned(page);
+      expect(at.sheet.scroll).toBeGreaterThan(0);
+      expect(at.fields.foot - at.fields.top).toBeCloseTo(120, 0);
+      const deal = page.locator('.sheet:not([hidden]) [data-action="deal"]');
+      await deal.scrollIntoViewIfNeeded();
+      await expect(deal).toBeInViewport({ ratio: 0.99 });
+    });
+  });
+
+  // A phone held upright, and the narrowest one: a finger cannot reach a tooltip, so a name that is cut is lost.
+  for (const [width, height] of [
+    [390, 844],
+    [360, 640],
+  ] as const) {
+    test.describe(`New Game's dialog at ${width} by ${height} under a finger, in ${language === "en" ? "English" : "Romanian"}`, () => {
+      test.use({ viewport: { width, height }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+
+      for (const name of NEW_GAME) {
+        test(`${name} cuts no name and no choice, has nothing out of its column, and keeps its buttons in view`, async ({ page }) => {
+          await open(page, name, language);
+          expect(await cutFields(page)).toEqual([]);
+          expect(await overflowing(page)).toEqual([]);
+          const sheet = await measure(page);
+          expect(sheet.scrollWidth).toBeLessThanOrEqual(sheet.clientWidth);
+          const at = await pinned(page);
+          expect(at.sheet.scroll).toBe(0);
+          expect(at.title).toBeGreaterThanOrEqual(0);
+          expect(at.actionsFoot).toBeLessThanOrEqual(at.window);
+        });
+      }
+
+      test("says what a seed is for in a line, where there is no tooltip", async ({ page }) => {
+        await open(page, "sheet-new-game-all", language);
+        const seed = page.locator('.sheet:not([hidden]) input[name="seed"]');
+        const note = page.locator(`#${await seed.getAttribute("aria-describedby")}`);
+        await expect(note).toBeVisible();
+        await expect(note).toHaveText((await seed.getAttribute("title"))!);
+      });
+    });
+  }
+}

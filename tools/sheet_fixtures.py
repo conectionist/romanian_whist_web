@@ -8,8 +8,8 @@ are not: tests/ScreenshotTool.cpp builds a table by hand and puts each sheet ove
 built by hand too, from its numbers (fullTable() and sheetTable() in tests/TableFixtures.h and
 ScreenshotTool.cpp, sheetRound(), sheetHistory(), sheetTrick() and the standings). A fixture is the
 look format of protocol/look/README.md, with `sheet`, the sheet the picture shows when it is not the
-round sheet or the end of the game, `rulesView`, the view of the rules that is chosen, and `messages`, server messages
-applied after the state.
+round sheet or the end of the game, `rulesView`, the view of the rules that is chosen, `open`, the folded sections that New
+Game opens with, and `messages`, server messages applied after the state.
 
 Run it again after changing a number here; the files it writes are committed.
 """
@@ -261,6 +261,8 @@ def main():
     write('sheet-scores', fixture('sheet-scores.png', state(history=history(), lastTrick=last_trick()), sheet='scores'))
     write('sheet-menu-online', fixture('sheet-menu-online.png', state(table=online_table()), sheet='pause'))
     write('sheet-new-game', fixture('sheet-new-game.png', state(), sheet='new-game'))
+    write('sheet-new-game-more', fixture('sheet-new-game-more.png', state(), sheet='new-game', open=['more']))
+    write('sheet-new-game-all', fixture('sheet-new-game-all.png', state(), sheet='new-game', open=['more', 'technical']))
     write('sheet-online', fixture('sheet-online.png', state(), sheet='online'))
     write('sheet-create-table', fixture('sheet-create-table.png', state(), sheet='create-table'))
     write('sheet-lobby', {'shot': dict(SHOT, file='sheet-lobby.png'), 'state': lobby_state()})

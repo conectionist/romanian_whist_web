@@ -25,6 +25,8 @@ const SHEETS: readonly (readonly [string, Placement])[] = [
   ["sheet-last-trick", "side"],
   ["sheet-scores", "side"],
   ["sheet-new-game", "page"],
+  ["sheet-new-game-more", "page"],
+  ["sheet-new-game-all", "page"],
   ["sheet-online", "page"],
   ["sheet-create-table", "page"],
   ["sheet-lobby", "page"],
@@ -152,6 +154,37 @@ for (const [width, height] of SIZES) {
       expect(inBar[1]).toBe("sheet-title");
       await expect(sheet.locator('.page-bar [data-action="create"]')).toHaveCount(1);
     });
+
+    for (const [language] of LANGUAGES) {
+      test(`New Game in ${language} has nothing to scroll while it is folded, and is a column in the middle that cuts no name when it is open`, async ({ page }) => {
+        await open(page, "sheet-new-game", language);
+        const sheet = page.locator(".sheet:not([hidden])");
+        expect(await sheet.evaluate((node) => node.scrollHeight - node.clientHeight)).toBe(0);
+        await expect(sheet.locator('.page-bar [data-action="deal"]')).toBeInViewport({ ratio: 0.99 });
+        await expect(sheet.locator(".ng-lineup")).toBeInViewport({ ratio: 0.99 });
+        await expect(sheet.locator('[data-fold="more"]')).toBeInViewport({ ratio: 0.99 });
+
+        await open(page, "sheet-new-game-all", language);
+        for (const name of await sheet.locator('input[type="text"]').all()) {
+          await name.fill("Alexandru-Constantin");
+        }
+        const found = await sheet.evaluate((node) => {
+          const body = node.querySelector<HTMLElement>(".ng-body")!;
+          const at = body.getBoundingClientRect();
+          return {
+            units: body.offsetWidth,
+            left: at.left,
+            right: window.innerWidth - at.right,
+            cut: Array.from(node.querySelectorAll<HTMLInputElement>("input.field")).filter((field) => field.scrollWidth > field.clientWidth).map((field) => field.name),
+            across: node.scrollWidth - node.clientWidth,
+          };
+        });
+        expect(found.units).toBe(640);
+        expect(Math.abs(found.left - found.right)).toBeLessThanOrEqual(1);
+        expect(found.cut).toEqual([]);
+        expect(found.across).toBe(0);
+      });
+    }
 
     // A phone's sheet has a width a name cannot widen, and a finger cannot hover for a tooltip: the names' column is as wide
     // as the longest name, and the rest is shared.

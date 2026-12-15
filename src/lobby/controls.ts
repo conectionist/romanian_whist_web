@@ -1,4 +1,5 @@
 import { el } from "../dom/el";
+import { undoOnScroll } from "../dom/range";
 
 // The form controls of New Game and the lobby, in the sheets' own look: dark fields, gold rules, and
 // boxes drawn as the settings sheet draws its check. Real inputs underneath, so the keyboard, a label's
@@ -26,6 +27,91 @@ export function numberField(options: { name: string; min: number; max: number; l
   });
   input.value = String(options.value);
   return input;
+}
+
+// A count chosen on a slider, with each step's number under its tick and the chosen one bold: all the values are seen at
+// once, and one that is not among them cannot be given.
+export class NumberedSlider {
+  readonly element: HTMLElement;
+  readonly input: HTMLInputElement;
+  private readonly ticks = el("div", { class: "ticks" });
+  private readonly numbers = el("div", { class: "numbers" });
+
+  constructor(options: { name: string; min: number; max: number; label: string; value: number }) {
+    this.input = el("input", { attrs: { type: "range", name: options.name, step: "1", "aria-label": options.label } });
+    this.element = el("div", { class: "slider numbered" }, this.input, el("div", { attrs: { "aria-hidden": "true" } }, this.ticks, this.numbers));
+    this.input.addEventListener("input", () => this.paint());
+    undoOnScroll(this.input);
+    this.setRange(options.min, options.max);
+    this.value = options.value;
+  }
+
+  get value(): number {
+    return Number(this.input.value);
+  }
+
+  // Held to the range, as the input itself holds it.
+  set value(next: number) {
+    this.input.value = String(next);
+    this.paint();
+  }
+
+  setRange(min: number, max: number): void {
+    this.input.min = String(min);
+    this.input.max = String(max);
+    const steps = Array.from({ length: max - min + 1 }, (_, at) => ({ number: min + at, left: `calc(7px + (100% - 14px) * ${at / (max - min)})` }));
+    this.ticks.replaceChildren(...steps.map(({ left }) => placed(el("span"), left)));
+    this.numbers.replaceChildren(...steps.map(({ number, left }) => placed(el("span", { text: String(number) }), left)));
+    this.paint();
+  }
+
+  onChange(handler: () => void): void {
+    this.input.addEventListener("input", handler);
+  }
+
+  // How much of the groove is filled, up to the handle's middle, and which number is the chosen one.
+  private paint(): void {
+    const min = Number(this.input.min);
+    this.input.style.setProperty("--v", String((this.value - min) / (Number(this.input.max) - min)));
+    Array.from(this.numbers.children).forEach((number, at) => number.classList.toggle("chosen", min + at === this.value));
+  }
+}
+
+function placed(node: HTMLElement, left: string): HTMLElement {
+  node.style.left = left;
+  return node;
+}
+
+// The heading of a folded part of a form, which opens and closes it. A button and not a <details>, at whose <summary> the
+// sheets' Tab cycle does not stop.
+export class Fold {
+  readonly element: HTMLButtonElement;
+
+  constructor(
+    label: string,
+    name: string,
+    private readonly section: HTMLElement,
+  ) {
+    this.element = el("button", { class: "fold", data: { fold: name }, attrs: { type: "button", "aria-controls": section.id }, text: label });
+    this.open = false;
+  }
+
+  get open(): boolean {
+    return !this.section.hidden;
+  }
+
+  set open(open: boolean) {
+    this.section.hidden = !open;
+    this.element.setAttribute("aria-expanded", String(open));
+  }
+
+  // What to do after a press has opened the part or closed it.
+  onToggle(handler: () => void): void {
+    this.element.addEventListener("click", () => {
+      this.open = !this.open;
+      handler();
+    });
+  }
 }
 
 export interface Choice<V extends string> {

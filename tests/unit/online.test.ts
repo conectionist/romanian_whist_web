@@ -18,6 +18,10 @@ describe("a table to create", () => {
     expect(tableError(table, host)).toBeNull();
   });
 
+  it("does not wait after each round", () => {
+    expect(table.waitAfterRound).toBe(false);
+  });
+
   it("draws the computer player a name that is not yours", () => {
     const first = table.others[0];
     expect(first.kind === "computer" && first.name.toLowerCase()).not.toBe("hana");

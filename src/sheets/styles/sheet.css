@@ -53,11 +53,21 @@
 /* The rules and the forms are laid out for the full width of a sheet. So are the scores: they open from the scaled
    table and become a dialog when a phone is turned upright, where a narrower sheet wraps the Last trick tab. */
 .sheet[data-sheet="rules"],
-.sheet.newgame,
+.sheet[data-sheet="create-table"],
 .sheet.online,
 .sheet.lobby,
 .sheet.scores {
   width: min(720px, calc(100% - 32px));
+}
+
+/* New Game is small while it is folded, and wide enough for its opponents' rows while More options is open. Technical
+   options opens beside its heading, so it never changes the width. */
+.sheet[data-sheet="new-game"][data-placement="dialog"] {
+  width: min(460px, calc(100% - 32px));
+}
+
+.sheet[data-sheet="new-game"][data-placement="dialog"]:has([data-fold="more"][aria-expanded="true"]) {
+  width: min(640px, calc(100% - 32px));
 }
 
 /* What a line of a sheet is. The line heights are Qt's: a label is as tall as its face's ascent and
@@ -534,6 +544,51 @@
 @media (pointer: coarse) {
   .rules-view {
     overscroll-behavior: contain;
+  }
+}
+
+/* New Game: the title, the error and the buttons keep their height, and the fields between them scroll. In a window that
+   would leave the fields under 120 the whole sheet scrolls. */
+.sheet[data-sheet="new-game"][data-placement="dialog"] {
+  --side: 30px;
+  display: flex;
+  flex-direction: column;
+  padding-left: var(--side);
+  padding-right: var(--side);
+  container-type: inline-size;
+}
+
+.sheet[data-sheet="new-game"][data-placement="dialog"] > * {
+  flex: none;
+}
+
+/* The fields' place reaches over the sheet's padding, up to the line inside its border, so that the scroll bar stands in it
+   and a ring round a field at the edge is not cut. The fields are as wide as the sheet's own room whether or not there is a bar. */
+.sheet[data-sheet="new-game"][data-placement="dialog"] > .ng-body {
+  display: grid;
+  flex: 0 1 auto;
+  grid-template-columns: 100cqi;
+  align-content: start;
+  min-height: 120px;
+  margin: 8px calc(5px - var(--side)) 0 calc(-1 * var(--side));
+  padding: 10px 0 4px var(--side);
+  scroll-padding: 10px 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--panel-border) transparent;
+}
+
+@media (pointer: coarse) {
+  .sheet[data-sheet="new-game"][data-placement="dialog"] > .ng-body {
+    overscroll-behavior: contain;
+  }
+}
+
+/* A phone held upright: a name needs the room more than the sheet's sides do. */
+@media (max-width: 480px) {
+  .sheet[data-sheet="new-game"][data-placement="dialog"] {
+    --side: 16px;
   }
 }
 

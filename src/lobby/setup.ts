@@ -173,40 +173,43 @@ function trickCount(seats: number, appended: boolean): number {
   return 10 * seats + 54 + (appended ? 2 : 0);
 }
 
-// What the computer players' pace makes a game wait on them for, with a person at the table: a beat
-// after each bid and one as the bidding ends, a beat before each card, and the dwell after each trick
-// and each round. Your own turns are not in it, nor the dwell after a round that waits for you.
+// What the computer players' pace makes a game wait on them for: a beat after each bid and one as the
+// bidding ends, a beat before each card, and the dwell after each trick and each round. Your own turns
+// are not in it, nor the dwell after a round that waits for you.
 function botWaiting(setup: Setup, pacing: Pacing): number {
   const bots = setup.bots.length;
   const rounds = roundsFor({ seats: seatCount(setup), foreheadAndHidden: setup.foreheadAndHidden });
   const tricks = trickCount(seatCount(setup), setup.foreheadAndHidden);
   const beats = rounds * (bots + 1) + tricks * bots;
   const dwells = tricks + (setup.waitAfterRound ? 0 : rounds);
-  return pacing.beat * beats + pacing.trickDwell * dwells;
+  return (setup.spectator ? pacing.spectatorBeat : pacing.beat) * beats + pacing.trickDwell * dwells;
 }
 
 // A game's length in minutes, as a rule of thumb. Played, your own pace is most of it, about 30 for two
-// and 5 for each player more; a watched game goes at the bots' pace alone.
+// and 5 for each player more; a watched game goes at the bots' pace.
 export const PLAYING_MINUTES_FOR_TWO = 30;
 export const PLAYING_MINUTES_PER_SEAT = 5;
+// Added to a watched game for each round that waits for Continue, in milliseconds: a guess at how long the
+// round sheet is looked at.
+export const WATCHING_PAUSE_PER_ROUND = 5000;
 
 export function estimatedMinutes(setup: Setup): number {
-  if (!setup.spectator) {
-    const seats = seatCount(setup);
-    const measured = (PLAYING_MINUTES_FOR_TWO + PLAYING_MINUTES_PER_SEAT * Math.max(seats - 2, 0)) * 60000;
-    const total = measured + botWaiting(setup, pacingFor(setup.botSpeed)) - botWaiting(setup, pacingFor(DEFAULT_BOT_SPEED));
-    return Math.round(total / 60000);
+  const seats = seatCount(setup);
+  let total = botWaiting(setup, pacingFor(setup.botSpeed));
+  if (setup.spectator) {
+    const rounds = roundsFor({ seats, foreheadAndHidden: setup.foreheadAndHidden });
+    total += setup.waitAfterRound ? WATCHING_PAUSE_PER_ROUND * rounds : 0;
+  } else {
+    // The playing minutes are with the computer players at the default speed, so only the difference counts.
+    total += (PLAYING_MINUTES_FOR_TWO + PLAYING_MINUTES_PER_SEAT * Math.max(seats - 2, 0)) * 60000;
+    total -= botWaiting(setup, pacingFor(DEFAULT_BOT_SPEED));
   }
-  const pacing = pacingFor(setup.botSpeed);
-  const averageTricksPerRound = 4;
-  const rounds = roundsFor({ seats: seatCount(setup), foreheadAndHidden: setup.foreheadAndHidden });
-  const perTrick = pacing.spectatorBeat * seatCount(setup) + pacing.trickDwell;
-  return Math.trunc((perTrick * averageTricksPerRound * rounds) / 60000);
+  return Math.round(total / 60000);
 }
 
 // "26 rounds - about 20 minutes": the count is exact arithmetic over the schedule and the time is a
-// guess, which is the honest division. Two sentences when the estimate rounds to nothing, which a
-// watched game at the instant end of the slider does.
+// guess, which is the honest division. The count alone when the estimate rounds to nothing, which a
+// watched game at the instant end of the slider does when no round waits.
 export function summaryText(setup: Setup): string {
   const rounds = roundsFor({ seats: seatCount(setup), foreheadAndHidden: setup.foreheadAndHidden });
   const minutes = estimatedMinutes(setup);

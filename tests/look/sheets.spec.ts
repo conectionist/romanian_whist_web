@@ -621,6 +621,51 @@ test.describe("the notice for a table drawn small, at 754 by 247", () => {
   });
 });
 
+// Turning a device makes a page a dialog, and back. Back and the page's action are moved into the bar and out of it, and
+// Back and Close are each shown in one of the two, so the keyboard would be left outside the sheet.
+test.describe("a device turned while a page is open", () => {
+  test.use({ viewport: { width: 832, height: 384 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+
+  const focused = (page: Page) =>
+    page.evaluate(() => {
+      const node = document.activeElement as HTMLElement;
+      return node.closest(".sheet:not([hidden])") === null ? "outside" : (node.dataset.action ?? node.dataset.view ?? node.className);
+    });
+  const turn = async (page: Page, upright: boolean) => {
+    await page.setViewportSize(upright ? { width: 384, height: 832 } : { width: 832, height: 384 });
+    await expect(page.locator(".sheet:not([hidden])")).toHaveAttribute("data-placement", upright ? "dialog" : "page");
+  };
+
+  for (const name of ["sheet-rules", "sheet-history"]) {
+    test(`${name} has the keyboard on the way out that is shown, Back or Close`, async ({ page }) => {
+      await open(page, name, "en");
+      expect(await focused(page)).toBe("page-back");
+      for (let turns = 0; turns < 2; turns++) {
+        await turn(page, true);
+        await expect.poll(() => focused(page)).toBe("close");
+        await turn(page, false);
+        await expect.poll(() => focused(page)).toBe("page-back");
+      }
+      await page.keyboard.press("Tab");
+      expect(await focused(page)).not.toBe("outside");
+    });
+  }
+
+  for (const [name, control, what] of [
+    ["sheet-rules", '.switch-tab[data-view="glance"]', "glance"],
+    ["sheet-new-game", '[data-action="deal"]', "deal"],
+  ] as const) {
+    test(`${name} keeps the keyboard on a control that both show`, async ({ page }) => {
+      await open(page, name, "en");
+      await page.locator(`.sheet:not([hidden]) ${control}`).focus();
+      for (const upright of [true, false]) {
+        await turn(page, upright);
+        await expect.poll(() => focused(page)).toBe(what);
+      }
+    });
+  }
+});
+
 // A mouse at the phone's window size has the desktop's table and every sheet as the centred dialog it was.
 test.describe("every sheet under a mouse at 844 by 390", () => {
   test.use({ viewport: { width: 844, height: 390 }, hasTouch: false, isMobile: false });

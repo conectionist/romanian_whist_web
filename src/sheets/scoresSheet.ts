@@ -106,7 +106,7 @@ export class ScoresSheet implements Sheet {
     this.tabs.forEach((tab, index) => {
       tab.addEventListener("click", () => this.select(index, false));
       tab.addEventListener("keydown", (event) => {
-        const next = tabAfter(index, this.tabs.length, event.key);
+        const next = tabAfter(index, this.tabs.length, event);
         if (next !== null) {
           event.preventDefault();
           this.select(next, true);

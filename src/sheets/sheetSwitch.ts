@@ -30,7 +30,7 @@ export class SheetSwitch {
       view.panel.setAttribute("aria-labelledby", id);
       tab.addEventListener("click", () => this.choose(index));
       tab.addEventListener("keydown", (event) => {
-        const next = tabAfter(index, this.tabs.length, event.key);
+        const next = tabAfter(index, this.tabs.length, event);
         if (next !== null) {
           event.preventDefault();
           this.choose(next);

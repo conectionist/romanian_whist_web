@@ -138,18 +138,27 @@ for (const [width, height] of [
   });
 }
 
-test("the table of the cards has the desktop's 120 for its players, and less on a narrow phone, where each row has one line", async ({ page }) => {
+test("the switch leaves Alt and Left to the browser, which goes back", async ({ page }) => {
+  await open(page, "sheet-rules-full");
+  await tabOf(page, "full").focus();
+  await page.evaluate(() => document.addEventListener("keydown", (event) => (document.body.dataset.kept = String(event.defaultPrevented))));
+  for (const held of ["Alt", "Control", "Meta"]) {
+    await tabOf(page, "full").dispatchEvent("keydown", { key: "ArrowLeft", altKey: held === "Alt", ctrlKey: held === "Control", metaKey: held === "Meta", bubbles: true, cancelable: true });
+    await expect(page.locator("body"), held).toHaveAttribute("data-kept", "false");
+    await expectShown(page, "full");
+  }
+});
+
+test("the table of the cards has the desktop's 120 for its players, and less on a phone held upright", async ({ page }) => {
   const table = () =>
     page.locator(".rules-deck").evaluate((node) => ({
       players: node.querySelector("th")!.getBoundingClientRect().width,
-      rows: Array.from(node.querySelectorAll("tbody tr"), (row) => row.getBoundingClientRect().height),
     }));
   await page.setViewportSize({ width: 1920, height: 1034 });
   await open(page, "sheet-rules-full");
   expect((await table()).players).toBeCloseTo(120, 0);
   await page.setViewportSize({ width: 390, height: 844 });
   await expect.poll(async () => (await table()).players).toBeLessThan(90);
-  expect(Math.max(...(await table()).rows)).toBeLessThan(40);
 });
 
 test.describe("the place the two views share, under a mouse", () => {
@@ -264,6 +273,13 @@ for (const width of [390, 360]) {
         for (const view of VIEWS) {
           expect(await viewOf(page, view).evaluate((node) => node.scrollWidth <= node.clientWidth), `${view} fits across`).toBe(true);
         }
+      });
+
+      test(`have each row of the cards' table in ${language} on one line`, async ({ page }) => {
+        await open(page, "sheet-rules-full", language);
+        const rows = await page.locator(".rules-deck tbody tr").evaluateAll((all) => all.map((row) => row.getBoundingClientRect().height));
+        expect(rows).toHaveLength(5);
+        expect(Math.max(...rows)).toBeLessThan(40);
       });
     }
   });

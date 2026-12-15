@@ -516,8 +516,13 @@
 .rules-view[data-view="full"] {
   position: absolute;
   inset: 0;
-  /* Room between the words and the scroll bar. */
-  padding-right: 14px;
+}
+
+/* Room between the words and the scroll bar, which under a finger is drawn over them and takes none. */
+@media not (pointer: coarse) {
+  .rules-view {
+    padding-right: 14px;
+  }
 }
 
 .rules-view:focus-visible {
@@ -610,7 +615,8 @@
 }
 
 .rules-deck :is(th, td) {
-  padding: 6px;
+  /* Less at the sides on a phone held upright, where the longest row is as wide as the sheet. */
+  padding: 6px min(6px, 1vw);
   border-bottom: 1px solid var(--sheet-row-rule);
   line-height: 21px;
 }

@@ -29,6 +29,8 @@ function flowFor(name: string, change?: (sync: any) => void) {
   return { flow, sent };
 }
 
+const press = (key: string, held?: string) => ({ key, altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, ...(held === undefined ? {} : { [held]: true }) });
+
 describe("where a sheet is placed", () => {
   const sides: SheetKey[] = ["last-trick", "scores"];
   const bottoms: SheetKey[] = ["round", "settings", "pause", "leave", "game-over", "menu"];
@@ -153,14 +155,20 @@ describe("the scoreboard's sheet", () => {
   });
 
   it("moves between its tabs with the arrows, stops at the ends, and goes to the first and last with Home and End", () => {
-    expect(tabAfter(0, 2, "ArrowRight")).toBe(1);
-    expect(tabAfter(1, 2, "ArrowRight")).toBe(1);
-    expect(tabAfter(1, 2, "ArrowLeft")).toBe(0);
-    expect(tabAfter(0, 2, "ArrowLeft")).toBe(0);
-    expect(tabAfter(1, 2, "Home")).toBe(0);
-    expect(tabAfter(0, 2, "End")).toBe(1);
-    expect(tabAfter(1, 2, "a")).toBeNull();
-    expect(tabAfter(1, 2, "Enter")).toBeNull();
+    expect(tabAfter(0, 2, press("ArrowRight"))).toBe(1);
+    expect(tabAfter(1, 2, press("ArrowRight"))).toBe(1);
+    expect(tabAfter(1, 2, press("ArrowLeft"))).toBe(0);
+    expect(tabAfter(0, 2, press("ArrowLeft"))).toBe(0);
+    expect(tabAfter(1, 2, press("Home"))).toBe(0);
+    expect(tabAfter(0, 2, press("End"))).toBe(1);
+    expect(tabAfter(1, 2, press("a"))).toBeNull();
+    expect(tabAfter(1, 2, press("Enter"))).toBeNull();
+  });
+
+  it("leaves a key with a modifier to the browser, whose Back is Alt and Left", () => {
+    for (const held of ["altKey", "ctrlKey", "metaKey", "shiftKey"]) {
+      expect(tabAfter(1, 2, press("ArrowLeft", held)), held).toBeNull();
+    }
   });
 });
 

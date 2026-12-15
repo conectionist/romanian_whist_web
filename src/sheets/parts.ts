@@ -72,9 +72,12 @@ export function focusWayOut(sheet: HTMLElement, close: SheetButton): void {
 }
 
 // The tab a key moves to from this one: Left and Right a step, and not past the ends, Home and End to the first
-// and the last. Null for a key that moves nothing.
-export function tabAfter(current: number, count: number, key: string): number | null {
-  switch (key) {
+// and the last. Null for a key that moves nothing, as one with a modifier, which is the browser's: Alt and Left go back.
+export function tabAfter(current: number, count: number, press: Pick<KeyboardEvent, "key" | "altKey" | "ctrlKey" | "metaKey" | "shiftKey">): number | null {
+  if (press.altKey || press.ctrlKey || press.metaKey || press.shiftKey) {
+    return null;
+  }
+  switch (press.key) {
     case "ArrowLeft":
       return Math.max(0, current - 1);
     case "ArrowRight":

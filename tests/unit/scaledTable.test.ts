@@ -12,7 +12,7 @@ import { desktopArrangement, scaledArrangement } from "../../src/table/geometry/
 import { cardPlacement, leadMarkPlacement } from "../../src/table/geometry/trick";
 import { sameLayout } from "../../src/table/renderer";
 import { promptLineFor } from "../../src/table/scaledChrome";
-import { shortPillFor } from "../../src/table/seatPanel";
+import { pillFor, shortPillFor } from "../../src/table/seatPanel";
 import { centre, playedCardHeight } from "../../src/table/space";
 import { sameWindowLayout } from "../../src/table/layoutWatch";
 import { layoutChoiceFor } from "../../src/table/layoutChoice";
@@ -81,6 +81,12 @@ describe("a flat plate's pill", () => {
     expect(shortPillFor(seat({ hasBet: false }), false, true)).toBe("No bid");
     expect(shortPillFor(seat({ hasBet: false }), true, true)).toBe("Bidding…");
     expect(shortPillFor(seat({ hasBet: false }), true, false)).toBe("No bid");
+  });
+
+  it("keeps its words where the desktop's plaque says only ?/?", () => {
+    expect(pillFor(seat({ hasBet: false }), false, true).text).toBe("?/?");
+    expect(shortPillFor(seat({ hasBet: false }), false, true)).toBe("No bid");
+    expect(pillFor(seat({ hasBet: true, tricksWon: 1, bet: 2 }), false, false).text).toBe(shortPillFor(seat({ hasBet: true, tricksWon: 1, bet: 2 }), false, false));
   });
 });
 

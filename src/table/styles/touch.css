@@ -11,11 +11,11 @@ body,
 }
 
 @media (pointer: coarse) {
-  /* On a phone the table's scale makes a bid 15 pixels wide and a card of the fan a slice 20 wide. The
+  /* On a phone the table's scale makes a bid 11 pixels wide and a card of the fan a slice 20 wide. The
      strip is drawn larger until a bid is 44 from the next, about its middle, and the fan until a card
      is 32, about the foot of the table; never smaller than the table's. */
   .bidstrip {
-    scale: max(1, calc(44 / (68 * var(--s))));
+    scale: max(1, calc(44 / (52 * var(--s))));
     transform-origin: 50% 50%;
   }
 
@@ -23,10 +23,12 @@ body,
     position: relative;
   }
 
+  /* The touch area is 52 each way, which meets the next bid's half way and is 44 pixels where the strip is
+     drawn no larger than it has to be. The inset is measured from inside the bid's 1px border. */
   .opt::after {
     content: "";
     position: absolute;
-    inset: -6px -5px;
+    inset: -3px -5px;
   }
 
   .hand {

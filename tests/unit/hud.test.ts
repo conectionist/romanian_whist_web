@@ -5,7 +5,8 @@ import { describe, expect, it } from "vitest";
 import { decode } from "../../src/net/decode";
 import { modelOf, type TableModel } from "../../src/play/model";
 import { Store } from "../../src/play/store";
-import { headerFor, rowsFor, tensionFor, tensionText, trumpFor, widestTensions } from "../../src/table/scoreboard";
+import { trumpFor } from "../../src/table/scaledChrome";
+import { headerFor, rowsFor, tensionFor, tensionText, widestTensions } from "../../src/table/scoreboard";
 import { fieldsFor, plainFields, yourTurn } from "../../src/table/trickPanel";
 import { textOf } from "../../src/dom/runs";
 

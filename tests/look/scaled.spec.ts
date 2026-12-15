@@ -154,12 +154,12 @@ test.describe("the scaled table's plates", () => {
     await expect(played).toBeVisible();
     await page.setViewportSize({ width: 1280, height: 800 });
     await expect(page.locator(".window")).toHaveAttribute("data-layout", "desktop");
-    // Straight down from the logo, as the desktop lays your card: a logo's radius and half a card from the centre.
-    const felt = (await page.locator(".felt").boundingBox())!;
+    // Straight down from the tray, as the desktop lays your card: 12 table units under it. A card is 141 wide there.
+    const tray = (await page.locator(".trump-tray").boundingBox())!;
     const at = (await played.boundingBox())!;
-    const unit = felt.width / 880;
-    expect(at.x + at.width / 2).toBeCloseTo(felt.x + felt.width / 2, 0);
-    expect(at.y + at.height / 2).toBeCloseTo(felt.y + felt.height / 2 + (107.5 + 205.2 / 2) * unit, 0);
+    const unit = at.width / 141;
+    expect(at.x + at.width / 2).toBeCloseTo(tray.x + tray.width / 2, 0);
+    expect(at.y - (tray.y + tray.height)).toBeCloseTo(12 * unit, 0);
   });
 
   test("start a card's flight where it is drawn, raised if it is picked, and as large", async ({ page }) => {

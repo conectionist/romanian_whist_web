@@ -11,6 +11,7 @@ import { modelOf } from "../../src/play/model";
 import { Store } from "../../src/play/store";
 import { cardInSentence, cardNameFor, suitName } from "../../src/table/cardNames";
 import { handLabelFor, seatLabelFor } from "../../src/table/names";
+import { pillWordsFor } from "../../src/table/seatPanel";
 
 const LOOK = join(dirname(fileURLToPath(import.meta.url)), "../../libs/romanian_whist_server/protocol/look");
 const fixture = JSON.parse(readFileSync(join(LOOK, "table-4-players.json"), "utf8")).state;
@@ -127,6 +128,20 @@ describe("what a name panel says", () => {
     expect(seatLabelFor(ana, { active: false, human: false, pill: "Taken/Bid: 1/1" })).toBe("Ana, Taken/Bid: 1/1");
     expect(seatLabelFor(ana, { active: true, human: false, pill: "Taken/Bid: 1/1" })).toBe("Ana, Taken/Bid: 1/1, to move");
     expect(seatLabelFor(you, { active: false, human: true, pill: "No bid yet" })).toBe("Player (you), No bid yet");
+  });
+
+  it("keeps the words the pill had before it was shortened to its numbers", () => {
+    const [you, ana] = seats((state) => {
+      state.snapshot.seats[1].bet = 2;
+      state.snapshot.seats[1].won = 1;
+      state.snapshot.seats[0].bet = null;
+    });
+    const words = (seat: typeof ana, active: boolean, human: boolean) => seatLabelFor(seat, { active, human, pill: pillWordsFor(seat, active, false) });
+    expect(words(ana, false, false)).toBe("Ana, Taken/Bid: 1/2");
+    expect(words(you, false, true)).toBe("Player (you), No bid yet");
+    setLanguage("ro");
+    expect(words(ana, true, false)).toBe("Ana, Făcut/Lic.: 1/2, mută");
+    expect(words(you, false, true)).toBe("Player (tu), Fără licitație");
   });
 
   it("says a person away or replaced, as the person is", () => {

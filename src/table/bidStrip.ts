@@ -2,10 +2,12 @@ import { el, setAttr, setText, stamp } from "../dom/el";
 import { t } from "../i18n/t";
 import { translateGendered, yourGender, type Gendered } from "../i18n/person";
 import type { TableModel } from "../play/model";
+import { centre, fitBox, handTop, stage, trumpTraySize } from "./space";
 
-// The bid strip, src/table/BidStripItem.cpp: a panel on the felt, over the logo, while you bid. It
-// asks the question, offers every bid from 0 to the most the hand allows, and says how the bids
-// stand, or, if you bid last, which bid you may not make.
+// The bid strip, src/table/BidStripItem.cpp: a panel while you bid, which asks the question and offers
+// every bid from 0 to the most the hand allows. The desktop's table puts it on the felt between the tray
+// and your hand; the scaled table puts it in a band and adds how the bids stand or which bid you may not
+// make.
 
 // "You bid last", which Romanian says as a man or as a woman: "Licitezi ultimul", "Licitezi ultima".
 const YOU_BID_LAST: Gendered = {
@@ -100,6 +102,53 @@ export function offers(fields: Pick<Fields, "highest" | "forbidden">, bet: numbe
   return bet >= 0 && bet <= fields.highest && !(fields.forbidden !== null && fields.forbidden === bet);
 }
 
+// The shapes the desktop's strip takes: with its question, bids only, or bids only below the table. A
+// finger enlarges the strip, and where it is then too tall for the room between the tray and your hand it
+// drops its question, and where it is still too tall it stands under the table.
+export type StripForm = "question" | "bids" | "below";
+
+// Table units the strip must have to spare, in all, before it counts as fitting its room.
+export const STRIP_SPARE = 12;
+
+// How far under the fit box's foot the strip stands when it is below the table, in table units.
+export const STRIP_BELOW_GAP = 24;
+
+export interface StripFacts {
+  seatCount: number;
+  // The strip's height as laid out, which its enlargement does not change: with the question, and without.
+  heights: { question: number; bids: number };
+  // How much the stylesheet draws the strip and the hand larger than the table's scale, 1 under a mouse.
+  strip: number;
+  hand: number;
+}
+
+// The room for the strip: from the tray's foot to the top of your hand, which a finger enlarges about
+// the table's foot.
+function roomFor(seatCount: number, hand: number): { top: number; bottom: number } {
+  return { top: centre.y + trumpTraySize(seatCount).h / 2, bottom: stage.h - (stage.h - handTop) * hand };
+}
+
+export function stripFormFor(facts: StripFacts): StripForm {
+  const room = roomFor(facts.seatCount, facts.hand);
+  const fits = (height: number) => height * facts.strip + STRIP_SPARE <= room.bottom - room.top;
+  if (fits(facts.heights.question)) {
+    return "question";
+  }
+  return fits(facts.heights.bids) ? "bids" : "below";
+}
+
+// Where the top of the strip's box is for this form. The strip is enlarged about its middle, so it is
+// the middle that stands in the middle of the room, or the enlarged strip's top that stands the gap
+// under the table.
+export function stripTopFor(form: StripForm, facts: StripFacts): number {
+  const height = form === "question" ? facts.heights.question : facts.heights.bids;
+  if (form === "below") {
+    return fitBox.y + fitBox.h + STRIP_BELOW_GAP + (height * facts.strip) / 2 - height / 2;
+  }
+  const room = roomFor(facts.seatCount, facts.hand);
+  return (room.top + room.bottom) / 2 - height / 2;
+}
+
 export class BidStrip {
   readonly element: HTMLElement;
   private readonly question = el("div", { class: "bid-question" });
@@ -122,6 +171,8 @@ export class BidStrip {
     this.element = el("div", { class: "panel bidstrip", attrs: { role: "group", "aria-labelledby": "bid-question" } }, this.question, this.label, this.row, this.note);
     this.element.hidden = true;
     stamp(this.element);
+    // Where no band places it, the strip is the desktop's, which has no note.
+    this.place(null);
   }
 
   // Told which bid was chosen.
@@ -186,15 +237,49 @@ export class BidStrip {
       }
       this.row.style.maxWidth = "";
       this.element.removeAttribute("data-label");
-      this.note.hidden = false;
+      this.note.hidden = true;
       setText(this.lead, "");
+      this.setForm("question");
       return;
     }
+    this.setForm(null);
     style.left = `${band.x}px`;
     style.top = `${band.y}px`;
     style.width = `${band.w}px`;
     style.transform = "translateY(-50%)";
     this.flow();
+  }
+
+  // The desktop's strip with or without its question. A question that is not drawn is still what names the
+  // strip to a screen reader. The scaled table has no forms.
+  private setForm(form: StripForm | null): void {
+    setAttr(this.element, "data-form", form);
+    this.question.classList.toggle("sr-only", form === "bids" || form === "below");
+  }
+
+  // How much the stylesheet draws the strip larger than the table's scale: 1 where it does not, as under a
+  // mouse.
+  enlargement(): number {
+    const scale = getComputedStyle(this.element).scale;
+    const value = scale === "none" ? 1 : parseFloat(scale);
+    return Number.isFinite(value) ? value : 1;
+  }
+
+  // Chooses the desktop's strip's form for the room it has, and stands it there. `hand` is how much the
+  // stylesheet enlarges your hand.
+  fit(seatCount: number, hand: number): void {
+    if (this.band !== null || this.element.hidden) {
+      return;
+    }
+    // Each form's height, as the stylesheet lays it out.
+    this.setForm("question");
+    const question = this.element.offsetHeight;
+    this.setForm("bids");
+    const bids = this.element.offsetHeight;
+    const facts = { seatCount, heights: { question, bids }, strip: this.enlargement(), hand };
+    const form = stripFormFor(facts);
+    this.setForm(form);
+    this.element.style.top = `${stripTopFor(form, facts)}px`;
   }
 
   // Where the label stands, and how the bids wrap, for the band's width and the bids offered.

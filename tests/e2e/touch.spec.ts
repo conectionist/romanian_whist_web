@@ -427,11 +427,15 @@ test.describe("a touch screen that has the desktop's table", () => {
     for (let at = 1; at < centres.length; at++) {
       expect(centres[at].x - centres[at - 1].x).toBeGreaterThanOrEqual(43.5);
     }
-    // A touch 22 above or below the middle of a bid, and half the way to its neighbour, still lands on it.
+    // A touch 22 above or below the middle of a bid, and half the way to its neighbour, still lands on it. The two
+    // touch areas meet there, and the browser rounds where to a pixel.
     const lands = (x: number, y: number) => page.evaluate(([px, py]) => document.elementFromPoint(px, py)?.closest(".opt")?.textContent ?? null, [x, y]);
+    // The strip takes no touch in its first moment.
+    await expect.poll(() => lands(centres[0].x, centres[0].y)).toBe("0");
     expect(await lands(centres[0].x, centres[0].y - 21)).toBe("0");
     expect(await lands(centres[0].x, centres[0].y + 21)).toBe("0");
-    expect(await lands(centres[0].x + 21, centres[0].y)).toBe("0");
+    expect(await lands(centres[0].x + 20, centres[0].y)).toBe("0");
+    expect(await lands(centres[0].x + 22, centres[0].y)).not.toBeNull();
 
     const corner = await page.evaluate(() => {
       const box = document.querySelector('[data-button="history"]')!.getBoundingClientRect();
@@ -442,6 +446,56 @@ test.describe("a touch screen that has the desktop's table", () => {
     expect(corner).toEqual({ top: "history", foot: "history", over: null });
   });
 });
+
+// The strip appears over the place of the round's Continue, and at once when you bid first: a second tap of a quick
+// pair would place a bid, which cannot be taken back.
+for (const [width, height] of [
+  [390, 844],
+  [1180, 820],
+] as const) {
+  test.describe(`a touch screen of ${width} by ${height} between two rounds`, () => {
+    test.use({ viewport: { width, height } });
+
+    test("a bid takes no touch in the strip's first moment, and takes one soon after", async ({ page }) => {
+      await page.goto("/?solo=2&seed=7&speed=4&wait=1");
+      await expect(page.locator("body")).toHaveAttribute("data-status", "at a table");
+      await bids(page).first().waitFor();
+      // The first two rounds deal one card each, so the bids stand in the same places in both.
+      const box = (await bids(page).first().boundingBox())!;
+      // A tap refused in that moment is tried again by Playwright, which first scrolls what a finger cannot.
+      await expect(page.locator(".bidstrip")).toHaveCSS("pointer-events", "auto");
+      await bids(page).first().tap();
+      await playable(page).first().waitFor();
+      await playWithTwoTaps(page, { cleared: true, moved: true });
+      const next = sheet(page, "round").locator('[data-action="continue"]:not(:disabled)');
+      await next.waitFor();
+
+      // What a touch there lands on, from the first frame the strip is shown in until it is a bid.
+      const landings = page.evaluate(
+        ([x, y]) =>
+          new Promise<(string | null)[]>((resolve) => {
+            const found: (string | null)[] = [];
+            const look = () => {
+              if (document.querySelector(".bidstrip:not([hidden])") !== null) {
+                found.push(document.elementFromPoint(x, y)?.closest(".opt")?.textContent ?? null);
+              }
+              if (found.at(-1) || found.length > 600) {
+                resolve(found);
+              } else {
+                requestAnimationFrame(look);
+              }
+            };
+            look();
+          }),
+        [box.x + box.width / 2, box.y + box.height / 2],
+      );
+      await next.tap();
+      const found = await landings;
+      expect(found[0]).toBeNull();
+      expect(found.at(-1)).toBe("0");
+    });
+  });
+}
 
 test("the table asks for no zoom and no callout, and selects nothing, whatever is held down", async ({ page }) => {
   await page.goto("/?solo=3&seed=7&speed=4");

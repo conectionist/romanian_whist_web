@@ -1,23 +1,51 @@
-/* The bid strip, src/table/BidStripItem.cpp: 680 wide at (428, 486), over the logo. */
+/* The bid strip, src/table/BidStripItem.cpp, on the desktop's table: 560 wide with its question, between the
+   tray and your hand. The script sets its top, and says by data-form whether the question is drawn. */
 .bidstrip {
-  left: 428px;
-  top: 486px;
-  width: 680px;
+  left: 768px;
+  top: 669px;
+  width: 560px;
+  translate: -50% 0;
   padding: 16px 22px 18px;
   text-align: center;
 }
 
+/* The desktop's strip comes up where a round's Continue was, at once when you bid first. The second press of a
+   quick pair would place a bid, which cannot be taken back, so the strip takes no press at first. */
+.bidstrip[data-form] {
+  animation: strip-settles 400ms step-end;
+}
+
+@keyframes strip-settles {
+  from {
+    pointer-events: none;
+  }
+}
+
+/* Without the question the strip is as wide as its bids and its padding, and no wider than the window: nine
+   bids drawn 44 pixels apart fill a phone held upright, and stand over the padding there. A unit of the strip
+   is --s pixels, or the 44/52 it is enlarged to under a finger. */
+.bidstrip[data-form="bids"],
+.bidstrip[data-form="below"] {
+  width: max-content;
+  max-width: calc(100vw / max(var(--s), 44 / 52));
+}
+
 .bid-question {
   font-family: var(--f-head);
-  font-size: 25px;
+  font-size: 34px;
   color: var(--cream);
 }
 
 .bid-row {
   display: flex;
   justify-content: center;
-  gap: 10px;
+  gap: 8px;
   margin-top: 12px;
+}
+
+.bidstrip[data-form="bids"] .bid-row,
+.bidstrip[data-form="below"] .bid-row {
+  margin-top: 0;
 }
 
 .bid-note {
@@ -27,15 +55,16 @@
 }
 
 .opt {
-  width: 58px;
-  height: 62px;
+  flex: none;
+  width: 44px;
+  height: 48px;
   padding: 0;
   border: 1px solid var(--button-border);
-  border-radius: 8px;
+  border-radius: 7px;
   background: linear-gradient(180deg, var(--button-top), var(--button-bottom));
   box-shadow: 0 4px 10px var(--bid-shadow);
   font-family: var(--f-head);
-  font-size: 28px;
+  font-size: 38px;
   color: var(--cream);
   cursor: pointer;
 }

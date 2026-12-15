@@ -349,6 +349,9 @@ the fonts are not asked for again.
   gets no double-tap zoom, no callout and no selection. Where the pointer is coarse the bid strip and
   the hand are drawn larger on a small window, so that a bid is 44 pixels from the next and a card of the
   fan 32, and the corner panels are drawn no smaller than half; the look is the mouse's everywhere else.
+  Where the strip, so enlarged, does not fit between the trump's tray and your hand, it drops its question
+  and keeps its bids, and the question is still its name for a screen reader; where the bids do not fit
+  either, as on a phone held upright, they stand below the table.
 - **Small windows.** The page works down to 740 by 360: the main menu draws smaller to fit, a sheet taller
   than the window scrolls and opens at its top, and the table is fitted as always. A phone held upright is
   told to turn it.

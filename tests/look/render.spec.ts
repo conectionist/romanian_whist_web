@@ -508,10 +508,9 @@ for (const [width, height] of [
   });
 }
 
-// The seats stand where the table has them, at the table's own scale, under a finger as under a mouse: the
-// panels and the racks are at the places the layout gives them in a window the table fills whole, which is any
-// narrower than 1366 or lower than 686 under a finger, and under 0.85 of that either way under a mouse. A larger
-// window lays the table out, in tests/look/layout.spec.ts.
+// The panels and the racks stand where the table has them, at its own scale, in a window the table fills whole: under
+// 1366 by 686 either way under a finger, and under 0.85 of that under a mouse. A larger window lays the table out, in
+// tests/look/layout.spec.ts.
 for (const [touch, pointer] of [
   [false, "a mouse"],
   [true, "a finger"],

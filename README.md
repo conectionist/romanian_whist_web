@@ -375,7 +375,8 @@ the fonts are not asked for again.
   drops it. Such a window offers Full screen in the menu bar, left of Exit, while the browser has it and the web
   app is not in it. In a smaller window, or under a finger below 1366 by 686, the whole table is drawn at one scale.
   The unit tests compare the port with the desktop's own answers, in `tests/unit/fixtures/desktopLayouts.json`,
-  which `tools/desktop_layouts.cpp` makes: its first lines say how to build and run it.
+  which `tools/desktop_layouts.cpp` makes: its first lines say how to build and run it. The last form is compared
+  with the same rules written apart in `tools/last_form.py`, whose answers are in `tests/unit/fixtures/lastForm.json`.
 
 ## The Romanian
 

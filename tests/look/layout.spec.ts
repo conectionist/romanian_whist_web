@@ -11,10 +11,9 @@ const LOOK = join(HERE, "../../libs/romanian_whist_server/protocol/look");
 // The table for two is the web app's own, and the others are the server's.
 const stateOf = (name: string) => JSON.parse(readFileSync(join(name === "table-2-players" ? join(HERE, "fixtures") : LOOK, `${name}.json`), "utf8")).state;
 
-// The desktop's table laid out for a window that holds it, and for a mouse's window just under that, where it
-// takes a last form: every panel, tab, player and your hand measured in the browser, where the sizes and the
-// scales they are drawn at are real. Nothing may touch anything else, the text stays readable, and a window that
-// is dragged re-places all of it.
+// The desktop's table laid out for a window that holds it, and in its last form for a mouse's window just under that,
+// measured in the browser, where the sizes and scales are real. Nothing may touch anything else, the text stays
+// readable, and a window that is dragged re-places all of it.
 
 interface Box {
   name: string;
@@ -680,6 +679,77 @@ for (const [width, height] of COVER_WINDOWS) {
       });
     }
   });
+}
+
+// Your outer cards run past the window's foot in the last form, and the browser scrolls a box to show what has the focus.
+for (const [width, height] of [
+  [1366, 650],
+  [1366, 600],
+  [1162, 584],
+] as const) {
+  test.describe(`the keyboard in your hand at ${width} by ${height}`, () => {
+    test.use({ viewport: { width, height } });
+
+    for (const shot of ["table-4-players", "table-6-players"]) {
+      test(`leaves the table where it stands, with ${shot}`, async ({ page }) => {
+        await open(page, shot, "en");
+        const state = stateOf(shot);
+        const hand = ["AC", "4H", "JD", "6H", "7H", "8H", "9H", "TH"];
+        state.snapshot.seats[0].hand = hand;
+        state.snapshot.seats[0].cards = hand.length;
+        state.prompt = { ...state.prompt, hand, legal: hand.map((_, at) => at) };
+        await lookApply(page, { type: "sync", seq: 0, ...state });
+        await expect(page.locator(".hand .hcard:not([hidden])")).toHaveCount(hand.length);
+        expect((await measure(page)).last, "the last form").toBe(true);
+        const foot = await page.locator(".hand .hcard:not([hidden])").evaluateAll((cards) => Math.max(...cards.map((card) => card.getBoundingClientRect().bottom)));
+        expect(foot, "the cards run past the window's foot").toBeGreaterThan(height + 1);
+
+        const top = () => page.locator(".roundpanel").evaluate((panel) => panel.getBoundingClientRect().top);
+        const before = await top();
+        const onCard = () => page.evaluate(() => document.activeElement?.closest(".hcard") !== null && document.activeElement !== document.body);
+        for (let press = 0; press < 25 && !(await onCard()); press++) {
+          await page.keyboard.press("Tab");
+        }
+        expect(await onCard(), "Tab reaches your hand").toBe(true);
+        expect(await top(), "the round panel stays where it was").toBeCloseTo(before, 1);
+        expect(await page.locator(".view").evaluate((view) => view.scrollTop)).toBe(0);
+      });
+    }
+  });
+}
+
+// The countdown stands on your panel while you bid, and what the panel says then is still to be read.
+for (const [width, height] of [
+  [1366, 686],
+  [1366, 650],
+  [1162, 584],
+] as const) {
+  for (const language of ["en", "ro"]) {
+    test(`the countdown on your panel leaves what it says to be read while you bid, at ${width} by ${height} in ${language}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await open(page, "bidding", language);
+      const found = await page.evaluate(() => {
+        const seat = document.querySelector('.seat[data-seat="0"]')!;
+        const chip = seat.querySelector<HTMLElement>(".presence")!;
+        chip.textContent = "0:12";
+        chip.hidden = false;
+        const pill = seat.querySelector(".pill")!;
+        const words = document.createRange();
+        words.selectNodeContents(pill);
+        const [text, over] = [words.getBoundingClientRect(), chip.getBoundingClientRect()];
+        // An empty inline block stands on the line the letters stand on.
+        const probe = document.createElement("span");
+        probe.style.cssText = "display:inline-block;width:0;height:0";
+        pill.append(probe);
+        const baseline = probe.getBoundingClientRect().bottom;
+        probe.remove();
+        return { says: pill.textContent, covered: over.left < text.right && over.right > text.left && over.top < baseline && over.bottom > text.top, foot: over.bottom };
+      });
+      expect(found.says).toMatch(/^(Bidding|Licitează)/);
+      expect(found.covered, `"${found.says}" is covered`).toBe(false);
+      expect(found.foot, "the chip is inside the window").toBeLessThanOrEqual(height);
+    });
+  }
 }
 
 // In the last form your panel lies over your cards and lets the pointer through to them, where a click on a card's

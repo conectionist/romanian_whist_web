@@ -124,6 +124,12 @@
   --s: 1;
 }
 
+/* Your cards may run past the foot of a laid-out table's window, and the focus on one of them must not carry the
+   table up to show it: a clipped box cannot be scrolled. */
+.view[data-fit="laid"] {
+  overflow: clip;
+}
+
 /* Table units are CSS pixels, scaled and placed by view.ts. */
 .space,
 .space-top {

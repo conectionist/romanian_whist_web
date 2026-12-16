@@ -806,10 +806,8 @@ describe("the last form, for a mouse's window just under the line", () => {
   });
 });
 
-// Answers of a trial of the same rules written apart, in Python, for windows just under the desktop's least: a row is
-// [players, window width, window height, long names, watched, kind, board, scores open and trick shown, the table
-// centre's y, your card's y]. The kind is D where the desktop's rules fit, U or B for the last form with and without the
-// question, W for a watched game, and X where nothing fits.
+// The answers of tools/last_form.py, the same rules written apart in Python, for windows just under the desktop's
+// least. The tool's first lines say what is in a row.
 type Row = [number, number, number, number, number, "D" | "U" | "B" | "W" | "X", number?, string?, number?, number?];
 const trial = (JSON.parse(readFileSync(new URL("./fixtures/lastForm.json", import.meta.url), "utf8")) as { rows: Row[] }).rows;
 

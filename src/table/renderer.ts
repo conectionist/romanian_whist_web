@@ -4,7 +4,7 @@ import type { TableModel } from "../play/model";
 import { animates, type Pace } from "../play/motion";
 import { currentLanguage } from "../i18n/language";
 import { t } from "../i18n/t";
-import { BidBubble, textFor } from "./bidBubble";
+import { BidBubble, textFor, type Hang } from "./bidBubble";
 import { BidStrip, shortNoteFor } from "./bidStrip";
 import { CornerButtons } from "./buttons";
 import { EdgePanel } from "./edgePanel";
@@ -24,7 +24,7 @@ import { RoundPanel } from "./roundPanel";
 import { ScaledChrome } from "./scaledChrome";
 import { Scoreboard } from "./scoreboard";
 import { SeatPanel, countdownFor, panelScale } from "./seatPanel";
-import { centre, type Size } from "./space";
+import { centre, fitBox, type Size } from "./space";
 import { TableTop } from "./tableTop";
 import { TrickView } from "./trick";
 import { TrickPanel } from "./trickPanel";
@@ -46,6 +46,10 @@ export function sameLayout(a: ViewLayout, b: ViewLayout): boolean {
   }
   return b.kind === "scaled" && a.scale === b.scale && a.size.w === b.size.w && a.size.h === b.size.h;
 }
+
+// How far inside the window's top a bubble stays on the scaled table, in its units. Under the menu bar a bubble may
+// touch the top: any lower, it would cover more of the name on a slim panel.
+const BUBBLE_INSET = 2;
 
 // How long the window must be still, after it was resized, before the table's panels may open again.
 export const DRAG_MS = 150;
@@ -132,9 +136,10 @@ export class TableScene {
   private arrangement: Arrangement | null = null;
   // The desktop's layout the table is drawn in: none while it is drawn whole.
   private laid: Layout | null = null;
-  // What the layout is for: the seats, the panels' sizes and the view it was solved in. The sizes are measured
+  // What the layout is for: the seats, whether nobody sits at the bottom one, the panels' sizes and the view. The sizes are measured
   // again when the seats, their names or the language change, or the fonts load, and only ever grow in between.
   private seatCount = 0;
+  private watched = false;
   private sizes: Sizes | null = null;
   private sizesFor = "";
   private sizesNow = "";
@@ -321,6 +326,7 @@ export class TableScene {
       this.placeScaled(scaledTable);
     }
     this.seatCount = model === null ? 0 : model.seats.length;
+    this.watched = model !== null && !humanSeated(model.seats.length, model.humanSeat);
     if (model === null) {
       this.ensureSeats(0);
       this.tray.hide();
@@ -427,7 +433,18 @@ export class TableScene {
 
   // Keeps a bubble that is showing over its seat as the seat is drawn.
   private followPanel(seat: number, spot: Spot): void {
-    this.bubbles[seat].follow(spot.panel, panelScale(spot.look, spot.panel));
+    this.bubbles[seat].follow(this.hangOver(spot));
+  }
+
+  // How a bubble hangs over this seat: as large as the panel is drawn, and inside the view. The scaled table draws
+  // every bubble at one size, in the window's own units.
+  private hangOver(spot: Spot): Hang {
+    if (this.layout.kind === "scaled") {
+      return { panel: spot.panel, scale: 1, leastTop: BUBBLE_INSET };
+    }
+    const placement = this.view.placement;
+    const leastTop = placement === null ? -Infinity : fitBox.y - placement.fit.y / placement.fit.scale;
+    return { panel: spot.panel, scale: panelScale(spot.look, spot.panel), leastTop };
   }
 
   // The desktop's table, fitted to the view again: the scene says where each piece of it stands in the new fit.
@@ -513,7 +530,7 @@ export class TableScene {
     }
     this.laidView = { w: view.w, h: view.h };
     const choices = { scores: this.scoreEdge.choice, trick: this.trickEdge.choice };
-    this.laid = layOut(this.seatCount, view, sizes, wantedFor(choices, before, this.dragging), touched());
+    this.laid = layOut(this.seatCount, view, sizes, wantedFor(choices, before, this.dragging), touched(), this.watched);
     return this.laid === null ? null : laidFit(this.laid.board, this.laid.centre);
   }
 
@@ -651,9 +668,7 @@ export class TableScene {
       if (spot === null || spot === undefined) {
         continue;
       }
-      // On the scaled table the pill stays inside the window, over the plate if the plate is at the top.
-      const scaled = this.layout.kind === "scaled";
-      this.bubbles[index].say(textFor(index === next.humanSeat, next.seats[index].bet), spot.panel, animate, scaled ? 2 : undefined, scaled ? 1 : panelScale(spot.look, spot.panel));
+      this.bubbles[index].say(textFor(index === next.humanSeat, next.seats[index].bet), this.hangOver(spot), animate);
     }
   }
 

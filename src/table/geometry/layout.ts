@@ -5,8 +5,9 @@ import { isTop, panelRect } from "./seats";
 
 // Where everything goes in a view, in its pixels: the table as large as fits, and each kind of text between a
 // least and a most size of its own, so that in a small window the panels stay readable while the table gives way.
-// Ported from the desktop's src/table/TableLayout.cpp, constant for constant and step for step: the search
-// is in whole steps, and the order of the arithmetic decides which step it stops at.
+
+// Ported from the desktop's src/table/TableLayout.cpp, constant for constant and step for step: the search is in
+// whole steps, and the order of the arithmetic decides which step it stops at.
 
 // Pixel sizes: the panels' body text, the bid strip's question, your hand's card height, and the name on a
 // player's card.
@@ -86,6 +87,12 @@ export interface Forms {
   slimTop: boolean;
   slimYou: boolean;
   icons: boolean;
+}
+
+// Who is at the table: how many, and whether nobody here sits at the bottom, as in a game that is watched.
+interface Table {
+  seats: number;
+  watched: boolean;
 }
 
 // Each item's scale in pixels per unit of its own. `squeeze` is how far toward its most size each size was let
@@ -237,7 +244,7 @@ function fits(extra: readonly Named[], placed: readonly Named[], layout: Layout)
   return true;
 }
 
-// Everything at table scale `board` with these forms and scales, whatever overlaps: check() says whether it fits.
+// Everything at table scale `board` with these forms and scales, whether or not it overlaps.
 interface Placed {
   layout: Layout;
   // Where each edge panel would go open and folded, and whether it fits open.
@@ -257,8 +264,9 @@ interface Placed {
   stripRoom: number;
 }
 
-// The other players' cards round the rim and yours on your hand, about the table's centre.
-function placeSeats(seatCount: number, p: Layout): void {
+// The other players' cards round the rim and yours on your hand, about the table's centre. Watched, the bottom
+// player has a rack on the rim and no hand, and their card is just outside the rim as the others are.
+function placeSeats({ seats: seatCount, watched }: Table, p: Layout): void {
   const rim = (woodRadius + RIM_AIR) * p.board;
 
   for (let step = 1; step < seatCount; step++) {
@@ -295,7 +303,7 @@ function placeSeats(seatCount: number, p: Layout): void {
   }
 
   const yours = times(p.forms.slimYou ? SLIM_PANEL : panelSize, p.scales.you);
-  p.seats[0] = { x: -yours.w / 2, y: p.fan.y + COVER * handCardHeight * p.scales.hand, w: yours.w, h: yours.h };
+  p.seats[0] = { x: -yours.w / 2, y: watched ? rim : p.fan.y + COVER * handCardHeight * p.scales.hand, w: yours.w, h: yours.h };
 }
 
 // Moves the table, your hand and the cards from about the table's centre into the view, centred in its height,
@@ -367,13 +375,13 @@ const NOWHERE: Rect = { x: 0, y: 0, w: 0, h: 0 };
 
 export const WIDEST_FAN = fanBounds(MOST_CARDS);
 
-function arrange(seatCount: number, view: Size, board: number, forms: Forms, scales: Scales, sizes: Sizes): Placed {
+function arrange(table: Table, view: Size, board: number, forms: Forms, scales: Scales, sizes: Sizes): Placed {
   const p: Layout = {
     board,
     centre,
     forms,
     scales,
-    seats: new Array<Rect>(seatCount).fill(NOWHERE),
+    seats: new Array<Rect>(table.seats).fill(NOWHERE),
     // Your hand at its widest, its top where the table puts it.
     fan: {
       x: (WIDEST_FAN.x - centre.x) * scales.hand,
@@ -409,11 +417,11 @@ function arrange(seatCount: number, view: Size, board: number, forms: Forms, sca
     stripRoom: 0,
   };
 
-  placeSeats(seatCount, p);
+  placeSeats(table, p);
   centreIn(view, placed);
   placeCorners(view, sizes, p);
-  placeEdges(seatCount, view, sizes, placed);
-  placeStrip(seatCount, sizes, placed);
+  placeEdges(table.seats, view, sizes, placed);
+  placeStrip(table.seats, sizes, placed);
   return placed;
 }
 
@@ -479,8 +487,8 @@ function check(view: Size, placed: Placed): boolean {
 }
 
 // A layout at table scale `board` with these forms and scales, or none.
-function place(seatCount: number, view: Size, board: number, forms: Forms, scales: Scales, sizes: Sizes): Placed | null {
-  const placed = arrange(seatCount, view, board, forms, scales, sizes);
+function place(table: Table, view: Size, board: number, forms: Forms, scales: Scales, sizes: Sizes): Placed | null {
+  const placed = arrange(table, view, board, forms, scales, sizes);
   return check(view, placed) ? placed : null;
 }
 
@@ -501,16 +509,16 @@ function firstOf<T>(from: number, to: number, attempt: (board: number) => T | nu
 
 // The table at the largest scale that fits with the first form that keeps it no smaller than KEEP_FULL of its
 // whole size; failing that, the largest any form gives.
-function solveAt(seatCount: number, view: Size, sizes: Sizes, squeeze: number, finger: boolean): Placed | null {
+function solveAt(table: Table, view: Size, sizes: Sizes, squeeze: number, finger: boolean): Placed | null {
   const scales = scalesFor(view, squeeze, finger);
   const cap = KEEP_FULL * fitScale(view);
   const most = Math.min((view.w / 2 - INSET) / woodRadius, (view.h - 2 * INSET) / (2 * woodRadius));
-  const order = formsFor(seatCount);
+  const order = formsFor(table.seats);
 
   let best: Placed | null = null;
 
   for (let i = 0; i < order.length; i++) {
-    const at = (board: number) => place(seatCount, view, board, order[i], scales, sizes);
+    const at = (board: number) => place(table, view, board, order[i], scales, sizes);
     const found = most >= BOARD_LEAST ? firstOf(most, BOARD_LEAST, at) : null;
 
     if (found === null) {
@@ -552,7 +560,7 @@ function allowed(choice: boolean | null, may: boolean, open: boolean): boolean {
 
 // The edge panels opened where they fit, the table giving up to KEEP_FULL of its size for them: both, then the
 // scores alone, then the trick panel alone, then neither.
-function opened(seatCount: number, view: Size, sizes: Sizes, placed: Placed, wanted: Wanted): Layout {
+function opened(table: Table, view: Size, sizes: Sizes, placed: Placed, wanted: Wanted): Layout {
   const cap = KEEP_FULL * fitScale(view);
   const floor = Math.max(Math.min(placed.layout.board, cap), BOARD_LEAST);
 
@@ -576,7 +584,7 @@ function opened(seatCount: number, view: Size, sizes: Sizes, placed: Placed, wan
     }
 
     const roomy = (board: number): Placed | null => {
-      const smaller = place(seatCount, view, board, placed.layout.forms, placed.layout.scales, sizes);
+      const smaller = place(table, view, board, placed.layout.forms, placed.layout.scales, sizes);
 
       // A panel the player chose to open needs no room.
       const openRoom = !open || wanted.scoresOpen !== null || (smaller !== null && smaller.scoresFit);
@@ -622,14 +630,14 @@ export function scalesFor(view: Size, squeeze = 1, finger = false): Scales {
   };
 }
 
-function solve(seatCount: number, view: Size, sizes: Sizes, wanted: Wanted, finger: boolean): Layout | null {
-  if (seatCount < 2 || view.w <= 0 || view.h <= 0) {
+function solve(table: Table, view: Size, sizes: Sizes, wanted: Wanted, finger: boolean): Layout | null {
+  if (table.seats < 2 || view.w <= 0 || view.h <= 0) {
     return null;
   }
   for (const squeeze of SQUEEZES) {
-    const placed = solveAt(seatCount, view, sizes, squeeze, finger);
+    const placed = solveAt(table, view, sizes, squeeze, finger);
     if (placed !== null) {
-      return opened(seatCount, view, sizes, placed, wanted);
+      return opened(table, view, sizes, placed, wanted);
     }
   }
   return null;
@@ -637,18 +645,19 @@ function solve(seatCount: number, view: Size, sizes: Sizes, wanted: Wanted, fing
 
 let last: { key: string; layout: Layout | null } | null = null;
 
-// The layout for `seatCount` players in `view`, or none where nothing fits. Under a finger the strip is drawn
-// larger, and where the table does not then fit with the question the strip is tried again without it. The last
-// answer is kept, so that a redraw with the same inputs does not solve again.
-export function layOut(seatCount: number, view: Size, sizes: Sizes, wanted: Wanted, finger: boolean): Layout | null {
-  const key = JSON.stringify([seatCount, view, sizes, wanted, finger]);
+// The layout for `seatCount` players in `view`, or none where nothing fits. A finger's strip is larger, and where the
+// table does not then fit with the question the strip is tried without it. The last answer is kept, so that a redraw
+// with the same inputs does not solve again.
+export function layOut(seatCount: number, view: Size, sizes: Sizes, wanted: Wanted, finger: boolean, watched = false): Layout | null {
+  const key = JSON.stringify([seatCount, view, sizes, wanted, finger, watched]);
   if (last !== null && last.key === key) {
     return last.layout;
   }
 
-  let layout = solve(seatCount, view, sizes, wanted, finger);
+  const table = { seats: seatCount, watched };
+  let layout = solve(table, view, sizes, wanted, finger);
   if (layout === null && finger) {
-    layout = solve(seatCount, view, { ...sizes, strip: sizes.stripBare }, wanted, finger);
+    layout = solve(table, view, { ...sizes, strip: sizes.stripBare }, wanted, finger);
     if (layout !== null) {
       layout.question = false;
     }

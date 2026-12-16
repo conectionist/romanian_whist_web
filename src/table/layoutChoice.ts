@@ -2,8 +2,7 @@ import type { Size } from "./space";
 
 // Which table a window gets: the desktop's, scaled to fit, or none because the window is too small.
 // A mouse has the desktop's at every size. A touch screen has it from 1100 by 740, and below that the
-// scaled table, which is drawn for the design size and scaled up whole to the window. The desktop's table is
-// laid out as the desktop lays it out from LAID_FROM up, and drawn whole, as one scale fits it, below that.
+// scaled table, which is drawn for the design size and scaled up whole to the window.
 
 // The size the scaled table is drawn for: the least that shows every card and name readably.
 export const DESIGN: Size = { w: 640, h: 360 };
@@ -11,7 +10,8 @@ export const DESIGN: Size = { w: 640, h: 360 };
 // From this size up a touch screen has room for the desktop's own table.
 export const DESKTOP_FROM: Size = { w: 1100, h: 740 };
 
-// From this window up, the desktop's layout fits every table: its least view, 1366 by 640, and the menu bar's 46 above it.
+// From this window up the desktop's table is laid out piece by piece, which fits with any number of players: the
+// layout's least view, 1366 by 640, and the menu bar's 46 above it. Below it one scale fits the whole table.
 export const LAID_FROM: Size = { w: 1366, h: 686 };
 
 // The smallest scale the table is drawn at. Below it a card is too small to read, and the page asks

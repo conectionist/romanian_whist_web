@@ -6,8 +6,10 @@ import { flightStart } from "./flight";
 import { fanBounds } from "../../src/table/geometry/hand";
 import { isTop, stepsFromBottom } from "../../src/table/geometry/seats";
 
-const LOOK = join(dirname(fileURLToPath(import.meta.url)), "../../libs/romanian_whist_server/protocol/look");
-const stateOf = (name: string) => JSON.parse(readFileSync(join(LOOK, `${name}.json`), "utf8")).state;
+const HERE = dirname(fileURLToPath(import.meta.url));
+const LOOK = join(HERE, "../../libs/romanian_whist_server/protocol/look");
+// The table for two is the web app's own, and the others are the server's.
+const stateOf = (name: string) => JSON.parse(readFileSync(join(name === "table-2-players" ? join(HERE, "fixtures") : LOOK, `${name}.json`), "utf8")).state;
 
 // The desktop's table laid out for a window that holds it: every panel, tab, player and your hand measured in
 // the browser, where the sizes and the scales they are drawn at are real. Nothing may touch anything else, the
@@ -350,6 +352,71 @@ test.describe("a bid said out loud", () => {
       await expect(bubble).toHaveCount(1);
     }
   });
+});
+
+// What a player's panel carries above it, and what stands behind it, which the layout gives no room of its own.
+test.describe("round the players' panels", () => {
+  const apply = (page: Page, message: unknown) =>
+    page.evaluate((text) => (window as unknown as { look: { apply(text: string, animate: boolean): Promise<void> } }).look.apply(text, false), JSON.stringify(message));
+
+  for (const [width, height] of [
+    [1366, 686],
+    [1536, 730],
+    [1920, 950],
+    [1920, 1080],
+    [2560, 1440],
+  ] as const) {
+    test.describe(`in a window of ${width} by ${height}`, () => {
+      test.use({ viewport: { width, height } });
+
+      for (const players of [2, 4, 6]) {
+        test(`the top player's bid and presence are whole under the menu bar, with ${players} players`, async ({ page }) => {
+          await open(page, `table-${players}-players`, "en");
+          const state = stateOf(`table-${players}-players`);
+          const seat = players / 2;
+          for (const [at, bet] of [null, 1].entries()) {
+            state.snapshot.seats[seat].bet = bet;
+            await apply(page, { type: "game", seq: at + 1, game: 1, event: { kind: "betPlaced", seat, bet: 1 }, snapshot: state.snapshot });
+          }
+          await expect(page.locator(".bubble:not([hidden])")).toHaveText("Bids 1");
+          const tops = await page.evaluate((top) => {
+            const chip = document.querySelector<HTMLElement>(`.seat[data-seat="${top}"] .presence`)!;
+            chip.textContent = "Away";
+            chip.hidden = false;
+            const view = document.querySelector(".view")!.getBoundingClientRect().top;
+            return { bubble: document.querySelector(".bubble:not([hidden]) .bubble-pill")!.getBoundingClientRect().top - view, presence: chip.getBoundingClientRect().top - view };
+          }, seat);
+          expect(tops.bubble).toBeGreaterThanOrEqual(-0.1);
+          expect(tops.presence).toBeGreaterThanOrEqual(-0.1);
+        });
+      }
+
+      for (const players of [2, 3, 4, 5, 6]) {
+        test(`a watched game shows the bottom player's cards whole, with ${players} players`, async ({ page }) => {
+          await open(page, `table-${players}-players`, "en");
+          const state = stateOf(`table-${players}-players`);
+          state.snapshot.you = null;
+          state.prompt = null;
+          // A watcher is sent nobody's cards, only how many there are.
+          for (const each of state.snapshot.seats) {
+            each.cards = 8;
+            delete each.hand;
+          }
+          await apply(page, { type: "sync", seq: 0, ...state });
+          await expect(page.locator(".hand .hcard:not([hidden])")).toHaveCount(0);
+          const m = await page.evaluate(() => {
+            const rack = document.querySelectorAll(".rack")[0];
+            const cards = Array.from(rack.querySelectorAll("*")).filter((node) => node.children.length === 0 && node.getClientRects().length > 0);
+            return { cards: cards.length, end: Math.max(...cards.map((node) => node.getBoundingClientRect().bottom)), panel: document.querySelector('.seat[data-seat="0"]')!.getBoundingClientRect().toJSON(), foot: window.innerHeight };
+          });
+          expect(m.cards).toBeGreaterThanOrEqual(8);
+          expect(m.panel.top).toBeGreaterThanOrEqual(m.end - 0.5);
+          expect(m.panel.bottom).toBeLessThanOrEqual(m.foot);
+          expect(touching(await measure(page))).toEqual([]);
+        });
+      }
+    });
+  }
 });
 
 // A card played from the fan starts its flight where the fan has it, and as large, in a laid out window too: a

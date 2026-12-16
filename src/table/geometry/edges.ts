@@ -20,10 +20,9 @@ export function seatRects(seatCount: number, fit: Fit): Rect[] {
   });
 }
 
-// Half way down the view, or with four or five players half way from that side's player to the foot: the
-// panel stands in the room below the side player. The side's player is the one nearest the table's middle
-// in height among the seats at the sides. `seats` are the seats' panels in the view's pixels, by steps from
-// the bottom, and `height` is the view's.
+// Half way down the view, or with four or five players half way from that side's player, the one nearest the
+// table's middle in height, to the foot: the panel stands in the room below them. `seats` are the seats' panels
+// in the view's pixels, by steps from the bottom, and `height` is the view's.
 export function edgeMiddles(seatCount: number, seats: readonly Rect[], height: number): EdgeMiddles {
   const half = height / 2;
   if (seatCount !== 4 && seatCount !== 5) {

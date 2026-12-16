@@ -120,7 +120,7 @@ describe("which windows have the desktop's table laid out", () => {
     expect(touch(1366, 739).kind).toBe("scaled");
   });
 
-  it("leaves every other window with the table it has today", () => {
+  it("draws the table whole in every other window, or scaled on a touch screen", () => {
     for (const [w, h] of [
       [1180, 820],
       [1024, 600],
@@ -133,7 +133,7 @@ describe("which windows have the desktop's table laid out", () => {
       expect(k(w, h), `${w} by ${h}`).toBeLessThan(1);
       expect(mouse(w, h), `${w} by ${h}`).toEqual({ kind: "desktop", fit: "whole" });
     }
-    // The scaled table and the page for a window too small are as they were, whatever the window's k.
+    // A small touch screen has the scaled table or the page for a window too small, whatever the window's k.
     expect(touch(844, 390).kind).toBe("scaled");
     expect(touch(300, 200).kind).toBe("tooSmall");
   });

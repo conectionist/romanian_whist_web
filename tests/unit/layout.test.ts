@@ -1,10 +1,11 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { FREE, ICON_BUTTON, LEAST_VIEW, SLIM_PANEL, layOut, scalesFor, wantedFor, type Layout, type Sizes, type Wanted } from "../../src/table/geometry/layout";
+import { extent } from "../../src/table/geometry/rack";
 import { isTop, stepsFromBottom } from "../../src/table/geometry/seats";
 import { desktopArrangement, laidArrangement } from "../../src/table/geometry/spots";
 import { grownSizes } from "../../src/table/renderer";
-import { centre, panelSize, trumpTraySize, woodRadius, type Rect, type Size } from "../../src/table/space";
+import { centre, panelSize, rackRadius, trumpTraySize, woodRadius, type Rect, type Size } from "../../src/table/space";
 
 // The desktop's own layouts, made by tools/desktop_layouts.cpp from its solver, for the panels' sizes below.
 interface Case {
@@ -424,15 +425,53 @@ describe("the table's seats in a laid out window", () => {
     }
   });
 
-  it("put a watcher's own seat at the bottom, as the whole table does", () => {
+  it("put your own seat at the bottom, whichever it is", () => {
     const layout = layOut(4, view, sizesFor(4, false), FREE, false) as Layout;
     const arranged = laidArrangement(layout, 4, 2);
-    const whole = desktopArrangement(4, 2);
-    expect(arranged.spots.map((spot) => spot?.human ?? null)).toEqual(whole.spots.map((spot) => spot?.human ?? null));
-    const bottom = layout.seats[0];
-    const yours = arranged.spots[2] ?? arranged.spots.find((spot) => spot !== null && spot.human);
-    expect(yours).toBeTruthy();
-    expect(layout.centre.y + (yours!.panel.y - centre.y) * layout.board).toBeCloseTo(bottom.y, 6);
+    expect(arranged.spots.map((spot) => spot!.human)).toEqual([false, false, true, false]);
+    expect(arranged.spots[2]!.rack).toBeNull();
+    expect(layout.centre.y + (arranged.spots[2]!.panel.y - centre.y) * layout.board).toBeCloseTo(layout.seats[0].y, 6);
+  });
+});
+
+describe("a game that is watched", () => {
+  // The fullest rack's far edge from the table's centre, in table units: the bottom player has one in place of a hand.
+  const rack = extent(8)!;
+  const rackEnd = rackRadius + rack.y + rack.h;
+
+  it("has a layout in every window, with the bottom player's card clear of their cards and of everything else", () => {
+    for (const view of VIEWS) {
+      for (let seats = 2; seats <= 6; seats++) {
+        for (const wide of [false, true]) {
+          const where = `${seats} players${wide ? " with long names" : ""} in ${view.w} by ${view.h}`;
+          const layout = layOut(seats, view, sizesFor(seats, wide), FREE, false, true) as Layout;
+          expect(layout, where).not.toBeNull();
+          const bottom = layout.seats[0];
+          expect(bottom.y, where).toBeGreaterThanOrEqual(layout.centre.y + rackEnd * layout.board);
+          expect(bottom.y + bottom.h, where).toBeLessThanOrEqual(view.h - 8 + 0.01);
+          for (const [name, rect] of panelsOf(layout)) {
+            expect(apart(bottom, rect, 6 - 1e-6), `the bottom player and ${name}, ${where}`).toBe(true);
+          }
+        }
+      }
+    }
+  });
+
+  it("puts seat 0 at the bottom with a rack, and nobody at the table as you", () => {
+    for (let seats = 2; seats <= 6; seats++) {
+      const layout = layOut(seats, { w: 1920, h: 1034 }, sizesFor(seats, false), FREE, false, true) as Layout;
+      const arranged = laidArrangement(layout, seats, -1);
+      expect(arranged.spots.every((spot) => spot !== null && !spot.human && spot.rack !== null), `${seats} players`).toBe(true);
+      expect(layout.centre.y + (arranged.spots[0]!.panel.y - centre.y) * layout.board, `${seats} players`).toBeCloseTo(layout.seats[0].y, 6);
+    }
+  });
+
+  it("is not the layout of the same table with you at it", () => {
+    const view = { w: 1920, h: 904 };
+    const yours = layOut(3, view, sizesFor(3, false), FREE, false) as Layout;
+    const watched = layOut(3, view, sizesFor(3, false), FREE, false, true) as Layout;
+    expect(watched).not.toBe(yours);
+    expect(yours.seats[0].y).toBeLessThan(yours.centre.y + rackEnd * yours.board);
   });
 });
 

@@ -97,7 +97,11 @@ describe("a layout watch", () => {
     // The window is as high as before and wider: the scale is the same, and the words of its size are not.
     expect(small(700, 200).choice.scale).toBe(small(720, 200).choice.scale);
     expect(sameWindowLayout(small(700, 200), small(720, 200))).toBe(false);
-    expect(sameWindowLayout({ choice: { kind: "desktop" }, size: { w: 1280, h: 800 } }, { choice: { kind: "desktop" }, size: { w: 1200, h: 700 } })).toBe(true);
+    const desktop = (fit: "laid" | "whole", w: number, h: number): WindowLayout => ({ choice: { kind: "desktop", fit }, size: { w, h } });
+    expect(sameWindowLayout(desktop("whole", 1280, 800), desktop("whole", 1200, 700))).toBe(true);
+    expect(sameWindowLayout(desktop("laid", 1920, 1080), desktop("laid", 1366, 700))).toBe(true);
+    // The desktop's table is drawn again where a resize carries it from one fit to the other.
+    expect(sameWindowLayout(desktop("whole", 1366, 680), desktop("laid", 1366, 686))).toBe(false);
   });
 
   it("does not draw the table again for a window that only became shorter while a field is typed in", () => {

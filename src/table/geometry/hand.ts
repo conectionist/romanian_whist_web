@@ -1,4 +1,5 @@
-import { centre, handTop, type Placement, type Point, type Size } from "../space";
+import { sizeForHeight } from "../cardSize";
+import { centre, handCardHeight, handTop, type Placement, type Point, type Rect, type Size } from "../space";
 
 // The fan's shape, ported from the desktop's src/table/HandItem.cpp. The cards step this far apart,
 // and the fan is never wider than the second number: a hand of eight 155-wide cards would be 743
@@ -40,4 +41,37 @@ export function cardPlacement(count: number, slot: number, card: Size): Placemen
 // screen: the card's centre goes along the line from that point, and its turn is its own.
 export function scaledAbout(place: Placement, scale: number, origin: Point): Placement {
   return { x: origin.x + (place.x - origin.x) * scale, y: origin.y + (place.y - origin.y) * scale, rotation: place.rotation };
+}
+
+// The most cards a hand holds.
+export const MOST_CARDS = 8;
+
+// The box round the fan of `count` cards, each turned about its hinge: what the layout keeps clear.
+export function fanBounds(count: number): Rect {
+  const card = sizeForHeight(handCardHeight);
+  let left = Infinity;
+  let top = Infinity;
+  let far = -Infinity;
+  let low = -Infinity;
+
+  for (let slot = 0; slot < count; slot++) {
+    const placed = cardPlacement(count, slot, card);
+    const radians = placed.rotation === 0 ? 0 : placed.rotation * (Math.PI / 180);
+    const [sin, cos] = [Math.sin(radians), Math.cos(radians)];
+
+    for (const [x, y] of [
+      [-card.w / 2, -card.h / 2],
+      [-card.w / 2 + card.w, -card.h / 2],
+      [-card.w / 2 + card.w, -card.h / 2 + card.h],
+      [-card.w / 2, -card.h / 2 + card.h],
+    ]) {
+      const cornerX = cos * x + -sin * y + placed.x;
+      const cornerY = sin * x + cos * y + placed.y;
+      left = Math.min(left, cornerX);
+      far = Math.max(far, cornerX);
+      top = Math.min(top, cornerY);
+      low = Math.max(low, cornerY);
+    }
+  }
+  return count > 0 ? { x: left, y: top, w: far - left, h: low - top } : { x: 0, y: 0, w: 0, h: 0 };
 }

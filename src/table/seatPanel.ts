@@ -89,16 +89,27 @@ export function nameLineFor(seat: SeatView, active: boolean): NameLine {
   return { marker: active ? "▸" : "", name: seat.name };
 }
 
-// How a panel is drawn: the desktop's plaque, an opponent's flat plate on the scaled table, or your own
-// one-line plate there.
-export type Look = "plaque" | "plate" | "mine";
+// How a panel is drawn: the desktop's plaque, its slim form where the table is laid out in a small window, an
+// opponent's flat plate on the scaled table, or your own one-line plate there.
+export type Look = "plaque" | "slim" | "plate" | "mine";
 
 // The ring round a panel, in the panel's own units: the panel's size and a rounding 1.5 past its corner.
 const RING: Record<Look, { w: number; h: number }> = {
   plaque: { w: 259, h: 118 },
+  slim: { w: 227, h: 86 },
   plate: { w: 128, h: 54 },
   mine: { w: 184, h: 38 },
 };
+
+// How much a panel of this look is scaled to be drawn in `panel`, in its own units' worth of the table's.
+export function panelScale(look: Look, panel: Rect): number {
+  return panel.w / RING[look].w;
+}
+
+// A plate has room for one short line of text, which the plaque and its slim form have no need to cut.
+function compactLook(look: Look): boolean {
+  return look === "plate" || look === "mine";
+}
 
 // A seat's name panel: its portrait, its name and its Taken/Bid pill.
 export class SeatPanel {
@@ -144,17 +155,22 @@ export class SeatPanel {
     stamp(this.element);
   }
 
-  // Draws the seat at its panel. Yours is under the others, and over your hand.
-  update(seat: SeatView, panel: Rect, state: { active: boolean; biddingOpen: boolean; human: boolean; look?: Look }): void {
+  // Puts the panel where it goes, in the look it has there. Where a panel is drawn smaller than its own units,
+  // as in a crowded scaled table or a laid-out one, its corner stays where it is.
+  place(panel: Rect, look: Look, human: boolean): void {
     const style = this.element.style;
     style.left = `${panel.x}px`;
     style.top = `${panel.y}px`;
-    style.zIndex = String(state.human ? z.humanPanel : z.panels);
-    this.setLook(state.look ?? "plaque");
-    const compact = this.look !== "plaque";
-    // Where the scaled table's plates are crowded they are drawn a little smaller, all alike.
-    const scale = panel.w / RING[this.look].w;
+    style.zIndex = String(human ? z.humanPanel : z.panels);
+    this.setLook(look);
+    const scale = panelScale(this.look, panel);
     style.transform = scale === 1 ? "" : `scale(${scale})`;
+  }
+
+  // Draws the seat at its panel. Yours is under the others, and over your hand.
+  update(seat: SeatView, panel: Rect, state: { active: boolean; biddingOpen: boolean; human: boolean; look?: Look }): void {
+    this.place(panel, state.look ?? "plaque", state.human);
+    const compact = compactLook(this.look);
 
     const line = nameLineFor(seat, state.active);
     setText(this.marker, line.marker);
@@ -189,13 +205,14 @@ export class SeatPanel {
     this.element.hidden = false;
   }
 
-  // Draws the panel as a plaque, a plate or your own plate: the look decides its size, and the ring round
-  // it follows.
+  // Draws the panel as a plaque, a slim plaque, a plate or your own plate: the look decides its size, and the
+  // ring round it follows.
   private setLook(look: Look): void {
     if (look === this.look) {
       return;
     }
     this.look = look;
+    this.element.classList.toggle("slim", look === "slim");
     this.element.classList.toggle("plate", look === "plate");
     this.element.classList.toggle("mine", look === "mine");
     const box = RING[look];

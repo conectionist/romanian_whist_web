@@ -215,6 +215,12 @@ describe("the bid bubble", () => {
   it("floats 18 above the panel's padding box, centred on it", () => {
     expect(anchorOver({ x: 100, y: 200, w: 259, h: 118 })).toEqual({ x: 229.5, y: 183 });
   });
+
+  it("floats the same distance in the panel's own units over a panel drawn smaller or larger", () => {
+    expect(anchorOver({ x: 100, y: 200, w: 129.5, h: 59 }, 0.5)).toEqual({ x: 164.75, y: 191.5 });
+    expect(anchorOver({ x: 100, y: 200, w: 518, h: 236 }, 2)).toEqual({ x: 359, y: 166 });
+    expect(anchorOver({ x: 100, y: 200, w: 259, h: 118 }, 1)).toEqual(anchorOver({ x: 100, y: 200, w: 259, h: 118 }));
+  });
 });
 
 describe("the cubic bezier", () => {

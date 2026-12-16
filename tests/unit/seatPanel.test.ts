@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { setLanguage } from "../../src/i18n/language";
 import type { SeatView } from "../../src/play/model";
-import { countdownFor, nameLineFor, pillFor, pillWordsFor, shortPillFor } from "../../src/table/seatPanel";
+import { countdownFor, nameLineFor, panelScale, pillFor, pillWordsFor, shortPillFor } from "../../src/table/seatPanel";
 
 afterEach(() => setLanguage("en"));
 
@@ -131,5 +131,16 @@ describe("the ring round your panel for a turn's last seconds", () => {
     // A prompt received at 1000 ms with 20 s to go has its deadline at 21000.
     expect(countdownFor(1000 + 20000, 1000 + 4000)).toBeNull();
     expect(countdownFor(1000 + 20000, 1000 + 6000)).toMatchObject({ seconds: 14 });
+  });
+});
+
+describe("how large a panel is drawn", () => {
+  it("is its width over the width of its look's own", () => {
+    expect(panelScale("plaque", { x: 0, y: 0, w: 259, h: 118 })).toBe(1);
+    expect(panelScale("plaque", { x: 0, y: 0, w: 129.5, h: 59 })).toBe(0.5);
+    expect(panelScale("slim", { x: 0, y: 0, w: 227, h: 86 })).toBe(1);
+    expect(panelScale("slim", { x: 0, y: 0, w: 113.5, h: 43 })).toBe(0.5);
+    expect(panelScale("plate", { x: 0, y: 0, w: 192, h: 81 })).toBe(1.5);
+    expect(panelScale("mine", { x: 0, y: 0, w: 184, h: 38 })).toBe(1);
   });
 });

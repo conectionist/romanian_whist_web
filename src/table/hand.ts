@@ -89,6 +89,19 @@ export class HandView {
     this.fan = fan;
   }
 
+  // Draws the fan `scale` times its size about `origin`, as the layout gives your hand a size of its own, or as
+  // the stylesheet draws it for none.
+  setScale(drawn: { scale: number; origin: Point } | null): void {
+    const style = this.element.style;
+    if (drawn === null) {
+      style.removeProperty("scale");
+      style.removeProperty("transform-origin");
+      return;
+    }
+    style.scale = String(drawn.scale);
+    style.transformOrigin = `${drawn.origin.x}px ${drawn.origin.y}px`;
+  }
+
   // Raises the picked slot, and puts the keyboard on it when asked, so a screen reader reads it.
   select(slot: number | null, focus = false): void {
     this.selected = slot;

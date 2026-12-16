@@ -36,6 +36,12 @@
   color: var(--cream);
 }
 
+/* Where the table is laid out, the question's line is 38 and the strip 134 tall, which the layout's least window
+   has room for. */
+.view[data-fit="laid"] .bid-question {
+  line-height: 38px;
+}
+
 .bid-row {
   display: flex;
   justify-content: center;
@@ -102,7 +108,8 @@
 .bubble {
   position: absolute;
   z-index: 65;
-  transform: translateX(-50%);
+  transform: translateX(-50%) scale(var(--bubble-k, 1));
+  transform-origin: 50% 0;
   pointer-events: none;
 }
 

@@ -507,7 +507,8 @@ for (const [width, height] of [
 }
 
 // The seats stand where the table has them, at the table's own scale, under a finger as under a mouse: the
-// panels and the racks are at the places the layout gives them in a window of any size.
+// panels and the racks are at the places the layout gives them in a window of any size narrower than 1366, which
+// the table fills whole. A wider window lays the table out, in tests/look/layout.spec.ts.
 for (const [touch, pointer] of [
   [false, "a mouse"],
   [true, "a finger"],
@@ -520,12 +521,12 @@ for (const [touch, pointer] of [
       ? [
           [1280, 800],
           [390, 844],
-          [1920, 1080],
+          [1365, 1080],
         ]
       : [
           [844, 390],
           [740, 360],
-          [1920, 1080],
+          [1365, 1080],
         ]) {
       for (const seatCount of [3, 4, 5, 6]) {
         test(`${seatCount} players, in a window of ${width} by ${height}, have their panels and racks at the table's own places`, async ({ page }) => {

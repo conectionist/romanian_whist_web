@@ -75,6 +75,12 @@ export function panelRect(seatCount: number, humanSeat: number, seat: number): R
   };
 }
 
+// Whether a seat's panel stands wholly above the table, where it is no side player.
+export function isTop(seatCount: number, step: number): boolean {
+  const panel = panelRect(seatCount, 0, step);
+  return panel !== null && panel.y + panel.h < 0;
+}
+
 // The point `radius` from the table's centre at `angle`, in radians with y down.
 export function onCircle(angle: number, radius: number): Point {
   return { x: centre.x + radius * Math.cos(angle), y: centre.y + radius * Math.sin(angle) };

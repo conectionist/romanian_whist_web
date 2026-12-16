@@ -12,11 +12,13 @@
   --hud-k: calc(var(--hud-scale) * var(--s));
 }
 
+/* A laid-out table gives the round panel, the buttons and the edge panels a scale each, in --round-k, --button-k and
+   --edge-k. Without them they are drawn at the table's. */
 .roundpanel {
   top: var(--hud-inset);
   right: var(--hud-inset);
   transform-origin: 100% 0;
-  transform: scale(var(--hud-k));
+  transform: scale(var(--round-k, var(--hud-k)));
 }
 
 .corner-buttons {
@@ -26,7 +28,7 @@
   display: flex;
   gap: 14px;
   transform-origin: 0 0;
-  transform: scale(var(--s));
+  transform: scale(var(--button-k, var(--s)));
 }
 
 /* An edge panel and its tab, scaled together from the window's edge about the middle of their height, which the
@@ -35,12 +37,13 @@
 .hud > .edge {
   --tab-w: calc(1.4 * 17px);
   --tab-h: calc(3.6 * 17px);
+  --edge-scale: var(--edge-k, var(--hud-k));
   position: absolute;
   display: flex;
   align-items: center;
   width: max-content;
   pointer-events: none;
-  transform: translateY(-50%) scale(var(--hud-k));
+  transform: translateY(-50%) scale(var(--edge-scale));
 }
 
 .edge > * {
@@ -65,11 +68,11 @@
 }
 
 .edge[data-edge="left"] > .panel {
-  margin-left: calc(var(--hud-inset) / var(--hud-k));
+  margin-left: calc(var(--hud-inset) / var(--edge-scale));
 }
 
 .edge[data-edge="right"] > .panel {
-  margin-right: calc(var(--hud-inset) / var(--hud-k));
+  margin-right: calc(var(--hud-inset) / var(--edge-scale));
 }
 
 /* ---- the tab, src/table/PanelTabItem.cpp ---- */
@@ -91,13 +94,13 @@
 /* The tab stands against its panel, or the window's edge, and is round on its other side. It overlaps the
    panel's edge by 2 pixels, so that the two read as one. */
 .edge[data-edge="left"] > .edge-tab {
-  margin-left: calc(-2px / var(--hud-k));
+  margin-left: calc(-2px / var(--edge-scale));
   border-left: 0;
   border-radius: 0 9px 9px 0;
 }
 
 .edge[data-edge="right"] > .edge-tab {
-  margin-right: calc(-2px / var(--hud-k));
+  margin-right: calc(-2px / var(--edge-scale));
   border-right: 0;
   border-radius: 9px 0 0 9px;
 }
@@ -353,6 +356,19 @@
   height: 24px;
   flex: none;
   color: var(--gold);
+}
+
+/* A button with its icon alone, where a laid-out table has no room for the label: 62 square, the icon 32. */
+.btn.icon {
+  justify-content: center;
+  width: 62px;
+  height: 62px;
+  padding: 0;
+}
+
+.btn.icon svg {
+  width: 32px;
+  height: 32px;
 }
 
 .btn:hover,

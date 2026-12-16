@@ -1,5 +1,6 @@
-import { el } from "../dom/el";
-import { centre, fitBox, fitScale, marginTop, marginX, marginBottom, woodRadius, type Size } from "./space";
+import { el, setAttr } from "../dom/el";
+import type { FitKind } from "./layoutChoice";
+import { centre, fitBox, fitScale, marginTop, marginX, marginBottom, woodRadius, type Point, type Size } from "./space";
 
 export interface Fit {
   scale: number;
@@ -24,14 +25,23 @@ export function fitFor(view: Size): Fit | null {
   };
 }
 
+// Where a laid-out table stands: `board` view pixels to a table unit, and the table's centre at `middle`.
+export function laidFit(board: number, middle: Point): Fit {
+  return { scale: board, x: middle.x - (centre.x - fitBox.x) * board, y: middle.y - (centre.y - fitBox.y) * board };
+}
+
 // Takes table space, with the fit box's corner at the origin, to the view.
 export function spaceTransform(fit: Fit): string {
   return `translate(${fit.x}px, ${fit.y}px) scale(${fit.scale}) translate(${-fitBox.x}px, ${-fitBox.y}px)`;
 }
 
-// What the view draws: the desktop's table fitted to it, or the scaled table, drawn for a window `size` of
-// its own units and scaled up by `scale` to the view.
-export type ViewLayout = { kind: "desktop" } | { kind: "scaled"; size: Size; scale: number };
+// What the view draws: the desktop's table, laid out or whole, fitted to it, or the scaled table, drawn for a
+// window `size` of its own units and scaled up by `scale` to the view.
+export type ViewLayout = { kind: "desktop"; fit: FitKind } | { kind: "scaled"; size: Size; scale: number };
+
+// Where the table stands in a view, when the scene knows better than the one scale that fits it whole. Null where
+// it does not.
+export type Fitter = (view: Size) => Fit | null;
 
 // Where the scaled table's wood is, in the window's own units: its centre and radius.
 export interface Wood {
@@ -62,9 +72,10 @@ export class TableView {
   readonly stage: HTMLElement;
 
   private fit: Fit | null = null;
-  private layout: ViewLayout = { kind: "desktop" };
+  private layout: ViewLayout = { kind: "desktop", fit: "whole" };
   private readonly observer: ResizeObserver;
   private refitted: () => void = () => undefined;
+  private fitter: Fitter = () => null;
 
   constructor(parent: HTMLElement) {
     this.space = el("div", { class: "space" });
@@ -96,6 +107,7 @@ export class TableView {
     this.layout = layout;
     this.stage.hidden = layout.kind === "desktop";
     this.root.classList.toggle("scaled", layout.kind === "scaled");
+    setAttr(this.root, "data-fit", layout.kind === "desktop" ? layout.fit : null);
     if (layout.kind === "desktop") {
       this.stage.style.width = "";
       this.stage.style.height = "";
@@ -128,12 +140,19 @@ export class TableView {
     this.refitted = handler;
   }
 
-  // Fits the table to the view as it is now.
-  refit(): void {
+  // Where the table stands in a view that lays it out: asked before the one scale that fits it whole.
+  setFitter(fitter: Fitter): void {
+    this.fitter = fitter;
+  }
+
+  // Fits the table to the view as it is now, and says so unless `notify` is false: a draw that places the
+  // table's elements itself fits it first.
+  refit(notify = true): void {
     if (this.layout.kind === "scaled") {
       return;
     }
-    const next = fitFor({ w: this.root.clientWidth, h: this.root.clientHeight });
+    const size = { w: this.root.clientWidth, h: this.root.clientHeight };
+    const next = (this.layout.fit === "laid" ? this.fitter(size) : null) ?? fitFor(size);
     if (next === null) {
       return;
     }
@@ -142,7 +161,9 @@ export class TableView {
     this.space.style.transform = transform;
     this.top.style.transform = transform;
     this.root.style.setProperty("--s", String(next.scale));
-    this.refitted();
+    if (notify) {
+      this.refitted();
+    }
   }
 
   dispose(): void {

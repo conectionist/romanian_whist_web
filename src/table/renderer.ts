@@ -2,6 +2,7 @@ import type { Card } from "../net/protocol";
 import type { Change } from "../play/store";
 import type { TableModel } from "../play/model";
 import { animates, type Pace } from "../play/motion";
+import { currentLanguage } from "../i18n/language";
 import { t } from "../i18n/t";
 import { BidBubble, textFor } from "./bidBubble";
 import { BidStrip, shortNoteFor } from "./bidStrip";
@@ -9,23 +10,26 @@ import { CornerButtons } from "./buttons";
 import { EdgePanel } from "./edgePanel";
 import { dismissSmallNotice, fullscreenFacts, smallNoticeDismissed, smallNoticeFor } from "./fullscreen";
 import { PAGE_CHIP_HEIGHT, noteBeside, pageLayout, stripBeside, type PageLayout } from "./geometry/page";
-import { edgeMiddles } from "./geometry/edges";
+import { edgeMiddles, seatRects } from "./geometry/edges";
+import { WIDEST_FAN, layOut, wantedFor, type Layout, type Sizes } from "./geometry/layout";
 import { stripArea, type ScaledLayout } from "./geometry/scaled";
 import { humanSeated } from "./geometry/seats";
-import { desktopArrangement, scaledArrangement, scaledFan, type Arrangement } from "./geometry/spots";
+import { desktopArrangement, laidArrangement, scaledArrangement, scaledFan, type Arrangement, type Spot } from "./geometry/spots";
 import { leadSeat } from "./geometry/trick";
 import { HandView } from "./hand";
 import { LeadMark } from "./leadMark";
+import { touched } from "./pointer";
 import { RackView, shownFor } from "./rack";
 import { RoundPanel } from "./roundPanel";
 import { ScaledChrome } from "./scaledChrome";
 import { Scoreboard } from "./scoreboard";
-import { SeatPanel, countdownFor } from "./seatPanel";
+import { SeatPanel, countdownFor, panelScale } from "./seatPanel";
+import { centre, type Size } from "./space";
 import { TableTop } from "./tableTop";
 import { TrickView } from "./trick";
 import { TrickPanel } from "./trickPanel";
 import { TrumpTray } from "./trumpTray";
-import type { TableView, ViewLayout } from "./view";
+import { laidFit, type Fit, type TableView, type ViewLayout } from "./view";
 
 export interface SceneOptions {
   // How much the table moves now: the viewer's setting.
@@ -34,12 +38,35 @@ export interface SceneOptions {
   online?(): boolean;
 }
 
-// Whether two layouts draw the same table: the same kind, and for the scaled one the same window and scale.
+// Whether two layouts draw the same table: the same kind, the same fit of the desktop's, and for the scaled one
+// the same window and scale.
 export function sameLayout(a: ViewLayout, b: ViewLayout): boolean {
-  if (a.kind === "desktop" || b.kind === "desktop") {
-    return a.kind === b.kind;
+  if (a.kind === "desktop") {
+    return b.kind === "desktop" && a.fit === b.fit;
   }
-  return a.scale === b.scale && a.size.w === b.size.w && a.size.h === b.size.h;
+  return b.kind === "scaled" && a.scale === b.scale && a.size.w === b.size.w && a.size.h === b.size.h;
+}
+
+// How long the window must be still, after it was resized, before the table's panels may open again.
+export const DRAG_MS = 150;
+
+// The largest of two sizes, each way.
+function atLeast(a: Size, b: Size): Size {
+  return { w: Math.max(a.w, b.w), h: Math.max(a.h, b.h) };
+}
+
+// Each of the panels' sizes at its largest of the two: one that grew in a game does not shrink again.
+export function grownSizes(kept: Sizes, next: Sizes): Sizes {
+  return {
+    scores: atLeast(kept.scores, next.scores),
+    scoresFolded: atLeast(kept.scoresFolded, next.scoresFolded),
+    trick: atLeast(kept.trick, next.trick),
+    round: atLeast(kept.round, next.round),
+    history: atLeast(kept.history, next.history),
+    lastTrick: atLeast(kept.lastTrick, next.lastTrick),
+    strip: atLeast(kept.strip, next.strip),
+    stripBare: atLeast(kept.stripBare, next.stripBare),
+  };
 }
 
 // Which seats bid in this frame and not the last: the bubbles' business. The last frame must be of
@@ -75,7 +102,7 @@ export class TableScene {
   private readonly trickPanel = new TrickPanel();
   private readonly buttons = new CornerButtons();
   // The trick panel hides at the left edge and the scores fold at the right. Each choice is kept for the web app's
-  // life, across games and layouts.
+  // life, across games and layouts; with none, a laid-out table opens each where it has room.
   private readonly trickEdge = new EdgePanel({
     edge: "left",
     panel: this.trickPanel.element,
@@ -99,10 +126,25 @@ export class TableScene {
     menu: () => undefined,
     scores: () => undefined,
   };
-  private layout: ViewLayout = { kind: "desktop" };
+  private layout: ViewLayout = { kind: "desktop", fit: "whole" };
   private scaledLayouts = new Map<number, PageLayout>();
   private last: TableModel | null = null;
   private arrangement: Arrangement | null = null;
+  // The desktop's layout the table is drawn in: none while it is drawn whole.
+  private laid: Layout | null = null;
+  // What the layout is for: the seats, the panels' sizes and the view it was solved in. The sizes are measured
+  // again when the seats, their names or the language change, or the fonts load, and only ever grow in between.
+  private seatCount = 0;
+  private sizes: Sizes | null = null;
+  private sizesFor = "";
+  private sizesNow = "";
+  private measureAgain = true;
+  private laidView: Size | null = null;
+  // A drag of the window opens no panel, until it has been still for DRAG_MS.
+  private dragging = false;
+  private settling: number | null = null;
+  // Whether the table's elements carry what a laid-out table sets on them.
+  private drawnLaid = false;
 
   constructor(
     readonly view: TableView,
@@ -115,12 +157,12 @@ export class TableScene {
     // The scene starts as the desktop's table, and mount() only runs for a change of layout: the logo is the
     // scaled table's, and the strip is already the desktop's.
     this.top.setLogoShown(false);
-    // A resize that keeps the desktop's table changes the strip's room and the edge panels' places, and is told by
-    // the view alone.
-    view.onRefit(() => {
-      this.fitStrip(this.last);
-      this.placeEdges(this.last);
-    });
+    // A resize that keeps the desktop's table places the seats, the strip and the panels again, and is told by the
+    // view alone.
+    view.setFitter((size) => this.fitLaid(size));
+    view.onRefit(() => this.refitted());
+    this.trickEdge.setChooseHandler(() => this.view.refit());
+    this.scoreEdge.setChooseHandler(() => this.view.refit());
     this.buttons.onHistory(() => this.handlers.history());
     this.buttons.onLastTrick(() => this.handlers.lastTrick());
     this.chrome = new ScaledChrome({
@@ -136,19 +178,29 @@ export class TableScene {
     view.stage.append(...this.chrome.elements);
   }
 
-  // Draws the table in this layout. Whatever is in the air lands first, and a bid said out loud is let go:
-  // both were placed for the layout that is going. The next relayout draws the whole table again.
+  // Draws the table in this layout. Between the desktop's table and the scaled one, whatever is in the air lands
+  // first and a bid said out loud is let go: both were placed for the layout that is going. The next relayout
+  // draws the whole table again.
   setLayout(layout: ViewLayout): void {
     if (sameLayout(layout, this.layout)) {
       return;
     }
-    this.trick.finishAll();
-    for (const bubble of this.bubbles) {
-      bubble.dismiss();
-    }
     const kind = this.layout.kind;
+    // The desktop's table, laid out or whole, is drawn in the same units, so what is in the air stays so.
+    if (layout.kind !== kind) {
+      this.trick.finishAll();
+      for (const bubble of this.bubbles) {
+        bubble.dismiss();
+      }
+    }
     this.layout = layout;
     this.scaledLayouts.clear();
+    // The view asks for a layout only where the table is laid out, so the last one must not outlive that.
+    this.laid = null;
+    this.laidView = null;
+    if (layout.kind !== "desktop") {
+      this.leaveLaid();
+    }
     this.view.setLayout(layout);
     if (layout.kind !== kind) {
       this.mount();
@@ -268,6 +320,7 @@ export class TableScene {
     if (scaledTable !== null) {
       this.placeScaled(scaledTable);
     }
+    this.seatCount = model === null ? 0 : model.seats.length;
     if (model === null) {
       this.ensureSeats(0);
       this.tray.hide();
@@ -278,6 +331,8 @@ export class TableScene {
       this.chrome.hide();
       this.last = null;
       this.arrangement = null;
+      this.laidView = null;
+      this.fitTable(null);
       return;
     }
 
@@ -288,7 +343,17 @@ export class TableScene {
     } else {
       this.tray.hide();
     }
-    const arrangement = scaledTable === null ? desktopArrangement(seatCount, model.humanSeat) : scaledArrangement(scaledTable, seatCount, model.humanSeat);
+
+    // The corner panels, shown from the first game state on, and the strip while you are asked for a bid. They
+    // come first: a laid-out table is solved for their sizes.
+    const headingChanged = this.roundPanel.update(model);
+    this.scoreboard.update(model);
+    this.trickPanel.update(model);
+    this.bidStrip.update(model);
+    this.noteSizes(model, headingChanged);
+    this.view.refit(false);
+
+    const arrangement = this.arrangementFor(model, scaledTable);
     this.arrangement = arrangement;
 
     // A new game starts with nothing of the last one on the table.
@@ -317,6 +382,7 @@ export class TableScene {
         human: index === model.humanSeat,
         look: spot.look,
       });
+      this.followPanel(index, spot);
 
       // Every rack but yours: your hand is the fan at the bottom. A watcher's seat 0 has one on the
       // rim, in line with its panel.
@@ -340,22 +406,177 @@ export class TableScene {
     this.hand.setFan(scaledTable === null ? null : scaledFan(scaledTable));
     this.hand.update(model.hand, humanSeated(seatCount, model.humanSeat));
 
-    // The corner panels, shown from the first game state on.
-    this.roundPanel.update(model);
-    this.scoreboard.update(model);
-    this.trickPanel.update(model);
-
-    // And the strip, while you are asked for a bid.
-    this.bidStrip.update(model);
     this.fitChrome(model, scaledTable);
-    this.fitStrip(model);
-    this.placeEdges(model);
+    this.placeTable(model);
 
     // Bids said out loud, never waited for.
     this.announceBids(last, model, arrangement, animate && animates(this.options.pace()));
     this.last = model;
 
     await flights;
+  }
+
+  // The desktop's table in the form the window gives it: where each seat stands, laid out or whole.
+  private arrangementFor(model: TableModel, scaledTable: PageLayout | null): Arrangement {
+    const seatCount = model.seats.length;
+    if (scaledTable !== null) {
+      return scaledArrangement(scaledTable, seatCount, model.humanSeat);
+    }
+    return this.laid === null ? desktopArrangement(seatCount, model.humanSeat) : laidArrangement(this.laid, seatCount, model.humanSeat);
+  }
+
+  // Keeps a bubble that is showing over its seat as the seat is drawn.
+  private followPanel(seat: number, spot: Spot): void {
+    this.bubbles[seat].follow(spot.panel, panelScale(spot.look, spot.panel));
+  }
+
+  // The desktop's table, fitted to the view again: the scene says where each piece of it stands in the new fit.
+  private refitted(): void {
+    const model = this.last;
+    if (model !== null) {
+      const arrangement = this.arrangementFor(model, null);
+      this.arrangement = arrangement;
+      model.seats.forEach((_, seat) => {
+        const spot = arrangement.spots[seat];
+        if (spot !== null) {
+          this.panels[seat].place(spot.panel, spot.look, seat === model.humanSeat);
+          this.followPanel(seat, spot);
+        }
+      });
+    }
+    this.placeTable(model);
+  }
+
+  // Fits the table to the view and places what goes with the fit.
+  private fitTable(model: TableModel | null): void {
+    this.view.refit(false);
+    this.placeTable(model);
+  }
+
+  // What the table keeps of the model that decides the panels' sizes: the seats, their names and the language,
+  // and the round panel's heading. They are measured again when it changes.
+  private noteSizes(model: TableModel, headingChanged: boolean): void {
+    const now = [currentLanguage(), ...model.seats.map((seat) => seat.name)].join("\u0000");
+    if (now !== this.sizesNow) {
+      this.sizesNow = now;
+      this.measureAgain = true;
+    }
+    this.measureAgain ||= headingChanged;
+  }
+
+  // The panels' sizes in their own units, each at its largest in this game, or none while they have no size yet:
+  // a table is not laid out then. A size that grew keeps its growth while the seats, names and language stay.
+  private layoutSizes(): Sizes | null {
+    if (this.measureAgain || this.sizes === null) {
+      const next = this.measure();
+      if (next === null) {
+        return null;
+      }
+      this.sizes = this.sizes !== null && this.sizesFor === this.sizesNow ? grownSizes(this.sizes, next) : next;
+      this.sizesFor = this.sizesNow;
+      this.measureAgain = false;
+    }
+    return this.sizes;
+  }
+
+  private measure(): Sizes | null {
+    const { hud, top } = this.view;
+    if (hud.hidden) {
+      return null;
+    }
+    const buttons = this.buttons.fullSizes();
+    const strip = BidStrip.largest(top);
+    const sizes: Sizes = {
+      scores: this.scoreboard.sizeWhen(false),
+      scoresFolded: this.scoreboard.sizeWhen(true),
+      trick: TrickPanel.largest(hud),
+      round: { w: this.roundPanel.element.offsetWidth, h: this.roundPanel.element.offsetHeight },
+      history: buttons.history,
+      lastTrick: buttons.lastTrick,
+      strip: strip.question,
+      stripBare: strip.bids,
+    };
+    return Object.values(sizes).some((size) => size.w <= 0 || size.h <= 0) ? null : sizes;
+  }
+
+  // Where the table stands in a view the desktop's layout is solved for: the first fit of a table, or a view that
+  // is not the one before it, which is a drag. None where nothing is laid out or nothing fits.
+  private fitLaid(view: Size): Fit | null {
+    const before = this.laid;
+    this.laid = null;
+    const sizes = this.seatCount >= 2 ? this.layoutSizes() : null;
+    if (sizes === null) {
+      return null;
+    }
+    if (this.laidView !== null && (this.laidView.w !== view.w || this.laidView.h !== view.h)) {
+      this.drag();
+    }
+    this.laidView = { w: view.w, h: view.h };
+    const choices = { scores: this.scoreEdge.choice, trick: this.trickEdge.choice };
+    this.laid = layOut(this.seatCount, view, sizes, wantedFor(choices, before, this.dragging), touched());
+    return this.laid === null ? null : laidFit(this.laid.board, this.laid.centre);
+  }
+
+  // The window is being dragged: a panel may close for want of room but not open, until it has been still.
+  private drag(): void {
+    this.dragging = true;
+    if (this.settling !== null) {
+      window.clearTimeout(this.settling);
+    }
+    this.settling = window.setTimeout(() => {
+      this.settling = null;
+      this.dragging = false;
+      this.view.refit();
+    }, DRAG_MS);
+  }
+
+  // Everything the fit decides beyond the one scale of the table: the panels' scales and places, your hand, the
+  // bid strip and which edge panels are open. Whole, they are the stylesheet's.
+  private placeTable(model: TableModel | null): void {
+    if (this.layout.kind !== "desktop") {
+      return;
+    }
+    const laid = this.laid;
+    const hud = this.view.hud.style;
+    if (laid === null) {
+      this.leaveLaid();
+      this.scoreEdge.setOpen(this.scoreEdge.choice ?? true);
+      this.trickEdge.setOpen(this.trickEdge.choice ?? true);
+      this.fitStrip(model);
+      this.placeEdges(model);
+      return;
+    }
+    this.drawnLaid = true;
+    hud.setProperty("--round-k", String(laid.scales.round));
+    hud.setProperty("--button-k", String(laid.scales.button));
+    hud.setProperty("--edge-k", String(laid.scales.trick));
+    hud.setProperty("--edge-left", `${laid.trickTab.y + laid.trickTab.h / 2}px`);
+    hud.setProperty("--edge-right", `${laid.scoreTab.y + laid.scoreTab.h / 2}px`);
+    this.buttons.setIconsOnly(laid.forms.icons);
+    this.scoreEdge.setOpen(laid.scoresOpen);
+    this.trickEdge.setOpen(laid.trickShown);
+    this.hand.setScale({ scale: laid.scales.hand / laid.board, origin: { x: centre.x, y: WIDEST_FAN.y } });
+    const middle = { x: laid.strip.x + laid.strip.w / 2, y: laid.strip.y + laid.strip.h / 2 };
+    this.bidStrip.stand({
+      middle: { x: (middle.x - laid.centre.x) / laid.board + centre.x, y: (middle.y - laid.centre.y) / laid.board + centre.y },
+      scale: laid.scales.strip / laid.board,
+      question: laid.question,
+    });
+  }
+
+  // Gives what a laid-out table set back to the stylesheet.
+  private leaveLaid(): void {
+    if (!this.drawnLaid) {
+      return;
+    }
+    this.drawnLaid = false;
+    const hud = this.view.hud.style;
+    for (const name of ["--round-k", "--button-k", "--edge-k", "--edge-left", "--edge-right"]) {
+      hud.removeProperty(name);
+    }
+    this.buttons.setIconsOnly(false);
+    this.hand.setScale(null);
+    this.bidStrip.stand(null);
   }
 
   // The desktop's bid strip, in the form its room allows. The room is what the tray, your hand and the
@@ -373,7 +594,8 @@ export class TableScene {
     if (model === null || placement === null || this.layout.kind !== "desktop") {
       return;
     }
-    const middles = edgeMiddles(model.seats.length, placement.fit, placement.height);
+    const seatCount = model.seats.length;
+    const middles = edgeMiddles(seatCount, seatRects(seatCount, placement.fit), placement.height);
     this.view.hud.style.setProperty("--edge-left", `${middles.left}px`);
     this.view.hud.style.setProperty("--edge-right", `${middles.right}px`);
   }
@@ -430,7 +652,8 @@ export class TableScene {
         continue;
       }
       // On the scaled table the pill stays inside the window, over the plate if the plate is at the top.
-      this.bubbles[index].say(textFor(index === next.humanSeat, next.seats[index].bet), spot.panel, animate, this.layout.kind === "scaled" ? 2 : undefined);
+      const scaled = this.layout.kind === "scaled";
+      this.bubbles[index].say(textFor(index === next.humanSeat, next.seats[index].bet), spot.panel, animate, scaled ? 2 : undefined, scaled ? 1 : panelScale(spot.look, spot.panel));
     }
   }
 
@@ -461,6 +684,8 @@ export class TableScene {
     this.top.fit();
     this.roundPanel.measure();
     this.scoreboard.measure();
+    // Sizes taken with the fonts that stood in for the real ones must not be kept as the largest.
+    this.sizes = null;
     this.view.refit();
     // The scaled table's strip and line fit what their faces measure.
     if (this.last !== null) {

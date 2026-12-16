@@ -155,8 +155,10 @@ test("the menu bar has the desktop's four items, 46 pixels high, and Exit is liv
 
   const bar = page.locator(".menu-band");
   expect((await bar.boundingBox())?.height).toBe(46);
-  await expect(bar.locator(".menu-item span")).toHaveText(["New Game", "Settings", "Rules", "Exit"]);
-  await expect(bar.locator(".menu-item svg")).toHaveCount(4);
+  // The bar holds a Full screen button too, which only a window just under the desktop's least size shows.
+  await expect(bar.locator(".menu-item:visible span")).toHaveText(["New Game", "Settings", "Rules", "Exit"]);
+  await expect(bar.locator(".menu-item:visible svg")).toHaveCount(4);
+  await expect(bar.locator(".menu-full")).toBeHidden();
   await expect(bar.locator(".menu-item:disabled")).toHaveCount(0);
   // Exit is at the far right, 16 from the edge.
   const exit = await bar.locator('[data-menu="exit"]').boundingBox();
@@ -507,8 +509,9 @@ for (const [width, height] of [
 }
 
 // The seats stand where the table has them, at the table's own scale, under a finger as under a mouse: the
-// panels and the racks are at the places the layout gives them in a window of any size narrower than 1366, which
-// the table fills whole. A wider window lays the table out, in tests/look/layout.spec.ts.
+// panels and the racks are at the places the layout gives them in a window the table fills whole, which is any
+// narrower than 1366 or lower than 686 under a finger, and under 0.85 of that either way under a mouse. A larger
+// window lays the table out, in tests/look/layout.spec.ts.
 for (const [touch, pointer] of [
   [false, "a mouse"],
   [true, "a finger"],
@@ -526,7 +529,7 @@ for (const [touch, pointer] of [
       : [
           [844, 390],
           [740, 360],
-          [1365, 1080],
+          [1161, 1080],
         ]) {
       for (const seatCount of [3, 4, 5, 6]) {
         test(`${seatCount} players, in a window of ${width} by ${height}, have their panels and racks at the table's own places`, async ({ page }) => {

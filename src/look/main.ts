@@ -157,6 +157,7 @@ async function main(): Promise<void> {
     frame.style.setProperty("--band", bar !== null && desktop ? `${MENU_BAR}px` : "0px");
     if (bar !== null) {
       bar.element.hidden = !desktop;
+      bar.setUnder(choice.kind === "desktop" && choice.under);
     }
     scene.setLayout(choice.kind === "scaled" ? { kind: "scaled", size, scale: choice.scale } : { kind: "desktop", fit: choice.kind === "desktop" ? choice.fit : "whole" });
     scaledNow = choice.kind === "scaled";

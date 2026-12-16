@@ -367,8 +367,13 @@ the fonts are not asked for again.
   own between a least and a most: the panels' text 15 to 24 pixels, the names beside the table 22 to 34, the
   bid question 22 to 36, your cards 115 to 300 tall. As room runs out the table gives way first; then your
   panel and the top player's turn slim, the corner buttons become icons with a tooltip, and an edge panel
-  with no room closes to its tab. No panel covers another, unless you open such a one with its tab. In a
-  smaller window the whole table is drawn at one scale.
+  with no room closes to its tab. No panel covers another, unless you open such a one with its tab.
+  Under a mouse the table is laid out in a window just under that size too, down to 0.85 of it both ways, 1162 by
+  584. Where the desktop's rules fit nothing there, the solver takes a last form: every text at its least size,
+  your cards 115 tall and allowed to run past the window's foot, and your panel lying over them, under their ranks
+  and suits, so that a click on it plays the card under it. If the bid strip then has no room for its question it
+  drops it. Such a window offers Full screen in the menu bar, left of Exit, while the browser has it and the web
+  app is not in it. In a smaller window, or under a finger below 1366 by 686, the whole table is drawn at one scale.
   The unit tests compare the port with the desktop's own answers, in `tests/unit/fixtures/desktopLayouts.json`,
   which `tools/desktop_layouts.cpp` makes: its first lines say how to build and run it.
 

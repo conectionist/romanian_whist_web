@@ -221,6 +221,11 @@ export class SeatPanel {
     this.ring.setAttribute("height", String(box.h + 3));
   }
 
+  // Lets a click or the pointer through to what lies under the panel: nothing on it needs either.
+  setThrough(through: boolean): void {
+    this.element.classList.toggle("through", through);
+  }
+
   // Who is here, at an online table: a person who has gone away, or whose seat a computer player holds.
   private paintPresence(): void {
     // While your turn is counted down the chip holds the seconds, and a new snapshot leaves it so.

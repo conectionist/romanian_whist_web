@@ -58,11 +58,11 @@ const TOUCH: [number, number, Record<string, Form>][] = [
   [390, 844, { bidding: "below", "table-bidding-8": "below" }],
   [1920, 1080, { bidding: "question", "table-bidding-8": "question" }],
 ];
-// Windows the table fills whole: one a pixel narrower than 1366 is as tall as a screen gets, and a wider one is laid
-// out, in tests/look/layout.spec.ts.
+// Windows the table fills whole under a mouse: one just under 0.85 of 1366 by 686 either way, as low as 1366 wide
+// goes and as tall as a screen gets. A larger window is laid out, in tests/look/layout.spec.ts.
 const MOUSE: [number, number][] = [
-  [1366, 640],
-  [1365, 1080],
+  [1366, 580],
+  [1161, 1080],
 ];
 
 function expectApart(strip: Box, tray: Box, handTop: number, handBottom: number, panelBottom: number, form: string | undefined): void {
@@ -189,8 +189,11 @@ test.describe("the bid strip under a mouse follows the window's size", () => {
 
   test("staying centred between the tray and your hand", async ({ page }) => {
     await open(page, "table-bidding-8", "en");
+    // Across the line where the table stops being laid out, at 0.85 of 1366 by 686.
     for (const [width, height] of [
       [1920, 1080],
+      [1366, 640],
+      [1366, 580],
       [1366, 640],
     ] as const) {
       await page.setViewportSize({ width, height });
@@ -204,49 +207,54 @@ test.describe("the bid strip under a mouse follows the window's size", () => {
   });
 });
 
-test.describe("the trump tray", () => {
-  test.use({ viewport: { width: 1366, height: 640 } });
+for (const [width, height] of [
+  [1366, 640],
+  [1366, 580],
+] as const) {
+  test.describe(`the trump tray at ${width} by ${height}`, () => {
+    test.use({ viewport: { width, height } });
 
-  test("shows the trump card in a round of 1 and says its name", async ({ page }) => {
-    await open(page, "bidding", "en");
-    const tray = page.locator(".trump-tray");
-    await expect(tray).toBeVisible();
-    await expect(tray).toHaveAttribute("aria-label", /^Trump: .+ of .+$/);
-    await expect(tray.locator(".tray-words")).toBeHidden();
-    await expect(tray.locator(".tray-sash")).toBeVisible();
-  });
+    test("shows the trump card in a round of 1 and says its name", async ({ page }) => {
+      await open(page, "bidding", "en");
+      const tray = page.locator(".trump-tray");
+      await expect(tray).toBeVisible();
+      await expect(tray).toHaveAttribute("aria-label", /^Trump: .+ of .+$/);
+      await expect(tray.locator(".tray-words")).toBeHidden();
+      await expect(tray.locator(".tray-sash")).toBeVisible();
+    });
 
-  test("shows the floor's words in a round of 8, and says them", async ({ page }) => {
-    await open(page, "table-bidding-8", "en");
-    const tray = page.locator(".trump-tray");
-    await expect(tray.locator(".tray-words")).toBeVisible();
-    await expect(tray).toHaveAttribute("aria-label", "No trump in rounds of 8");
-    await expect(tray.locator(".card")).toBeHidden();
-  });
+    test("shows the floor's words in a round of 8, and says them", async ({ page }) => {
+      await open(page, "table-bidding-8", "en");
+      const tray = page.locator(".trump-tray");
+      await expect(tray.locator(".tray-words")).toBeVisible();
+      await expect(tray).toHaveAttribute("aria-label", "No trump in rounds of 8");
+      await expect(tray.locator(".card")).toBeHidden();
+    });
 
-  test("says its words in Romanian", async ({ page }) => {
-    await open(page, "bidding", "ro");
-    await expect(page.locator(".trump-tray")).toHaveAttribute("aria-label", /^Atu: .+/);
-  });
+    test("says its words in Romanian", async ({ page }) => {
+      await open(page, "bidding", "ro");
+      await expect(page.locator(".trump-tray")).toHaveAttribute("aria-label", /^Atu: .+/);
+    });
 
-  test("has the table's room: the logo is gone", async ({ page }) => {
-    await open(page, "bidding", "en");
-    await expect(page.locator(".table-top > .medal")).toBeHidden();
-  });
+    test("has the table's room: the logo is gone", async ({ page }) => {
+      await open(page, "bidding", "en");
+      await expect(page.locator(".table-top > .medal")).toBeHidden();
+    });
 
-  test("keeps the words inside the tray's floor, in both languages", async ({ page }) => {
-    for (const language of ["en", "ro"]) {
-      await open(page, "table-bidding-8", language);
-      const inside = await page.evaluate(() => {
-        const floor = document.querySelector(".tray-floor")!.getBoundingClientRect();
-        const words = document.querySelector(".tray-words")!.getBoundingClientRect();
-        return { floorLeft: floor.left, floorRight: floor.right, left: words.left, right: words.right };
-      });
-      expect(inside.left).toBeGreaterThanOrEqual(inside.floorLeft);
-      expect(inside.right).toBeLessThanOrEqual(inside.floorRight);
-    }
+    test("keeps the words inside the tray's floor, in both languages", async ({ page }) => {
+      for (const language of ["en", "ro"]) {
+        await open(page, "table-bidding-8", language);
+        const inside = await page.evaluate(() => {
+          const floor = document.querySelector(".tray-floor")!.getBoundingClientRect();
+          const words = document.querySelector(".tray-words")!.getBoundingClientRect();
+          return { floorLeft: floor.left, floorRight: floor.right, left: words.left, right: words.right };
+        });
+        expect(inside.left).toBeGreaterThanOrEqual(inside.floorLeft);
+        expect(inside.right).toBeLessThanOrEqual(inside.floorRight);
+      }
+    });
   });
-});
+}
 
 test.describe("the scaled table", () => {
   test.use({ viewport: { width: 832, height: 384 }, hasTouch: true, isMobile: true });

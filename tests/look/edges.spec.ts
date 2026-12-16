@@ -78,6 +78,7 @@ function expectApart(m: Measured, where: string): void {
 // The windows the desktop's table gets, by a mouse and by a finger.
 const WINDOWS: { width: number; height: number; touch: boolean }[] = [
   { width: 1366, height: 640, touch: false },
+  { width: 1366, height: 580, touch: false },
   { width: 1920, height: 1080, touch: false },
   { width: 1024, height: 768, touch: false },
   { width: 1280, height: 800, touch: true },
@@ -139,171 +140,176 @@ for (const { width, height, touch } of WINDOWS) {
   });
 }
 
-test.describe("the edge panels", () => {
-  test.use({ viewport: { width: 1366, height: 640 } });
+for (const [width, height] of [
+  [1366, 640],
+  [1366, 580],
+] as const) {
+  test.describe(`the edge panels at ${width} by ${height}`, () => {
+    test.use({ viewport: { width, height } });
 
-  test("stand at the window's edges, about the middle of the height their table leaves them", async ({ page }) => {
-    await open(page, "table-2-players", "en");
-    const edges = await page.evaluate(() => {
-      const view = document.querySelector(".view")!.getBoundingClientRect();
-      const of = (side: string) => {
-        const edge = document.querySelector(`.edge[data-edge="${side}"]`)!;
-        const panel = edge.querySelector(".panel")!.getBoundingClientRect();
-        const tab = edge.querySelector(".edge-tab")!.getBoundingClientRect();
-        return { panelX: panel.x - view.x, panelR: view.right - panel.right, panelMiddle: (panel.top + panel.bottom) / 2 - view.y, tabMiddle: (tab.top + tab.bottom) / 2 - view.y };
-      };
-      return { height: view.height, left: of("left"), right: of("right") };
-    });
-    // Two players: half way down.
-    for (const side of [edges.left, edges.right]) {
-      expect(side.panelMiddle).toBeCloseTo(edges.height / 2, 0);
-      expect(side.tabMiddle).toBeCloseTo(edges.height / 2, 0);
-    }
-    // The panels stand 8 from the window's edge.
-    expect(edges.left.panelX).toBeCloseTo(8, 0);
-    expect(edges.right.panelR).toBeCloseTo(8, 0);
-
-    // A resize moves them with the window's middle.
-    await page.setViewportSize({ width: 1100, height: 900 });
-    await expect
-      .poll(() =>
-        page.evaluate(() => {
-          const view = document.querySelector(".view")!.getBoundingClientRect();
-          const panel = document.querySelector(".edge .panel")!.getBoundingClientRect();
-          return Math.round((panel.top + panel.bottom) / 2 - view.y - view.height / 2);
-        }),
-      )
-      .toBe(0);
-  });
-
-  test("have a tab with the desktop's proportions, which overlaps the panel's edge by 2", async ({ page }) => {
-    await open(page, "table-4-players", "en");
-    const tabs = await page.evaluate(() => {
-      return ["left", "right"].map((side) => {
-        const edge = document.querySelector(`.edge[data-edge="${side}"]`)!;
-        const node = edge.querySelector<HTMLElement>(".panel")!;
-        const panel = node.getBoundingClientRect();
-        const tab = edge.querySelector(".edge-tab")!.getBoundingClientRect();
-        // The panels are scaled by the table's scale, and the tab with them.
-        const scale = panel.width / parseFloat(getComputedStyle(node).width);
-        return { scale, w: tab.width, h: tab.height, overlap: side === "left" ? panel.right - tab.left : tab.right - panel.left };
+    test("stand at the window's edges, about the middle of the height their table leaves them", async ({ page }) => {
+      await open(page, "table-2-players", "en");
+      const edges = await page.evaluate(() => {
+        const view = document.querySelector(".view")!.getBoundingClientRect();
+        const of = (side: string) => {
+          const edge = document.querySelector(`.edge[data-edge="${side}"]`)!;
+          const panel = edge.querySelector(".panel")!.getBoundingClientRect();
+          const tab = edge.querySelector(".edge-tab")!.getBoundingClientRect();
+          return { panelX: panel.x - view.x, panelR: view.right - panel.right, panelMiddle: (panel.top + panel.bottom) / 2 - view.y, tabMiddle: (tab.top + tab.bottom) / 2 - view.y };
+        };
+        return { height: view.height, left: of("left"), right: of("right") };
       });
-    });
-    for (const tab of tabs) {
-      // 1.4 and 3.6 of the 17 px text.
-      expect(tab.w / tab.scale).toBeCloseTo(1.4 * 17, 0);
-      expect(tab.h / tab.scale).toBeCloseTo(3.6 * 17, 0);
-      expect(tab.overlap).toBeCloseTo(2, 0);
-    }
-  });
+      // Two players: half way down.
+      for (const side of [edges.left, edges.right]) {
+        expect(side.panelMiddle).toBeCloseTo(edges.height / 2, 0);
+        expect(side.tabMiddle).toBeCloseTo(edges.height / 2, 0);
+      }
+      // The panels stand 8 from the window's edge.
+      expect(edges.left.panelX).toBeCloseTo(8, 0);
+      expect(edges.right.panelR).toBeCloseTo(8, 0);
 
-  test("hide the trick panel to its tab, which then stands on the window's very edge", async ({ page }) => {
-    await open(page, "table-4-players", "en");
-    await page.locator('.edge[data-edge="left"] .edge-tab').click();
-    await expect(page.locator(".trickpanel")).toBeHidden();
-    const x = await page.locator('.edge[data-edge="left"] .edge-tab').evaluate((tab) => tab.getBoundingClientRect().x);
-    expect(x).toBeCloseTo(0, 1);
-    // And the scores' tab stays against the scores, 8 from the edge, folded.
-    await page.locator('.edge[data-edge="right"] .edge-tab').click();
-    const folded = await page.evaluate(() => {
-      const view = document.querySelector(".view")!.getBoundingClientRect();
-      const panel = document.querySelector(".score")!.getBoundingClientRect();
-      return { gap: view.right - panel.right };
+      // A resize moves them with the window's middle.
+      await page.setViewportSize({ width: 1100, height: 900 });
+      await expect
+        .poll(() =>
+          page.evaluate(() => {
+            const view = document.querySelector(".view")!.getBoundingClientRect();
+            const panel = document.querySelector(".edge .panel")!.getBoundingClientRect();
+            return Math.round((panel.top + panel.bottom) / 2 - view.y - view.height / 2);
+          }),
+        )
+        .toBe(0);
     });
-    expect(folded.gap).toBeCloseTo(8, 0);
-  });
 
-  for (const language of ["en", "ro"]) {
-    test(`fold the scores down to the names, the bids and the tricks, the names in the column they have open, in ${language}`, async ({ page }) => {
-      await open(page, "table-6-players", language);
-      const names = () =>
-        page.evaluate(() => {
-          const grid = document.querySelector(".score-grid")!;
-          const heads = Array.from(grid.querySelectorAll<HTMLElement>(".th"));
-          const shown = heads.filter((head) => head.getClientRects().length > 0);
-          const first = heads[0].getBoundingClientRect();
-          // The grid's own width, before the panel's scale.
-          const scale = first.width / parseFloat(getComputedStyle(heads[0]).width);
-          return { shown: shown.map((head) => head.textContent), name: first.width / scale, panel: document.querySelector(".score")!.getBoundingClientRect().width / scale };
+    test("have a tab with the desktop's proportions, which overlaps the panel's edge by 2", async ({ page }) => {
+      await open(page, "table-4-players", "en");
+      const tabs = await page.evaluate(() => {
+        return ["left", "right"].map((side) => {
+          const edge = document.querySelector(`.edge[data-edge="${side}"]`)!;
+          const node = edge.querySelector<HTMLElement>(".panel")!;
+          const panel = node.getBoundingClientRect();
+          const tab = edge.querySelector(".edge-tab")!.getBoundingClientRect();
+          // The panels are scaled by the table's scale, and the tab with them.
+          const scale = panel.width / parseFloat(getComputedStyle(node).width);
+          return { scale, w: tab.width, h: tab.height, overlap: side === "left" ? panel.right - tab.left : tab.right - panel.left };
         });
-      const open_ = await names();
-      expect(open_.shown).toHaveLength(5);
-      await page.locator('.edge[data-edge="right"] .edge-tab').click();
-      const folded = await names();
-      expect(folded.shown).toHaveLength(3);
-      expect(folded.name).toBeCloseTo(open_.name, 1);
-      expect(folded.panel).toBeLessThan(open_.panel);
-      // And the panel opens again as it was.
-      await page.locator('.edge[data-edge="right"] .edge-tab').click();
-      expect(await names()).toEqual(open_);
-    });
-  }
-
-  test("keep a long name's column as wide as it is open, whatever the names", async ({ page }) => {
-    await open(page, "table-4-players", "en");
-    const widths = await page.evaluate(async () => {
-      const look = (window as unknown as { look: { apply(text: string, animate: boolean): Promise<void> } }).look;
-      const name = () => {
-        const head = document.querySelector<HTMLElement>(".score-grid .th.player")!;
-        return parseFloat(getComputedStyle(head).width);
-      };
-      const board = document.querySelector<HTMLElement>(".score")!;
-      const fold = () => document.querySelector<HTMLElement>('.edge[data-edge="right"] .edge-tab')!.click();
-      const message = (long: string) => ({
-        type: "game",
-        seq: 1,
-        game: 1,
-        event: { kind: "trickStarted", trick: 3, leader: 3 },
-        snapshot: {
-          you: 0,
-          status: "inProgress",
-          phase: "playing",
-          round: { index: 7, count: 26, type: "normal", tricks: 5, trick: 3, trump: "9S", leader: 3 },
-          active: null,
-          forbiddenBet: null,
-          bets: { placed: 4, sum: 1 },
-          table: { ledBy: 3, leadSuit: null, cards: [] },
-          seats: [
-            { name: "Player", bidOrder: 2, bet: 0, won: 0, cards: 3, roundScore: 0, total: 23, wins: 0, losses: 1, hand: ["QD", "7C", "8H"] },
-            { name: long, bidOrder: 3, bet: 1, won: 1, cards: 3, roundScore: 0, total: 31, wins: 1, losses: 0 },
-            { name: "Bogdan", bidOrder: 4, bet: 0, won: 0, cards: 3, roundScore: 0, total: 16, wins: 0, losses: 2 },
-            { name: "Cristina", bidOrder: 1, bet: 0, won: 0, cards: 3, roundScore: 0, total: 5, wins: 0, losses: 3 },
-          ],
-        },
       });
-      const out: Record<string, number> = {};
-      fold();
-      out.shortFolded = name();
-      out.shortFoldedPanel = board.offsetWidth;
-      // A name that is wider than the panel may be: it gives way in the open panel, and so in the folded one.
-      await look.apply(JSON.stringify(message("Alexandrina-Magdalena Constantinescu")), false);
-      out.longFolded = name();
-      out.longFoldedPanel = board.offsetWidth;
-      fold();
-      out.longOpen = name();
-      out.longOpenPanel = board.offsetWidth;
-      return out;
+      for (const tab of tabs) {
+        // 1.4 and 3.6 of the 17 px text.
+        expect(tab.w / tab.scale).toBeCloseTo(1.4 * 17, 0);
+        expect(tab.h / tab.scale).toBeCloseTo(3.6 * 17, 0);
+        expect(tab.overlap).toBeCloseTo(2, 0);
+      }
     });
-    expect(widths.longFolded).toBeGreaterThan(widths.shortFolded);
-    // Open, the panel stops at 236; the names have what the numbers leave.
-    expect(widths.longOpenPanel).toBeLessThanOrEqual(236.5);
-    // Folded, the column is what it is open, so the panel is narrower by the points and the run.
-    expect(widths.longFolded).toBeCloseTo(widths.longOpen, 1);
-    expect(widths.longFoldedPanel).toBeLessThan(widths.longOpenPanel);
-  });
 
-  test("keep a choice through a resize", async ({ page }) => {
-    await open(page, "table-4-players", "en");
-    await expect(page.locator('.edge[data-edge="left"] .edge-tab')).toHaveAttribute("aria-expanded", "true");
-    await expect(page.locator('.edge[data-edge="right"] .edge-tab')).toHaveAttribute("aria-expanded", "true");
-    await page.locator('.edge[data-edge="left"] .edge-tab').click();
-    await expect(page.locator('.edge[data-edge="left"] .edge-tab')).toHaveAttribute("aria-expanded", "false");
-    await page.setViewportSize({ width: 1100, height: 700 });
-    await expect(page.locator(".trickpanel")).toBeHidden();
-    await page.setViewportSize({ width: 1366, height: 640 });
-    await expect(page.locator(".trickpanel")).toBeHidden();
+    test("hide the trick panel to its tab, which then stands on the window's very edge", async ({ page }) => {
+      await open(page, "table-4-players", "en");
+      await page.locator('.edge[data-edge="left"] .edge-tab').click();
+      await expect(page.locator(".trickpanel")).toBeHidden();
+      const x = await page.locator('.edge[data-edge="left"] .edge-tab').evaluate((tab) => tab.getBoundingClientRect().x);
+      expect(x).toBeCloseTo(0, 1);
+      // And the scores' tab stays against the scores, 8 from the edge, folded.
+      await page.locator('.edge[data-edge="right"] .edge-tab').click();
+      const folded = await page.evaluate(() => {
+        const view = document.querySelector(".view")!.getBoundingClientRect();
+        const panel = document.querySelector(".score")!.getBoundingClientRect();
+        return { gap: view.right - panel.right };
+      });
+      expect(folded.gap).toBeCloseTo(8, 0);
+    });
+
+    for (const language of ["en", "ro"]) {
+      test(`fold the scores down to the names, the bids and the tricks, the names in the column they have open, in ${language}`, async ({ page }) => {
+        await open(page, "table-6-players", language);
+        const names = () =>
+          page.evaluate(() => {
+            const grid = document.querySelector(".score-grid")!;
+            const heads = Array.from(grid.querySelectorAll<HTMLElement>(".th"));
+            const shown = heads.filter((head) => head.getClientRects().length > 0);
+            const first = heads[0].getBoundingClientRect();
+            // The grid's own width, before the panel's scale.
+            const scale = first.width / parseFloat(getComputedStyle(heads[0]).width);
+            return { shown: shown.map((head) => head.textContent), name: first.width / scale, panel: document.querySelector(".score")!.getBoundingClientRect().width / scale };
+          });
+        const open_ = await names();
+        expect(open_.shown).toHaveLength(5);
+        await page.locator('.edge[data-edge="right"] .edge-tab').click();
+        const folded = await names();
+        expect(folded.shown).toHaveLength(3);
+        expect(folded.name).toBeCloseTo(open_.name, 1);
+        expect(folded.panel).toBeLessThan(open_.panel);
+        // And the panel opens again as it was.
+        await page.locator('.edge[data-edge="right"] .edge-tab').click();
+        expect(await names()).toEqual(open_);
+      });
+    }
+
+    test("keep a long name's column as wide as it is open, whatever the names", async ({ page }) => {
+      await open(page, "table-4-players", "en");
+      const widths = await page.evaluate(async () => {
+        const look = (window as unknown as { look: { apply(text: string, animate: boolean): Promise<void> } }).look;
+        const name = () => {
+          const head = document.querySelector<HTMLElement>(".score-grid .th.player")!;
+          return parseFloat(getComputedStyle(head).width);
+        };
+        const board = document.querySelector<HTMLElement>(".score")!;
+        const fold = () => document.querySelector<HTMLElement>('.edge[data-edge="right"] .edge-tab')!.click();
+        const message = (long: string) => ({
+          type: "game",
+          seq: 1,
+          game: 1,
+          event: { kind: "trickStarted", trick: 3, leader: 3 },
+          snapshot: {
+            you: 0,
+            status: "inProgress",
+            phase: "playing",
+            round: { index: 7, count: 26, type: "normal", tricks: 5, trick: 3, trump: "9S", leader: 3 },
+            active: null,
+            forbiddenBet: null,
+            bets: { placed: 4, sum: 1 },
+            table: { ledBy: 3, leadSuit: null, cards: [] },
+            seats: [
+              { name: "Player", bidOrder: 2, bet: 0, won: 0, cards: 3, roundScore: 0, total: 23, wins: 0, losses: 1, hand: ["QD", "7C", "8H"] },
+              { name: long, bidOrder: 3, bet: 1, won: 1, cards: 3, roundScore: 0, total: 31, wins: 1, losses: 0 },
+              { name: "Bogdan", bidOrder: 4, bet: 0, won: 0, cards: 3, roundScore: 0, total: 16, wins: 0, losses: 2 },
+              { name: "Cristina", bidOrder: 1, bet: 0, won: 0, cards: 3, roundScore: 0, total: 5, wins: 0, losses: 3 },
+            ],
+          },
+        });
+        const out: Record<string, number> = {};
+        fold();
+        out.shortFolded = name();
+        out.shortFoldedPanel = board.offsetWidth;
+        // A name that is wider than the panel may be: it gives way in the open panel, and so in the folded one.
+        await look.apply(JSON.stringify(message("Alexandrina-Magdalena Constantinescu")), false);
+        out.longFolded = name();
+        out.longFoldedPanel = board.offsetWidth;
+        fold();
+        out.longOpen = name();
+        out.longOpenPanel = board.offsetWidth;
+        return out;
+      });
+      expect(widths.longFolded).toBeGreaterThan(widths.shortFolded);
+      // Open, the panel stops at 236; the names have what the numbers leave.
+      expect(widths.longOpenPanel).toBeLessThanOrEqual(236.5);
+      // Folded, the column is what it is open, so the panel is narrower by the points and the run.
+      expect(widths.longFolded).toBeCloseTo(widths.longOpen, 1);
+      expect(widths.longFoldedPanel).toBeLessThan(widths.longOpenPanel);
+    });
+
+    test("keep a choice through a resize", async ({ page }) => {
+      await open(page, "table-4-players", "en");
+      await expect(page.locator('.edge[data-edge="left"] .edge-tab')).toHaveAttribute("aria-expanded", "true");
+      await expect(page.locator('.edge[data-edge="right"] .edge-tab')).toHaveAttribute("aria-expanded", "true");
+      await page.locator('.edge[data-edge="left"] .edge-tab').click();
+      await expect(page.locator('.edge[data-edge="left"] .edge-tab')).toHaveAttribute("aria-expanded", "false");
+      await page.setViewportSize({ width: 1100, height: 700 });
+      await expect(page.locator(".trickpanel")).toBeHidden();
+      await page.setViewportSize({ width, height });
+      await expect(page.locator(".trickpanel")).toBeHidden();
+    });
   });
-});
+}
 
 // A finger can take a tab: its touch area is 44 pixels each way, and a bid stays on top.
 for (const [width, height] of [

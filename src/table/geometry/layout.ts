@@ -25,15 +25,18 @@ export const NAME_MOST = 34;
 const BODY_GROW = 1.25;
 const NAME_GROW = 1.4;
 
-// The smallest scale the table is drawn at, in pixels per table unit.
+// The smallest scale the table is drawn at, in pixels per table unit: by the desktop's rules, and by the last form.
 const BOARD_LEAST = 0.4;
+const LOW_BOARD_LEAST = 0.35;
 
 // Once a smaller form is in use, the table is drawn no larger than this share of the scale that fits the whole
 // fit box: it gives way before the panels do.
 const KEEP_FULL = 0.92;
 
-// How much of your hand's card height your card covers from the top of the fan.
+// How much of your hand's card height your card covers from the top of the fan. The last form starts it lower, so
+// that the rank and suit at each card's corner, which end at 0.246 of its height, stay in view.
 const COVER = 0.75;
+const LOW_COVER = 0.3;
 
 // In pixels: the room kept at the view's edges. The room between any two panels is GAP.
 const INSET = hudInset;
@@ -63,6 +66,12 @@ const STEP = 0.002;
 // How far past the room a panel may reach, in pixels: less than is seen.
 const HAIR = 0.01;
 
+// A card moved down off a corner panel clears it by this much more than GAP, so that rounding leaves no touching.
+const CLEAR = 0.01;
+
+// Where a hand would stand if nobody had one, in pixels from the table's centre: too far down to touch anything.
+const NO_HAND = 1e6;
+
 // The text sizes, from their own size toward the least as the window runs out of room.
 const SQUEEZES = [1, 0.8, 0.6, 0.4, 0.2, 0];
 
@@ -89,10 +98,26 @@ export interface Forms {
   icons: boolean;
 }
 
-// Who is at the table: how many, and whether nobody here sits at the bottom, as in a game that is watched.
+// What a layout is made by: the desktop's rules, or the last form, which is tried only where they find no fit.
+interface Rules {
+  // The forms, from the largest, taken in turn.
+  forms(seats: number): Forms[];
+  // The text's sizes, from their own toward the least, and the table's least scale.
+  squeezes: readonly number[];
+  least: number;
+  // How much of a card's height of your hand your card covers from the top of the fan.
+  cover: number;
+  // The last form: your hand may run past the window's foot, and the cards beside the table move off the corner
+  // panels. A watched game has no hand in it, and no strip.
+  low: boolean;
+}
+
+// Who is at the table: how many, whether nobody here sits at the bottom, as in a game that is watched, and the
+// rules the table is laid out by.
 interface Table {
   seats: number;
   watched: boolean;
+  rules: Rules;
 }
 
 // Each item's scale in pixels per unit of its own. `squeeze` is how far toward its most size each size was let
@@ -158,9 +183,12 @@ export interface Layout {
   centre: Point;
   forms: Forms;
   scales: Scales;
+  // Whether it is the last form, which stands where the desktop's rules fit nothing.
+  low: boolean;
   // Each player's card by its steps clockwise from the bottom: 0 is yours.
   seats: Rect[];
   // Your hand at its widest, the corner panels, and the bid strip, centred between the trump's tray and your hand.
+  // In the last form the fan ends at the window's foot, though the hand runs past it.
   fan: Rect;
   history: Rect;
   lastTrick: Rect;
@@ -192,6 +220,20 @@ function formsFor(seatCount: number): Forms[] {
     { slimTop: true, slimYou: false, icons: true },
   ];
 }
+
+// A watched game laid out by the last form has no hand and no strip.
+const handless = (table: Table): boolean => table.watched && table.rules.low;
+
+const DESKTOP: Rules = { forms: formsFor, squeezes: SQUEEZES, least: BOARD_LEAST, cover: COVER, low: false };
+
+// Every small form at once: the table gives way to the text, which stays at its least size.
+const LOW: Rules = {
+  forms: () => [{ slimTop: true, slimYou: true, icons: true }],
+  squeezes: [0],
+  least: LOW_BOARD_LEAST,
+  cover: LOW_COVER,
+  low: true,
+};
 
 const right = (rect: Rect): number => rect.x + rect.w;
 const bottom = (rect: Rect): number => rect.y + rect.h;
@@ -264,9 +306,17 @@ interface Placed {
   stripRoom: number;
 }
 
+// A card of `size` beside the rim, a circle of radius `rim` about the origin, on its left or right, its top at
+// `upper` and its inner edge just outside the rim at that height.
+function besideRim(rim: number, size: Size, left: boolean, upper: number): Rect {
+  const near = clamp(0, upper, upper + size.h);
+  const inner = Math.abs(near) < rim ? Math.sqrt(rim * rim - near * near) : 0;
+  return { x: left ? -inner - size.w : inner, y: upper, w: size.w, h: size.h };
+}
+
 // The other players' cards round the rim and yours on your hand, about the table's centre. Watched, the bottom
 // player has a rack on the rim and no hand, and their card is just outside the rim as the others are.
-function placeSeats({ seats: seatCount, watched }: Table, p: Layout): void {
+function placeSeats({ seats: seatCount, watched, rules }: Table, p: Layout): void {
   const rim = (woodRadius + RIM_AIR) * p.board;
 
   for (let step = 1; step < seatCount; step++) {
@@ -287,11 +337,7 @@ function placeSeats({ seats: seatCount, watched }: Table, p: Layout): void {
     // Beside the rim at its spot's height, its inner edge just outside it.
     const size = times(panelSize, p.scales.seat);
     const left = spotMiddle.x < centre.x;
-    const beside = (upper: number): Rect => {
-      const near = clamp(0, upper, upper + size.h);
-      const inner = Math.abs(near) < rim ? Math.sqrt(rim * rim - near * near) : 0;
-      return { x: left ? -inner - size.w : inner, y: upper, w: size.w, h: size.h };
-    };
+    const beside = (upper: number): Rect => besideRim(rim, size, left, upper);
 
     let rect = beside((spotMiddle.y - centre.y) * p.board - size.h / 2);
 
@@ -303,16 +349,21 @@ function placeSeats({ seats: seatCount, watched }: Table, p: Layout): void {
   }
 
   const yours = times(p.forms.slimYou ? SLIM_PANEL : panelSize, p.scales.you);
-  p.seats[0] = { x: -yours.w / 2, y: watched ? rim : p.fan.y + COVER * handCardHeight * p.scales.hand, w: yours.w, h: yours.h };
+  p.seats[0] = { x: -yours.w / 2, y: watched ? rim : p.fan.y + rules.cover * handCardHeight * p.scales.hand, w: yours.w, h: yours.h };
 }
 
 // Moves the table, your hand and the cards from about the table's centre into the view, centred in its height,
-// and notes whether they fit it.
-function centreIn(view: Size, placed: Placed): void {
+// and notes whether they fit it. In the last form the hand counts neither for the height nor for the centring, and
+// for the gaps between panels it ends at the view's foot.
+function centreIn(view: Size, placed: Placed, table: Table): void {
   const p = placed.layout;
 
-  let top = Math.min(-woodRadius * p.board, p.fan.y);
-  let low = Math.max(woodRadius * p.board, bottom(p.fan));
+  let top = -woodRadius * p.board;
+  let low = woodRadius * p.board;
+  if (!table.rules.low) {
+    top = Math.min(top, p.fan.y);
+    low = Math.max(low, bottom(p.fan));
+  }
 
   for (const rect of p.seats) {
     top = Math.min(top, rect.y);
@@ -325,6 +376,9 @@ function centreIn(view: Size, placed: Placed): void {
   p.centre = { x: view.w / 2, y: (view.h - (top + low)) / 2 };
   p.seats = p.seats.map((rect) => moved(rect, p.centre));
   p.fan = moved(p.fan, p.centre);
+  if (table.rules.low && !handless(table)) {
+    p.fan.h = Math.min(bottom(p.fan), view.h) - p.fan.y;
+  }
 }
 
 // The buttons top left and the round panel top right.
@@ -339,11 +393,39 @@ function placeCorners(view: Size, sizes: Sizes, p: Layout): void {
   p.round = { x: view.w - INSET - round.w, y: INSET, w: round.w, h: round.h };
 }
 
-// Each edge panel open and folded or hidden, and its tab, at the window's edges.
-function placeEdges(seatCount: number, view: Size, sizes: Sizes, placed: Placed): void {
+// A card beside the table that touches a corner panel, the round panel or the two buttons taken together, moves down
+// until it is clear of it by the gap, its inner edge again just outside the rim at its new height.
+function clearCorners(seatCount: number, p: Layout): void {
+  const rim = (woodRadius + RIM_AIR) * p.board;
+  const corners = [p.round, united(p.history, p.lastTrick)];
+
+  for (let step = 1; step < seatCount; step++) {
+    if (isTop(seatCount, step)) {
+      continue;
+    }
+    let rect = p.seats[step];
+    for (const corner of corners) {
+      if (!apart(rect, corner)) {
+        const upper = bottom(corner) + GAP + CLEAR - p.centre.y;
+        rect = moved(besideRim(rim, rect, middleOf(rect).x < p.centre.x, upper), p.centre);
+      }
+    }
+    p.seats[step] = rect;
+  }
+}
+
+// Each edge panel open and folded or hidden, and its tab, at the window's edges. In the last form no panel is let
+// hang below the view's inset, which the middle between a side card and the foot would do for a panel taller than the
+// room.
+function placeEdges(table: Table, view: Size, sizes: Sizes, placed: Placed): void {
   const p = placed.layout;
-  const middles = edgeMiddles(seatCount, p.seats, view.h);
+  const middles = edgeMiddles(table.seats, p.seats, view.h);
   const tab = p.scales.tab;
+  if (table.rules.low) {
+    const lowest = (height: number) => view.h - INSET - Math.max(height, tab.h) / 2;
+    middles.right = Math.min(middles.right, lowest(Math.max(sizes.scores.h, sizes.scoresFolded.h) * p.scales.trick));
+    middles.left = Math.min(middles.left, lowest(sizes.trick.h * p.scales.trick));
+  }
 
   const atRight = (size: Size): Rect => ({ x: view.w - INSET - size.w, y: middles.right - size.h / 2, w: size.w, h: size.h });
   const tabLeftOf = (panel: Rect): Rect => ({ x: panel.x - tab.w + TAB_OVERLAP, y: middles.right - tab.h / 2, w: tab.w, h: tab.h });
@@ -359,12 +441,18 @@ function placeEdges(seatCount: number, view: Size, sizes: Sizes, placed: Placed)
   placed.trickTabHidden = { x: 0, y: middles.left - tab.h / 2, w: tab.w, h: tab.h };
 }
 
-// The bid strip, centred between the trump's tray and your hand.
-function placeStrip(seatCount: number, sizes: Sizes, placed: Placed): void {
+// The bid strip, centred between the trump's tray and your hand. With no hand it stands under the tray and asks
+// for no room.
+function placeStrip(table: Table, sizes: Sizes, placed: Placed): void {
   const p = placed.layout;
 
   const strip = times(sizes.strip, p.scales.strip);
-  const trayBottom = p.centre.y + (trumpTraySize(seatCount).h / 2) * p.board;
+  const trayBottom = p.centre.y + (trumpTraySize(table.seats).h / 2) * p.board;
+  if (handless(table)) {
+    p.strip = { x: p.centre.x - strip.w / 2, y: trayBottom, w: strip.w, h: strip.h };
+    placed.stripRoom = Infinity;
+    return;
+  }
   const between = p.fan.y - trayBottom;
 
   p.strip = { x: p.centre.x - strip.w / 2, y: trayBottom + (between - strip.h) / 2, w: strip.w, h: strip.h };
@@ -381,14 +469,17 @@ function arrange(table: Table, view: Size, board: number, forms: Forms, scales: 
     centre,
     forms,
     scales,
+    low: table.rules.low,
     seats: new Array<Rect>(table.seats).fill(NOWHERE),
     // Your hand at its widest, its top where the table puts it.
-    fan: {
-      x: (WIDEST_FAN.x - centre.x) * scales.hand,
-      y: (WIDEST_FAN.y - centre.y) * board,
-      w: WIDEST_FAN.w * scales.hand,
-      h: WIDEST_FAN.h * scales.hand,
-    },
+    fan: handless(table)
+      ? { x: 0, y: NO_HAND, w: 0, h: 0 }
+      : {
+          x: (WIDEST_FAN.x - centre.x) * scales.hand,
+          y: (WIDEST_FAN.y - centre.y) * board,
+          w: WIDEST_FAN.w * scales.hand,
+          h: WIDEST_FAN.h * scales.hand,
+        },
     history: NOWHERE,
     lastTrick: NOWHERE,
     round: NOWHERE,
@@ -418,10 +509,13 @@ function arrange(table: Table, view: Size, board: number, forms: Forms, scales: 
   };
 
   placeSeats(table, p);
-  centreIn(view, placed);
+  centreIn(view, placed, table);
   placeCorners(view, sizes, p);
-  placeEdges(table.seats, view, sizes, placed);
-  placeStrip(table.seats, sizes, placed);
+  if (table.rules.low) {
+    clearCorners(table.seats, p);
+  }
+  placeEdges(table, view, sizes, placed);
+  placeStrip(table, sizes, placed);
   return placed;
 }
 
@@ -513,13 +607,14 @@ function solveAt(table: Table, view: Size, sizes: Sizes, squeeze: number, finger
   const scales = scalesFor(view, squeeze, finger);
   const cap = KEEP_FULL * fitScale(view);
   const most = Math.min((view.w / 2 - INSET) / woodRadius, (view.h - 2 * INSET) / (2 * woodRadius));
-  const order = formsFor(table.seats);
+  const order = table.rules.forms(table.seats);
+  const least = table.rules.least;
 
   let best: Placed | null = null;
 
   for (let i = 0; i < order.length; i++) {
     const at = (board: number) => place(table, view, board, order[i], scales, sizes);
-    const found = most >= BOARD_LEAST ? firstOf(most, BOARD_LEAST, at) : null;
+    const found = most >= least ? firstOf(most, least, at) : null;
 
     if (found === null) {
       continue;
@@ -562,7 +657,7 @@ function allowed(choice: boolean | null, may: boolean, open: boolean): boolean {
 // scores alone, then the trick panel alone, then neither.
 function opened(table: Table, view: Size, sizes: Sizes, placed: Placed, wanted: Wanted): Layout {
   const cap = KEEP_FULL * fitScale(view);
-  const floor = Math.max(Math.min(placed.layout.board, cap), BOARD_LEAST);
+  const floor = Math.max(Math.min(placed.layout.board, cap), table.rules.least);
 
   const states: [boolean, boolean][] = [
     [true, true],
@@ -634,7 +729,7 @@ function solve(table: Table, view: Size, sizes: Sizes, wanted: Wanted, finger: b
   if (table.seats < 2 || view.w <= 0 || view.h <= 0) {
     return null;
   }
-  for (const squeeze of SQUEEZES) {
+  for (const squeeze of table.rules.squeezes) {
     const placed = solveAt(table, view, sizes, squeeze, finger);
     if (placed !== null) {
       return opened(table, view, sizes, placed, wanted);
@@ -645,22 +740,37 @@ function solve(table: Table, view: Size, sizes: Sizes, wanted: Wanted, finger: b
 
 let last: { key: string; layout: Layout | null } | null = null;
 
-// The layout for `seatCount` players in `view`, or none where nothing fits. A finger's strip is larger, and where the
-// table does not then fit with the question the strip is tried without it. The last answer is kept, so that a redraw
-// with the same inputs does not solve again.
-export function layOut(seatCount: number, view: Size, sizes: Sizes, wanted: Wanted, finger: boolean, watched = false): Layout | null {
-  const key = JSON.stringify([seatCount, view, sizes, wanted, finger, watched]);
+// The layout for `seatCount` players in `view`, or none where nothing fits. Where the desktop's rules fit nothing, a
+// finger's larger strip is tried without its question, and a mouse's table, if `lastForm`, by the last form. The last
+// answer is kept, so that a redraw with the same inputs does not solve again.
+export function layOut(
+  seatCount: number,
+  view: Size,
+  sizes: Sizes,
+  wanted: Wanted,
+  finger: boolean,
+  watched = false,
+  lastForm = false,
+): Layout | null {
+  const key = JSON.stringify([seatCount, view, sizes, wanted, finger, watched, lastForm]);
   if (last !== null && last.key === key) {
     return last.layout;
   }
 
-  const table = { seats: seatCount, watched };
-  let layout = solve(table, view, sizes, wanted, finger);
-  if (layout === null && finger) {
-    layout = solve(table, view, { ...sizes, strip: sizes.stripBare }, wanted, finger);
+  const attempt = (rules: Rules, question: boolean): Layout | null => {
+    const layout = solve({ seats: seatCount, watched, rules }, view, question ? sizes : { ...sizes, strip: sizes.stripBare }, wanted, finger);
     if (layout !== null) {
-      layout.question = false;
+      layout.question = question;
     }
+    return layout;
+  };
+
+  let layout = attempt(DESKTOP, true);
+  if (layout === null && finger) {
+    layout = attempt(DESKTOP, false);
+  } else if (layout === null && lastForm) {
+    // A watched game is asked for no bid, so the question is no reason to try again.
+    layout = attempt(LOW, true) ?? (watched ? null : attempt(LOW, false));
   }
   last = { key, layout };
   return layout;

@@ -44,6 +44,11 @@
   height: 68px;
 }
 
+/* Your card in the last form of a laid-out table lies over your cards, and a click on it plays the card under it. */
+.seat.through {
+  pointer-events: none;
+}
+
 .seat .portrait {
   position: relative;
   width: 88px;

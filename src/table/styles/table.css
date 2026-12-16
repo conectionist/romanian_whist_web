@@ -57,6 +57,41 @@
   margin-left: auto;
 }
 
+/* Full screen, which a window just under the table's least size offers a mouse: a gold pill that stands out from
+   the other items, left of Exit, taking the margin that pushes Exit to the bar's far side while it shows. */
+.menu-item.menu-full {
+  margin-left: auto;
+  padding: 0 16px;
+  border-radius: 17px;
+  background: linear-gradient(180deg, var(--gold-bright), var(--gold));
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+  color: var(--bubble-text);
+}
+
+.menu-item.menu-full svg {
+  color: var(--bubble-text);
+}
+
+.menu-item.menu-full:not(:disabled):hover,
+.menu-item.menu-full:not(:disabled):focus-visible {
+  background: linear-gradient(180deg, var(--logo-text-top), var(--gold-bright));
+  color: var(--bubble-text);
+}
+
+.menu-item.menu-full:not(:disabled):focus-visible {
+  outline: 2px solid var(--cream);
+  outline-offset: 2px;
+}
+
+.menu-item.menu-full:not(:disabled):hover svg,
+.menu-item.menu-full:not(:disabled):focus-visible svg {
+  color: var(--bubble-text);
+}
+
+.menu-item.menu-full:not([hidden]) + .menu-item.far {
+  margin-left: 0;
+}
+
 .menu-item:not(:disabled):hover,
 .menu-item:not(:disabled):focus-visible {
   background: var(--menu-hover);

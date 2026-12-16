@@ -21,6 +21,9 @@ export class EdgePanel {
   readonly element: HTMLElement;
   readonly tab: HTMLButtonElement;
   private open = true;
+  // What the player chose with the tab, kept for the web app's life: null until they do.
+  private chosen: boolean | null = null;
+  private onChoose: () => void = () => undefined;
 
   constructor(private readonly options: EdgeOptions) {
     const { edge, panel, id, name } = options;
@@ -31,10 +34,29 @@ export class EdgePanel {
     // is not folded by the next key. Reached with Tab, the tab is a button like any other.
     this.tab.addEventListener("mousedown", (event) => event.preventDefault());
     this.tab.addEventListener("click", () => {
-      this.open = !this.open;
-      this.draw();
+      this.chosen = !this.open;
+      this.setOpen(this.chosen);
+      this.onChoose();
     });
     this.draw();
+  }
+
+  // The player's choice, or null while they have made none.
+  get choice(): boolean | null {
+    return this.chosen;
+  }
+
+  // Told when the player chooses with the tab, after the panel is drawn as they chose.
+  setChooseHandler(handler: () => void): void {
+    this.onChoose = handler;
+  }
+
+  // Draws the panel open or not, as the layout has room for it or the player chose. This is not a choice.
+  setOpen(open: boolean): void {
+    if (open !== this.open) {
+      this.open = open;
+      this.draw();
+    }
   }
 
   private draw(): void {

@@ -7,6 +7,7 @@ import type { PlayedCardView, TableModel } from "../play/model";
 import { cardLabel, suitOf, suitSymbol, type HandEntry } from "./cards";
 import { leadSeat } from "./geometry/trick";
 import { DASH } from "./hudText";
+import type { Size } from "./space";
 
 // The trick panel, src/table/TrickPanelItem.cpp: what the trick is, who leads it and who is
 // winning, and the one sentence that says what is being asked of you now.
@@ -170,7 +171,23 @@ export class TrickPanel {
   }
 
   update(model: TableModel): void {
-    const fields = fieldsFor(model);
+    this.show(fieldsFor(model));
+  }
+
+  // The panel as large as it gets in a game, in its own units: a title, two rows and a prompt. It is drawn in
+  // `parent` unseen and taken away again.
+  static largest(parent: HTMLElement): Size {
+    const probe = new TrickPanel();
+    const line: Line = [{ text: "X" }];
+    probe.show({ title: "X", rows: [line, line], prompt: line });
+    probe.element.style.visibility = "hidden";
+    parent.append(probe.element);
+    const size = { w: probe.element.offsetWidth, h: probe.element.offsetHeight };
+    probe.element.remove();
+    return size;
+  }
+
+  private show(fields: Fields): void {
     setText(this.title, fields.title);
     const now = JSON.stringify(fields.rows) + JSON.stringify(fields.prompt);
     if (now === this.last) {

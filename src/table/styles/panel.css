@@ -25,10 +25,23 @@
 .seat {
   width: 259px;
   height: 118px;
+  transform-origin: 0 0;
   display: flex;
   align-items: center;
   gap: 12px;
   padding: 8px 16px 8px 8px;
+}
+
+/* The slim form of a laid-out table, 227 by 86: the portrait is as tall as the panel's content, 68, and keeps its
+   shape of 0.88 as wide. */
+.seat.slim {
+  width: 227px;
+  height: 86px;
+}
+
+.seat.slim .portrait {
+  width: 59.84px;
+  height: 68px;
 }
 
 .seat .portrait {

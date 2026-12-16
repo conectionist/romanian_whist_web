@@ -14,7 +14,7 @@ export function sameWindowLayout(a: WindowLayout | null, b: WindowLayout): boole
     return false;
   }
   // The scaled table is laid out for the window's own size, and the page for a window too small says it; the desktop's
-  // follows the view by itself.
+  // follows the view by itself, and says by its fit when it is laid out or drawn whole.
   return a.choice.kind === "desktop" || (a.size.w === b.size.w && a.size.h === b.size.h);
 }
 

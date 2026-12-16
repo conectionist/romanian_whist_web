@@ -10,12 +10,19 @@ export const DESIGN: Size = { w: 640, h: 360 };
 // From this size up a touch screen has room for the desktop's own table.
 export const DESKTOP_FROM: Size = { w: 1100, h: 740 };
 
+// From this window up the desktop's table is laid out piece by piece, which fits with any number of players: the
+// layout's least view, 1366 by 640, and the menu bar's 46 above it. Below it one scale fits the whole table.
+export const LAID_FROM: Size = { w: 1366, h: 686 };
+
 // The smallest scale the table is drawn at. Below it a card is too small to read, and the page asks
 // for more room instead. Between this and 1 the table is drawn small and the page may offer full
 // screen.
 export const SCALE_FLOOR = 0.6;
 
-export type LayoutChoice = { kind: "desktop" } | { kind: "scaled"; scale: number } | { kind: "tooSmall"; scale: number };
+// How the desktop's table is drawn: laid out piece by piece, or whole with one scale.
+export type FitKind = "laid" | "whole";
+
+export type LayoutChoice = { kind: "desktop"; fit: FitKind } | { kind: "scaled"; scale: number } | { kind: "tooSmall"; scale: number };
 
 // The scale a window gives the design: the largest that keeps the whole of it in view.
 export function scaleOf(size: Size): number {
@@ -24,18 +31,22 @@ export function scaleOf(size: Size): number {
 
 // A window taller than wide keeps the desktop's table, with the hint to turn the phone over it.
 export function layoutChoiceFor(size: Size, coarse: boolean): LayoutChoice {
+  const fit: FitKind = size.w >= LAID_FROM.w && size.h >= LAID_FROM.h ? "laid" : "whole";
   if (!coarse || size.h > size.w) {
-    return { kind: "desktop" };
+    return { kind: "desktop", fit };
   }
   if (size.w >= DESKTOP_FROM.w && size.h >= DESKTOP_FROM.h) {
-    return { kind: "desktop" };
+    return { kind: "desktop", fit };
   }
   const scale = scaleOf(size);
   return scale < SCALE_FLOOR ? { kind: "tooSmall", scale } : { kind: "scaled", scale };
 }
 
 export function sameChoice(a: LayoutChoice, b: LayoutChoice): boolean {
-  return a.kind === b.kind && (a.kind === "desktop" || (b.kind !== "desktop" && a.scale === b.scale));
+  if (a.kind === "desktop") {
+    return b.kind === "desktop" && a.fit === b.fit;
+  }
+  return b.kind !== "desktop" && a.kind === b.kind && a.scale === b.scale;
 }
 
 // Whether the table is drawn smaller than it was designed, which is where the page offers full screen.

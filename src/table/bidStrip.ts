@@ -2,7 +2,7 @@ import { el, setAttr, setText, stamp } from "../dom/el";
 import { t } from "../i18n/t";
 import { translateGendered, yourGender, type Gendered } from "../i18n/person";
 import type { TableModel } from "../play/model";
-import { centre, fitBox, handTop, stage, trumpTraySize } from "./space";
+import { centre, fitBox, handTop, stage, trumpTraySize, type Point, type Size } from "./space";
 
 // The bid strip, src/table/BidStripItem.cpp: a panel while you bid, which offers every bid from 0 to the
 // most the hand allows. The desktop's table puts it between the tray and your hand; the scaled table puts it
@@ -29,6 +29,11 @@ export interface Fields {
   forbidden: number | null;
 }
 
+// What the strip asks, which is also what names it to a screen reader.
+function questionText(): string {
+  return t("bidstrip", "How many tricks will you take?");
+}
+
 // What the strip says, or null when there is no bid to ask for.
 export function fieldsFor(model: TableModel): Fields | null {
   const prompt = model.prompt;
@@ -37,7 +42,7 @@ export function fieldsFor(model: TableModel): Fields | null {
   }
   const highest = prompt.max;
   const fields: Fields = {
-    question: t("bidstrip", "How many tricks will you take?"),
+    question: questionText(),
     note: "",
     highest,
     forbidden: prompt.forbidden,
@@ -246,7 +251,7 @@ export class BidStrip {
     this.band = band;
     const style = this.element.style;
     if (band === null) {
-      for (const name of ["left", "top", "width", "transform"] as const) {
+      for (const name of ["left", "top", "width", "transform", "translate", "scale"] as const) {
         style[name] = "";
       }
       this.row.style.maxWidth = "";
@@ -269,6 +274,23 @@ export class BidStrip {
   private setForm(form: StripForm | null): void {
     setAttr(this.element, "data-form", form);
     this.question.classList.toggle("sr-only", form === "bids" || form === "below");
+  }
+
+  // Stands the strip where a laid-out table has it: its middle at `middle` in table units, drawn `scale` times its
+  // own size about it, with or without its question. None gives the strip back to the table's own scale.
+  stand(laid: { middle: Point; scale: number; question: boolean } | null): void {
+    const style = this.element.style;
+    if (laid === null) {
+      this.place(null);
+      return;
+    }
+    this.band = null;
+    this.setForm(laid.question ? "question" : "bids");
+    style.left = `${laid.middle.x}px`;
+    style.top = `${laid.middle.y}px`;
+    style.translate = "-50% -50%";
+    style.scale = String(laid.scale);
+    style.removeProperty("transform");
   }
 
   // How much the stylesheet draws the strip larger than the table's scale: 1 where it does not, as under a
@@ -336,8 +358,27 @@ export class BidStrip {
     return this.band !== null && this.element.getAttribute("data-label") === "note";
   }
 
+  // The strip at its largest, with its question and without, in its own units: the table is laid out for the
+  // most room it takes. It is drawn in `parent` unseen and taken away again.
+  static largest(parent: HTMLElement): { question: Size; bids: Size } {
+    const probe = new BidStrip();
+    probe.show({ question: questionText(), note: "", highest: 8, forbidden: null });
+    probe.element.style.visibility = "hidden";
+    parent.append(probe.element);
+    const sizeIn = (form: StripForm): Size => {
+      probe.setForm(form);
+      return { w: probe.element.offsetWidth, h: probe.element.offsetHeight };
+    };
+    const sizes = { question: sizeIn("question"), bids: sizeIn("bids") };
+    probe.element.remove();
+    return sizes;
+  }
+
   update(model: TableModel | null): void {
-    const fields = model === null ? null : fieldsFor(model);
+    this.show(model === null ? null : fieldsFor(model));
+  }
+
+  private show(fields: Fields | null): void {
     this.fields = fields;
     this.element.hidden = fields === null;
     if (fields === null) {

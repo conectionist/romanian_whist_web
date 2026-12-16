@@ -158,7 +158,7 @@ async function main(): Promise<void> {
     if (bar !== null) {
       bar.element.hidden = !desktop;
     }
-    scene.setLayout(choice.kind === "scaled" ? { kind: "scaled", size, scale: choice.scale } : { kind: "desktop" });
+    scene.setLayout(choice.kind === "scaled" ? { kind: "scaled", size, scale: choice.scale } : { kind: "desktop", fit: choice.kind === "desktop" ? choice.fit : "whole" });
     scaledNow = choice.kind === "scaled";
     sheets.setScaled(scaledNow);
     if (store.state.snapshot !== null) {

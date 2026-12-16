@@ -2,6 +2,7 @@ import { el, setAttr, setText, stamp } from "../dom/el";
 import { t } from "../i18n/t";
 import type { TableModel } from "../play/model";
 import { DASH } from "./hudText";
+import type { Size } from "./space";
 
 // The scoreboard, src/table/ScoreboardItem.cpp: a row for each player in bidding order. Folded, it keeps the
 // names, the bids and the tricks taken.
@@ -131,6 +132,15 @@ export class Scoreboard {
       this.measureNames();
     }
     this.element.classList.toggle("folded", folded);
+  }
+
+  // How large the panel is open or folded, in its own units: the layout counts on both, whichever it is now.
+  sizeWhen(folded: boolean): Size {
+    const was = this.folded;
+    this.setFolded(folded);
+    const size = { w: this.element.offsetWidth, h: this.element.offsetHeight };
+    this.setFolded(was);
+    return size;
   }
 
   // The names' column as the open panel lays it out, which the folded one is given. Measured open, so the

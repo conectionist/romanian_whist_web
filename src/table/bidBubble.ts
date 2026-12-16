@@ -50,9 +50,18 @@ export function keyframes(): Keyframe[] {
 export const ABOVE = 18;
 const PANEL_BORDER = 1;
 
-// Where the pill's top-centre goes over a panel, in table space.
-export function anchorOver(panel: Rect): { x: number; y: number } {
-  return { x: panel.x + panel.w / 2, y: panel.y + PANEL_BORDER - ABOVE };
+// Where the pill's top-centre goes over a panel, in table space. The panel is drawn `scale` times its own
+// size, and the distance above it with it.
+export function anchorOver(panel: Rect, scale = 1): { x: number; y: number } {
+  return { x: panel.x + panel.w / 2, y: panel.y + (PANEL_BORDER - ABOVE) * scale };
+}
+
+// How a bubble hangs over a panel: the panel, how many times its own size it is drawn, and the highest the pill may
+// stand, so that a panel at the top of a window does not push it out.
+export interface Hang {
+  panel: Rect;
+  scale: number;
+  leastTop: number;
 }
 
 export class BidBubble {
@@ -70,15 +79,12 @@ export class BidBubble {
     return this.pill.textContent ?? "";
   }
 
-  // Shows `text` over the panel and lets it go by itself. A new bid replaces the one showing, from
-  // the start. `animate` false holds it still, there from the first moment to the last. A panel at the
-  // top of a window has no room over it: `leastTop` keeps the pill on the window.
-  say(text: string, panel: Rect, animate: boolean, leastTop = -Infinity): void {
+  // Shows `text` over the panel and lets it go by itself. A new bid replaces the one showing, from the start.
+  // `animate` false holds it still, there from the first moment to the last.
+  say(text: string, hang: Hang, animate: boolean): void {
     this.animation?.cancel();
     this.pill.textContent = text;
-    const at = anchorOver(panel);
-    this.element.style.left = `${at.x}px`;
-    this.element.style.top = `${Math.max(at.y, leastTop)}px`;
+    this.stand(hang);
     this.element.hidden = false;
 
     const frames: Keyframe[] = animate ? keyframes() : [{ opacity: 1 }, { opacity: 1 }];
@@ -89,6 +95,27 @@ export class BidBubble {
         this.element.hidden = true;
       }
     };
+  }
+
+  // Moves a bubble that is showing with its panel, which has moved or been drawn another size: its fade goes on
+  // as it was.
+  follow(hang: Hang): void {
+    if (!this.element.hidden) {
+      this.stand(hang);
+    }
+  }
+
+  // The pill hangs from the panel's top, centred, and is scaled about its top middle.
+  private stand({ panel, scale, leastTop }: Hang): void {
+    const at = anchorOver(panel, scale);
+    const style = this.element.style;
+    style.left = `${at.x}px`;
+    style.top = `${Math.max(at.y, leastTop)}px`;
+    if (scale === 1) {
+      style.removeProperty("--bubble-k");
+    } else {
+      style.setProperty("--bubble-k", String(scale));
+    }
   }
 
   // Gone now: a new game, or a table with fewer seats.

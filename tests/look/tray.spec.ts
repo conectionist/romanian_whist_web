@@ -58,9 +58,11 @@ const TOUCH: [number, number, Record<string, Form>][] = [
   [390, 844, { bidding: "below", "table-bidding-8": "below" }],
   [1920, 1080, { bidding: "question", "table-bidding-8": "question" }],
 ];
+// Windows the table fills whole: one a pixel narrower than 1366 is as tall as a screen gets, and a wider one is laid
+// out, in tests/look/layout.spec.ts.
 const MOUSE: [number, number][] = [
   [1366, 640],
-  [1920, 1080],
+  [1365, 1080],
 ];
 
 function expectApart(strip: Box, tray: Box, handTop: number, handBottom: number, panelBottom: number, form: string | undefined): void {

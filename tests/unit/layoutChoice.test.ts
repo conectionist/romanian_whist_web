@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { DESIGN, DESKTOP_FROM, SCALE_FLOOR, isShrunk, layoutChoiceFor, sameChoice } from "../../src/table/layoutChoice";
+import { DESIGN, DESKTOP_FROM, LAID_FROM, SCALE_FLOOR, isShrunk, layoutChoiceFor, sameChoice, type LayoutChoice } from "../../src/table/layoutChoice";
 
 interface Verdict {
   mode: "portrait" | "desk" | "tiny" | "scaled";
@@ -24,14 +24,14 @@ describe("which table a window gets", () => {
       [300, 200],
       [390, 844],
     ]) {
-      expect(mouse(w, h)).toEqual({ kind: "desktop" });
+      expect(mouse(w, h).kind).toBe("desktop");
     }
   });
 
   it("gives a touch screen of 1100 by 740 or more the desktop's table", () => {
-    expect(touch(DESKTOP_FROM.w, DESKTOP_FROM.h)).toEqual({ kind: "desktop" });
-    expect(touch(1280, 800)).toEqual({ kind: "desktop" });
-    expect(touch(2400, 1080)).toEqual({ kind: "desktop" });
+    expect(touch(DESKTOP_FROM.w, DESKTOP_FROM.h)).toEqual({ kind: "desktop", fit: "whole" });
+    expect(touch(1280, 800)).toEqual({ kind: "desktop", fit: "whole" });
+    expect(touch(2400, 1080)).toEqual({ kind: "desktop", fit: "laid" });
   });
 
   it("gives a touch screen one pixel short of that in either direction the scaled table", () => {
@@ -78,19 +78,77 @@ describe("which table a window gets", () => {
       [820, 1180],
       [300, 400],
     ]) {
-      expect(touch(w, h)).toEqual({ kind: "desktop" });
+      expect(touch(w, h)).toEqual({ kind: "desktop", fit: "whole" });
     }
     // A square window is not upright.
     expect(touch(500, 500).kind).toBe("scaled");
   });
 
   it("compares choices by what they draw", () => {
-    expect(sameChoice({ kind: "desktop" }, { kind: "desktop" })).toBe(true);
+    const whole: LayoutChoice = { kind: "desktop", fit: "whole" };
+    const laid: LayoutChoice = { kind: "desktop", fit: "laid" };
+    expect(sameChoice(whole, { kind: "desktop", fit: "whole" })).toBe(true);
+    expect(sameChoice(laid, { kind: "desktop", fit: "laid" })).toBe(true);
+    expect(sameChoice(whole, laid)).toBe(false);
+    expect(sameChoice(laid, whole)).toBe(false);
     expect(sameChoice(touch(832, 384), touch(832, 384))).toBe(true);
     expect(sameChoice(touch(832, 384), touch(832, 385))).toBe(false);
-    expect(sameChoice(touch(832, 384), { kind: "desktop" })).toBe(false);
-    expect(sameChoice({ kind: "desktop" }, touch(832, 384))).toBe(false);
+    expect(sameChoice(touch(832, 384), whole)).toBe(false);
+    expect(sameChoice(whole, touch(832, 384))).toBe(false);
     expect(sameChoice(touch(300, 200), touch(832, 384))).toBe(false);
+  });
+});
+
+describe("which windows have the desktop's table laid out", () => {
+  // k is the smaller of the window's width over 1366 and its height over 686, the menu bar included.
+  const k = (w: number, h: number) => Math.min(w / LAID_FROM.w, h / LAID_FROM.h);
+
+  it("is from 1366 by 686 up, by a mouse or a finger", () => {
+    expect(LAID_FROM).toEqual({ w: 1366, h: 686 });
+    expect(mouse(1366, 686)).toEqual({ kind: "desktop", fit: "laid" });
+    // A finger has the desktop's table from 1100 by 740, and below that the scaled one.
+    expect(touch(1366, 740)).toEqual({ kind: "desktop", fit: "laid" });
+    expect(mouse(1920, 950)).toEqual({ kind: "desktop", fit: "laid" });
+    expect(touch(1366, 1024)).toEqual({ kind: "desktop", fit: "laid" });
+    expect(mouse(2560, 1300)).toEqual({ kind: "desktop", fit: "laid" });
+  });
+
+  it("is not a pixel short of that in either direction", () => {
+    expect(mouse(1365, 686)).toEqual({ kind: "desktop", fit: "whole" });
+    expect(mouse(1366, 685)).toEqual({ kind: "desktop", fit: "whole" });
+    expect(touch(1365, 1024)).toEqual({ kind: "desktop", fit: "whole" });
+    expect(touch(1366, 739).kind).toBe("scaled");
+  });
+
+  it("draws the table whole in every other window, or scaled on a touch screen", () => {
+    for (const [w, h] of [
+      [1180, 820],
+      [1024, 600],
+      [1280, 720],
+      [1365, 900],
+      [1366, 650],
+      [820, 1180],
+      [390, 844],
+    ]) {
+      expect(k(w, h), `${w} by ${h}`).toBeLessThan(1);
+      expect(mouse(w, h), `${w} by ${h}`).toEqual({ kind: "desktop", fit: "whole" });
+    }
+    // A small touch screen has the scaled table or the page for a window too small, whatever the window's k.
+    expect(touch(844, 390).kind).toBe("scaled");
+    expect(touch(300, 200).kind).toBe("tooSmall");
+  });
+
+  it("agrees with k being 1 or more", () => {
+    for (const [w, h] of [
+      [1366, 686],
+      [1400, 700],
+      [1366, 1300],
+      [1365, 2000],
+      [1000, 686],
+    ]) {
+      const choice = mouse(w, h);
+      expect(choice.kind === "desktop" && choice.fit === "laid", `${w} by ${h}`).toBe(k(w, h) >= 1);
+    }
   });
 });
 
@@ -105,10 +163,10 @@ describe("the mock-up's own verdicts", () => {
       const where = `${width} by ${height}`;
       switch (verdict.mode) {
         case "desk":
-          expect(mine, where).toEqual({ kind: "desktop" });
+          expect(mine.kind, where).toBe("desktop");
           break;
         case "portrait":
-          expect(mine, where).toEqual({ kind: "desktop" });
+          expect(mine.kind, where).toBe("desktop");
           break;
         case "scaled":
           expect(mine, where).toEqual({ kind: "scaled", scale: verdict.scale });

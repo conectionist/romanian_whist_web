@@ -101,9 +101,12 @@ describe("the line above your hand", () => {
 });
 
 describe("telling the layouts apart", () => {
-  it("compares layouts by their kind, and for the scaled one by its window and scale", () => {
-    expect(sameLayout({ kind: "desktop" }, { kind: "desktop" })).toBe(true);
-    expect(sameLayout({ kind: "desktop" }, { kind: "scaled", size: { w: 832, h: 384 }, scale: 1.06 })).toBe(false);
+  it("compares layouts by their kind, for the desktop's by its fit, and for the scaled one by its window and scale", () => {
+    expect(sameLayout({ kind: "desktop", fit: "whole" }, { kind: "desktop", fit: "whole" })).toBe(true);
+    expect(sameLayout({ kind: "desktop", fit: "laid" }, { kind: "desktop", fit: "laid" })).toBe(true);
+    expect(sameLayout({ kind: "desktop", fit: "laid" }, { kind: "desktop", fit: "whole" })).toBe(false);
+    expect(sameLayout({ kind: "desktop", fit: "whole" }, { kind: "scaled", size: { w: 832, h: 384 }, scale: 1.06 })).toBe(false);
+    expect(sameLayout({ kind: "scaled", size: { w: 832, h: 384 }, scale: 1.06 }, { kind: "desktop", fit: "whole" })).toBe(false);
     const scaled = { kind: "scaled", size: { w: 832, h: 384 }, scale: 1.06 } as const;
     expect(sameLayout(scaled, { ...scaled })).toBe(true);
     expect(sameLayout(scaled, { ...scaled, size: { w: 900, h: 384 } })).toBe(false);
@@ -114,7 +117,10 @@ describe("telling the layouts apart", () => {
     const at = (w: number, h: number, coarse = true) => ({ choice: layoutChoiceFor({ w, h }, coarse), size: { w, h } });
     expect(sameWindowLayout(at(832, 384), at(832, 384))).toBe(true);
     expect(sameWindowLayout(at(832, 384), at(900, 384))).toBe(false);
-    expect(sameWindowLayout(at(1280, 800), at(1400, 900))).toBe(true);
+    // The desktop's table follows the view by itself, in the fit it has.
+    expect(sameWindowLayout(at(1280, 800), at(1300, 900))).toBe(true);
+    expect(sameWindowLayout(at(1400, 900), at(1500, 1000))).toBe(true);
+    expect(sameWindowLayout(at(1280, 800), at(1400, 900))).toBe(false);
     expect(sameWindowLayout(at(1280, 800), at(832, 384))).toBe(false);
     expect(sameWindowLayout(null, at(832, 384))).toBe(false);
     expect(sameWindowLayout(at(832, 384), at(832, 384, false))).toBe(false);

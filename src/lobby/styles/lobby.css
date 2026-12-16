@@ -776,6 +776,16 @@ select.field option {
   z-index: 2;
 }
 
+/* A laid-out table puts the top player's panel 8 pixels from the window's top at the nearest: the chip stands lower
+   there, and less so on a slim panel, where the name is nearer its top. */
+.view[data-fit="laid"] .seat .presence {
+  top: -6px;
+}
+
+.view[data-fit="laid"] .seat.slim .presence {
+  top: -10px;
+}
+
 .seat .presence[data-state="away"] {
   border-color: var(--warn);
   color: var(--warn);

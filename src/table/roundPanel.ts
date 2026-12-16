@@ -170,6 +170,7 @@ export class RoundPanel {
   private readonly dealt = el("span");
   private readonly type = el("span", { class: "rp-type" });
   private readonly bids = new BidLine();
+  private said = "";
 
   constructor() {
     this.element = el("div", { class: "panel roundpanel" }, this.round, el("div", { class: "rp-sub" }, this.dealt, " · ", this.type), this.bids.element);
@@ -180,12 +181,17 @@ export class RoundPanel {
     this.bids.measure();
   }
 
-  update(model: TableModel): void {
+  // Draws the panel for the model, and says whether its heading changed: the panel's size follows the heading.
+  update(model: TableModel): boolean {
     const header = headerFor(model);
     setText(this.round, header.round);
     setText(this.dealt, header.dealt);
     setText(this.type, header.roundType);
     this.type.classList.toggle("called", header.calledOut);
     this.bids.update(model);
+    const said = `${header.round}|${header.dealt}|${header.roundType}`;
+    const changed = said !== this.said;
+    this.said = said;
+    return changed;
   }
 }

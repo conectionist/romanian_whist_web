@@ -351,7 +351,7 @@ function drawLayout({ choice, size }: WindowLayout): void {
   tooSmall.show(choice.kind === "tooSmall", size);
   scaledNow = choice.kind === "scaled";
   sheets.setScaled(scaledNow);
-  scene.setLayout(choice.kind === "scaled" ? { kind: "scaled", size, scale: choice.scale } : { kind: "desktop" });
+  scene.setLayout(choice.kind === "scaled" ? { kind: "scaled", size, scale: choice.scale } : { kind: "desktop", fit: choice.kind === "desktop" ? choice.fit : "whole" });
   void redraw();
   render();
 }

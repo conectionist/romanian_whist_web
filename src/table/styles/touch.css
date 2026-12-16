@@ -55,22 +55,22 @@ body,
   .edge-tab::after {
     content: "";
     position: absolute;
-    top: min(0px, calc((var(--tab-h) - 3px - 44px / var(--hud-k)) / 2));
-    bottom: min(0px, calc((var(--tab-h) - 3px - 44px / var(--hud-k)) / 2));
+    top: min(0px, calc((var(--tab-h) - 3px - 44px / var(--edge-scale)) / 2));
+    bottom: min(0px, calc((var(--tab-h) - 3px - 44px / var(--edge-scale)) / 2));
   }
 
   .edge[data-edge="left"] .edge-tab::after {
     left: 0;
-    right: min(0px, calc(var(--tab-w) - 1.5px - 44px / var(--hud-k)));
+    right: min(0px, calc(var(--tab-w) - 1.5px - 44px / var(--edge-scale)));
   }
 
   .edge[data-edge="right"] .edge-tab::after {
-    left: min(0px, calc(var(--tab-w) - 1.5px - 44px / var(--hud-k)));
+    left: min(0px, calc(var(--tab-w) - 1.5px - 44px / var(--edge-scale)));
     right: 0;
   }
 
   .corner-buttons {
-    --corner: max(var(--s), 0.5);
+    --corner: var(--button-k, max(var(--s), 0.5));
     transform: scale(var(--corner));
   }
 

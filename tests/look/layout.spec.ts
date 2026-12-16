@@ -1,0 +1,519 @@
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { expect, test, type Page } from "@playwright/test";
+import { flightStart } from "./flight";
+import { fanBounds } from "../../src/table/geometry/hand";
+import { isTop, stepsFromBottom } from "../../src/table/geometry/seats";
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const LOOK = join(HERE, "../../libs/romanian_whist_server/protocol/look");
+// The table for two is the web app's own, and the others are the server's.
+const stateOf = (name: string) => JSON.parse(readFileSync(join(name === "table-2-players" ? join(HERE, "fixtures") : LOOK, `${name}.json`), "utf8")).state;
+
+// The desktop's table laid out for a window that holds it: every panel, tab, player and your hand measured in
+// the browser, where the sizes and the scales they are drawn at are real. Nothing may touch anything else, the
+// text stays readable, and a window that is dragged re-places all of it.
+
+interface Box {
+  name: string;
+  x: number;
+  y: number;
+  r: number;
+  b: number;
+}
+
+interface Measured {
+  panels: Box[];
+  // What the panels keep clear of.
+  others: Box[];
+  strip: Box | null;
+  form: string | undefined;
+  tray: Box | null;
+  hand: Box | null;
+  yours: Box | null;
+  cards: Box[];
+  // Text as the eye has it: its size in the window's pixels.
+  text: Record<string, number[]>;
+  names: { seat: number; size: number }[];
+}
+
+async function open(page: Page, shot: string, language: string, query = ""): Promise<void> {
+  await page.goto(`/look.html?shot=${shot}&lang=${language}${query}`);
+  await page.waitForSelector("body[data-ready]");
+  await expect(page.locator(".window")).toHaveAttribute("data-layout", "desktop");
+  await expect(page.locator(".view")).toHaveAttribute("data-fit", "laid");
+}
+
+async function measure(page: Page): Promise<Measured> {
+  return page.evaluate(() => {
+    const box = (name: string, node: Element): Box => {
+      const b = node.getBoundingClientRect();
+      return { name, x: b.x, y: b.y, r: b.right, b: b.bottom };
+    };
+    const shown = (selector: string) => Array.from(document.querySelectorAll<HTMLElement>(selector)).filter((node) => node.getClientRects().length > 0);
+    // How much larger than its own units a node is drawn, by the transforms above it.
+    const scaleOf = (node: HTMLElement) => (node.offsetWidth === 0 ? 1 : node.getBoundingClientRect().width / node.offsetWidth);
+    const sizes = (selector: string) => shown(selector).map((node) => parseFloat(getComputedStyle(node).fontSize) * scaleOf(node));
+    const strip = document.querySelector(".bidstrip:not([hidden])");
+    const tray = document.querySelector(".trump-tray");
+    const cards = shown(".hand .hcard:not([hidden])").map((card) => box("a card of your hand", card));
+    const fan = cards.length === 0 ? null : { name: "your hand", x: Math.min(...cards.map((c) => c.x)), y: Math.min(...cards.map((c) => c.y)), r: Math.max(...cards.map((c) => c.r)), b: Math.max(...cards.map((c) => c.b)) };
+    return {
+      panels: [
+        ...shown(".corner-buttons .btn").map((node) => box(`button ${node.getAttribute("data-button")}`, node)),
+        ...shown(".roundpanel").map((node) => box("round panel", node)),
+        ...shown(".edge > .panel").map((node) => box(node.classList.contains("score") ? "scores" : "trick panel", node)),
+        ...shown(".edge-tab").map((node) => box(`${node.parentElement!.getAttribute("data-edge")} tab`, node)),
+      ],
+      others: [
+        ...shown(".seat:not([hidden])").map((node) => box(`seat ${node.getAttribute("data-seat")}`, node)),
+        ...shown(".trump-tray").map((node) => box("tray", node)),
+        ...shown(".trick .card").map((node) => box("a played card", node)),
+        ...shown(".rack").map((node) => box("a rack", node)),
+      ],
+      strip: strip === null ? null : box("bid strip", strip),
+      form: (strip as HTMLElement | null)?.dataset.form,
+      tray: tray === null ? null : box("tray", tray),
+      hand: fan,
+      yours: (() => {
+        const mine = document.querySelector('.seat[data-seat="0"]');
+        return mine === null ? null : box("your panel", mine);
+      })(),
+      cards,
+      text: {
+        scores: sizes(".score .cell.number"),
+        trick: sizes(".trickpanel .tp-row"),
+        round: sizes(".roundpanel .rp-sub"),
+        buttons: sizes(".corner-buttons .btn:not(.icon)"),
+        question: sizes(".bidstrip .bid-question"),
+      },
+      names: shown(".seat:not([hidden])").map((node) => {
+        const name = node.querySelector<HTMLElement>(".name-text")!;
+        return { seat: Number(node.getAttribute("data-seat")), size: parseFloat(getComputedStyle(name).fontSize) * scaleOf(name) };
+      }),
+    };
+  });
+}
+
+// Folds the scores and hides the trick panel by their tabs, whichever is open.
+async function fold(page: Page): Promise<void> {
+  for (const edge of ["right", "left"]) {
+    const tab = page.locator(`.edge[data-edge="${edge}"] .edge-tab`);
+    if ((await tab.getAttribute("aria-expanded")) === "true") {
+      await tab.click();
+    }
+  }
+}
+
+const overlap = (a: Box, b: Box) => a.x < b.r - 1e-6 && b.x < a.r - 1e-6 && a.y < b.b - 1e-6 && b.y < a.b - 1e-6;
+
+// A tab stands against its own panel, overlapping its edge by a hair on purpose.
+const OWN: Record<string, string> = { "left tab": "trick panel", "right tab": "scores" };
+
+function touching(m: Measured): string[] {
+  const found: string[] = [];
+  m.panels.forEach((a, at) => {
+    for (const b of m.panels.slice(at + 1)) {
+      if (overlap(a, b) && OWN[a.name] !== b.name && OWN[b.name] !== a.name) {
+        found.push(`${a.name} and ${b.name}`);
+      }
+    }
+    for (const b of m.others) {
+      if (overlap(a, b)) {
+        found.push(`${a.name} and ${b.name}`);
+      }
+    }
+    if (m.hand !== null && overlap(a, m.hand)) {
+      found.push(`${a.name} and your hand`);
+    }
+    if (m.strip !== null && overlap(a, m.strip)) {
+      found.push(`${a.name} and the bid strip`);
+    }
+  });
+  // Your panel stands over your hand on purpose, but no other seat touches the hand.
+  for (const seat of m.others) {
+    if (seat.name.startsWith("seat ") && seat.name !== "seat 0" && m.hand !== null && overlap(seat, m.hand)) {
+      found.push(`${seat.name} and your hand`);
+    }
+  }
+  return found;
+}
+
+const MOUSE: [number, number][] = [
+  [1366, 686],
+  [1366, 768],
+  [1440, 790],
+  [1536, 730],
+  [1920, 950],
+  [1920, 1080],
+  [2560, 1300],
+];
+const TOUCH: [number, number][] = [[1366, 1024]];
+
+const SHOTS: [number, string][] = [
+  [2, "table-2-players"],
+  [3, "table-3-players"],
+  [4, "table-4-players"],
+  [5, "table-5-players"],
+  [6, "table-6-players"],
+];
+
+const within = (sizes: number[], least: number, most: number) => sizes.every((size) => size >= least - 0.06 && size <= most + 0.06);
+
+for (const [pointer, windows] of [
+  ["a mouse", MOUSE],
+  ["a finger", TOUCH],
+] as const) {
+  for (const [width, height] of windows) {
+    test.describe(`the laid out table at ${width} by ${height} with ${pointer}`, () => {
+      test.use({ viewport: { width, height }, hasTouch: pointer === "a finger", isMobile: pointer === "a finger" });
+
+      for (const language of ["en", "ro"]) {
+        for (const [players, shot] of SHOTS) {
+          test(`keeps its panels, tabs and players apart with ${players} players in ${language}, open and folded, in text that reads`, async ({ page }) => {
+            await open(page, shot, language);
+            const opened = await measure(page);
+            // The trick panel is hidden where the layout has no room for it, as the desktop's is, and its tab stays.
+            expect(opened.panels.map((box) => box.name).filter((name) => name !== "trick panel").sort()).toEqual(["button history", "button last-trick", "left tab", "right tab", "round panel", "scores"]);
+            expect(touching(opened), "open").toEqual([]);
+            for (const box of [...opened.panels, ...opened.others, ...(opened.hand === null ? [] : [opened.hand])]) {
+              expect(box.x, `${box.name} left`).toBeGreaterThanOrEqual(-0.5);
+              expect(box.y, `${box.name} top`).toBeGreaterThanOrEqual(-0.5);
+              expect(box.r, `${box.name} right`).toBeLessThanOrEqual(width + 0.5);
+              expect(box.b, `${box.name} bottom`).toBeLessThanOrEqual(height + 0.5);
+            }
+
+            // The text, wherever it is drawn, is neither too small to read nor too large for the panels. Each is found.
+            expect(opened.text.scores.length, "scores' text").toBeGreaterThan(0);
+            expect(opened.text.round.length, "round panel's text").toBeGreaterThan(0);
+            expect(opened.names.length, "names").toBe(players);
+            if (opened.panels.some((box) => box.name === "trick panel")) {
+              expect(opened.text.trick.length, "trick panel's text").toBeGreaterThan(0);
+            }
+            expect(within(opened.text.scores, 15, 24), `scores ${opened.text.scores}`).toBe(true);
+            expect(within(opened.text.trick, 15, 24), `trick panel ${opened.text.trick}`).toBe(true);
+            expect(within(opened.text.round, 15, 25), `round panel ${opened.text.round}`).toBe(true);
+            expect(within(opened.text.buttons, 15, 24), `buttons ${opened.text.buttons}`).toBe(true);
+
+            // The seats' names, the top player's allowed to be smaller.
+            for (const { seat, size } of opened.names) {
+              const top = isTop(players, stepsFromBottom(players, 0, seat));
+              expect(size, `the name of seat ${seat}`).toBeGreaterThanOrEqual((top ? 15 : 22) - 0.06);
+              expect(size, `the name of seat ${seat}`).toBeLessThanOrEqual(34.06);
+            }
+
+            // Folded by their tabs, nothing touches either.
+            await fold(page);
+            const folded = await measure(page);
+            expect(folded.panels.map((box) => box.name).sort()).toEqual(["button history", "button last-trick", "left tab", "right tab", "round panel", "scores"]);
+            expect(touching(folded), "folded").toEqual([]);
+            const scores = (m: Measured) => m.panels.find((box) => box.name === "scores")!;
+            expect(scores(folded).r - scores(folded).x).toBeLessThan(scores(opened).r - scores(opened).x);
+          });
+        }
+      }
+
+      for (const language of ["en", "ro"]) {
+        for (const shot of ["bidding", "table-bidding-8"]) {
+          test(`keeps the bid strip between the tray and your hand, apart from the panels, with ${shot} in ${language}`, async ({ page }) => {
+            await open(page, shot, language);
+            for (const folded of [false, true]) {
+              if (folded) {
+                await fold(page);
+              }
+              const m = await measure(page);
+              expect(m.strip, "the strip").not.toBeNull();
+              expect(m.strip!.y, `under the tray, ${folded ? "folded" : "open"}`).toBeGreaterThanOrEqual(m.tray!.b);
+              expect(m.strip!.b, `over your hand, ${folded ? "folded" : "open"}`).toBeLessThanOrEqual(m.hand!.y);
+              expect(touching(m), folded ? "folded" : "open").toEqual([]);
+              expect(Math.abs((m.strip!.x + m.strip!.r) / 2 - width / 2), "centred across").toBeLessThan(1);
+              expect(Math.abs(m.strip!.y - m.tray!.b - (m.hand!.y - m.strip!.b)), "centred between the tray and your hand").toBeLessThan(1.5);
+              // A mouse keeps the question, which a finger gives up only for want of room.
+              expect(m.form, "its form").toBe(pointer === "a mouse" ? "question" : m.form === "bids" ? "bids" : "question");
+              if (m.text.question.length > 0) {
+                expect(within(m.text.question, 22, 36), `the question ${m.text.question}`).toBe(true);
+              }
+              // Every bid is inside the window, a finger's width apart under a finger.
+              const bids = await page.locator(".bidstrip .opt:not([hidden])").evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().x));
+              expect(bids.length).toBeGreaterThan(1);
+              if (pointer === "a finger") {
+                expect(bids[1] - bids[0]).toBeGreaterThanOrEqual(43.5);
+              }
+            }
+          });
+        }
+      }
+
+      test("draws your cards between 115 and 300 pixels tall", async ({ page }) => {
+        for (const shot of ["hand-1-card", "hand-4-cards", "hand-8-cards"]) {
+          await open(page, shot, "en");
+          const m = await measure(page);
+          expect(m.cards.length).toBeGreaterThan(0);
+          const wide = Math.max(...m.cards.map((card) => card.r)) - Math.min(...m.cards.map((card) => card.x));
+          const tall = Math.max(...m.cards.map((card) => card.b)) - Math.min(...m.cards.map((card) => card.y));
+          // The fan's bounds are the cards' own, drawn at the hand's scale.
+          const own = fanBounds(m.cards.length);
+          const hand = tall / own.h;
+          expect(wide / own.w, shot).toBeCloseTo(hand, 1);
+          expect(225 * hand, `${shot}, a card's height`).toBeGreaterThanOrEqual(115 - 0.5);
+          expect(225 * hand, `${shot}, a card's height`).toBeLessThanOrEqual(300 + 0.5);
+        }
+      });
+    });
+  }
+}
+
+// Where the buttons have no room for their words they are icons, which still have a name and a tooltip.
+test.describe("the corner buttons", () => {
+  test.use({ viewport: { width: 1366, height: 686 } });
+
+  test("are icons alone with a name and a tooltip where the table is tight, and words with no tooltip where it is not", async ({ page }) => {
+    let icons = 0;
+    let words = 0;
+    for (const [, shot] of SHOTS) {
+      for (const [width, height] of [
+        [1366, 686],
+        [1920, 1080],
+      ] as const) {
+        await page.setViewportSize({ width, height });
+        await open(page, shot, "en");
+        for (const button of await page.locator(".corner-buttons .btn").all()) {
+          const iconOnly = await button.evaluate((node) => node.classList.contains("icon"));
+          await expect(button, `${shot} at ${width} by ${height}`).toHaveAccessibleName(/\S/);
+          if (iconOnly) {
+            icons++;
+            await expect(button).toHaveAttribute("title", /\S/);
+            expect(await button.evaluate((node) => node.textContent!.trim()), "its words are still read").toMatch(/\S/);
+            expect(await button.evaluate((node) => node.querySelector(".sr-only") !== null)).toBe(true);
+          } else {
+            words++;
+            await expect(button).not.toHaveAttribute("title", /./);
+          }
+        }
+      }
+    }
+    expect(icons, "some table is tight enough for icons").toBeGreaterThan(0);
+    expect(words, "some table has room for words").toBeGreaterThan(0);
+  });
+});
+
+// A bid said out loud hangs over its player's panel, 17 of the panel's own units above it, and stays there as the
+// window is dragged, its fade going on.
+test.describe("a bid said out loud", () => {
+  test.use({ viewport: { width: 1920, height: 950 } });
+
+  test("follows its panel when the window is resized, without starting again", async ({ page }) => {
+    await open(page, "table-4-players", "en");
+    const state = stateOf("table-4-players");
+    const apply = (snapshot: unknown, seq: number) =>
+      page.evaluate(
+        (text) => (window as unknown as { look: { apply(text: string, animate: boolean): Promise<void> } }).look.apply(text, false),
+        JSON.stringify({ type: "game", seq, game: 1, event: { kind: "betPlaced", seat: 1, bet: 1 }, snapshot }),
+      );
+    state.snapshot.seats[1].bet = null;
+    await apply(state.snapshot, 1);
+    state.snapshot.seats[1].bet = 1;
+    await apply(state.snapshot, 2);
+
+    const bubble = page.locator(".bubble:not([hidden])");
+    await expect(bubble).toHaveCount(1);
+    await expect(bubble).toHaveText("Bids 1");
+    // Held, with a mark on it, so a new animation is told from the one that was running.
+    await page.evaluate(() => {
+      const animation = document.querySelector(".bubble:not([hidden]) .bubble-pill")!.getAnimations()[0] as Animation & { mark?: number };
+      animation.pause();
+      animation.mark = 7;
+    });
+
+    const where = () =>
+      page.evaluate(() => {
+        const pill = document.querySelector(".bubble:not([hidden]) .bubble-pill")!.getBoundingClientRect();
+        const seat = document.querySelector('.seat[data-seat="1"]')!;
+        const panel = seat.getBoundingClientRect();
+        const same = (document.querySelector(".bubble:not([hidden]) .bubble-pill")!.getAnimations()[0] as Animation & { mark?: number }).mark === 7;
+        return { middle: pill.x + pill.width / 2 - (panel.x + panel.width / 2), above: panel.y - pill.y, unit: panel.width / (seat.classList.contains("slim") ? 227 : 259), same };
+      });
+
+    for (const [width, height] of [
+      [1920, 950],
+      [1366, 768],
+      [2560, 1300],
+      [1440, 790],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await expect.poll(async () => Math.round((await where()).unit * 1000) > 0 && (await where()).above > 0).toBe(true);
+      // Let the table settle at the new size before measuring where the bubble hangs.
+      await page.waitForTimeout(250);
+      const now = await where();
+      expect(now.same, `${width} by ${height}: the same fade`).toBe(true);
+      expect(Math.abs(now.middle), `${width} by ${height}: centred over its panel`).toBeLessThan(1.5);
+      expect(now.above / now.unit, `${width} by ${height}: 17 of the panel's units above it`).toBeCloseTo(17, 0);
+      await expect(bubble).toHaveCount(1);
+    }
+  });
+});
+
+// What a player's panel carries above it, and what stands behind it, which the layout gives no room of its own.
+test.describe("round the players' panels", () => {
+  const apply = (page: Page, message: unknown) =>
+    page.evaluate((text) => (window as unknown as { look: { apply(text: string, animate: boolean): Promise<void> } }).look.apply(text, false), JSON.stringify(message));
+
+  for (const [width, height] of [
+    [1366, 686],
+    [1536, 730],
+    [1920, 950],
+    [1920, 1080],
+    [2560, 1440],
+  ] as const) {
+    test.describe(`in a window of ${width} by ${height}`, () => {
+      test.use({ viewport: { width, height } });
+
+      for (const players of [2, 4, 6]) {
+        test(`the top player's bid and presence are whole under the menu bar, with ${players} players`, async ({ page }) => {
+          await open(page, `table-${players}-players`, "en");
+          const state = stateOf(`table-${players}-players`);
+          const seat = players / 2;
+          for (const [at, bet] of [null, 1].entries()) {
+            state.snapshot.seats[seat].bet = bet;
+            await apply(page, { type: "game", seq: at + 1, game: 1, event: { kind: "betPlaced", seat, bet: 1 }, snapshot: state.snapshot });
+          }
+          await expect(page.locator(".bubble:not([hidden])")).toHaveText("Bids 1");
+          const tops = await page.evaluate((top) => {
+            const chip = document.querySelector<HTMLElement>(`.seat[data-seat="${top}"] .presence`)!;
+            chip.textContent = "Away";
+            chip.hidden = false;
+            const view = document.querySelector(".view")!.getBoundingClientRect().top;
+            return { bubble: document.querySelector(".bubble:not([hidden]) .bubble-pill")!.getBoundingClientRect().top - view, presence: chip.getBoundingClientRect().top - view };
+          }, seat);
+          expect(tops.bubble).toBeGreaterThanOrEqual(-0.1);
+          expect(tops.presence).toBeGreaterThanOrEqual(-0.1);
+        });
+      }
+
+      for (const players of [2, 3, 4, 5, 6]) {
+        test(`a watched game shows the bottom player's cards whole, with ${players} players`, async ({ page }) => {
+          await open(page, `table-${players}-players`, "en");
+          const state = stateOf(`table-${players}-players`);
+          state.snapshot.you = null;
+          state.prompt = null;
+          // A watcher is sent nobody's cards, only how many there are.
+          for (const each of state.snapshot.seats) {
+            each.cards = 8;
+            delete each.hand;
+          }
+          await apply(page, { type: "sync", seq: 0, ...state });
+          await expect(page.locator(".hand .hcard:not([hidden])")).toHaveCount(0);
+          const m = await page.evaluate(() => {
+            const rack = document.querySelectorAll(".rack")[0];
+            const cards = Array.from(rack.querySelectorAll("*")).filter((node) => node.children.length === 0 && node.getClientRects().length > 0);
+            return { cards: cards.length, end: Math.max(...cards.map((node) => node.getBoundingClientRect().bottom)), panel: document.querySelector('.seat[data-seat="0"]')!.getBoundingClientRect().toJSON(), foot: window.innerHeight };
+          });
+          expect(m.cards).toBeGreaterThanOrEqual(8);
+          expect(m.panel.top).toBeGreaterThanOrEqual(m.end - 0.5);
+          expect(m.panel.bottom).toBeLessThanOrEqual(m.foot);
+          expect(touching(await measure(page))).toEqual([]);
+        });
+      }
+    });
+  }
+});
+
+// A card played from the fan starts its flight where the fan has it, and as large, in a laid out window too: a
+// mouse's at its rest, a finger's where it is drawn, raised if it is picked.
+for (const [width, height, touch] of [
+  [1366, 686, false],
+  [1920, 950, false],
+  [2560, 1300, false],
+  [1366, 1024, true],
+] as const) {
+  test.describe(`a card's flight at ${width} by ${height} with ${touch ? "a finger" : "a mouse"}`, () => {
+    test.use({ viewport: { width, height }, hasTouch: touch, isMobile: touch });
+
+    test("starts where the card is, raised under a finger if it is picked, and as large", async ({ page }) => {
+      for (const picked of [false, true]) {
+        const start = await flightStart(page, picked);
+        await expect(page.locator(".view")).toHaveAttribute("data-fit", "laid");
+        const from = touch ? start.drawn : start.rest;
+        expect(Math.abs(start.first.x - from.x), `picked ${picked}`).toBeLessThan(2);
+        expect(Math.abs(start.first.y - from.y), `picked ${picked}`).toBeLessThan(2);
+        expect(Math.abs(start.first.width - start.drawn.width), `picked ${picked}`).toBeLessThan(3);
+      }
+    });
+  });
+}
+
+// Where everything the table draws is, in an order that does not follow the document's: a table that has been the
+// scaled one and back has its elements in another order.
+const everything = (page: Page) =>
+  page.evaluate(() =>
+    Array.from(document.querySelectorAll(".view *"))
+      .filter((node) => node.getClientRects().length > 0)
+      .map((node) => {
+        const box = node.getBoundingClientRect();
+        const rounded = [box.x, box.y, box.width, box.height].map((value) => (Math.round(value * 2) / 2).toFixed(1));
+        return `${node.tagName} ${[...node.classList].sort().join(".")} ${rounded.join(" ")}`;
+      })
+      .sort(),
+  );
+
+// A window resized into is drawn as one opened at that size, whichever table it had before.
+for (const [touch, windows] of [
+  [false, [[1920, 1080], [1280, 720], [1366, 686], [1024, 600], [2560, 1300], [1366, 768]]],
+  [true, [[1366, 1024], [1180, 820], [1366, 1024], [844, 390], [1366, 1024], [1024, 1366]]],
+] as [boolean, [number, number][]][]) {
+  test.describe(`a window resized with ${touch ? "a finger" : "a mouse"}`, () => {
+    test.use({ viewport: { width: windows[0][0], height: windows[0][1] }, hasTouch: touch, isMobile: touch });
+
+    for (const shot of ["table-4-players", "table-5-players", "table-bidding-8"]) {
+      test(`is drawn as if it had been opened there, with ${shot}`, async ({ page, browser }) => {
+        await open(page, shot, "en");
+        for (const [width, height] of windows.slice(1)) {
+          await page.setViewportSize({ width, height });
+          // Longer than a drag takes to settle.
+          await page.waitForTimeout(400);
+          const context = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch, deviceScaleFactor: 1 });
+          const opened = await context.newPage();
+          await opened.goto(new URL(`/look.html?shot=${shot}&lang=en`, page.url()).href);
+          await opened.waitForSelector("body[data-ready]");
+          await opened.waitForTimeout(250);
+          const fresh = await everything(opened);
+          await context.close();
+          expect(await everything(page), `${width} by ${height}`).toEqual(fresh);
+        }
+      });
+    }
+  });
+}
+
+// A panel the layout closed for want of room opens when its tab is asked, and then the player's choice holds as the
+// window changes.
+test.describe("the edge panels' tabs", () => {
+  test.use({ viewport: { width: 1366, height: 686 } });
+
+  test("open a panel the table had no room for, which stays open through a resize", async ({ page }) => {
+    await open(page, "table-6-players", "en");
+    const tab = page.locator('.edge[data-edge="left"] .edge-tab');
+    const panel = page.locator(".edge[data-edge='left'] > .panel");
+    await expect(tab).toHaveAttribute("aria-expanded", "false");
+    await expect(panel).toBeHidden();
+    await tab.click();
+    await expect(tab).toHaveAttribute("aria-expanded", "true");
+    await expect(panel).toBeVisible();
+    for (const [width, height] of [
+      [1920, 1080],
+      [1440, 790],
+      [1366, 686],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await page.waitForTimeout(300);
+      await expect(tab, `${width} by ${height}`).toHaveAttribute("aria-expanded", "true");
+      await expect(panel, `${width} by ${height}`).toBeVisible();
+    }
+    await tab.click();
+    await expect(panel).toBeHidden();
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await page.waitForTimeout(300);
+    await expect(panel, "a panel closed by the player stays closed where there is room").toBeHidden();
+  });
+});

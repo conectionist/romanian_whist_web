@@ -224,6 +224,10 @@ function formsFor(seatCount: number): Forms[] {
 // A watched game laid out by the last form has no hand and no strip.
 const handless = (table: Table): boolean => table.watched && table.rules.low;
 
+// Whether the bottom player's card stands outside the rim, clear of the rack a watched game gives them. With six
+// players the desktop's rules would shrink the table by up to a third to make that room, so it stays where yours is.
+const belowRack = ({ seats, watched, rules }: Table): boolean => watched && (seats < 6 || rules.low);
+
 const DESKTOP: Rules = { forms: formsFor, squeezes: SQUEEZES, least: BOARD_LEAST, cover: COVER, low: false };
 
 // Every small form at once: the table gives way to the text, which stays at its least size.
@@ -314,9 +318,10 @@ function besideRim(rim: number, size: Size, left: boolean, upper: number): Rect 
   return { x: left ? -inner - size.w : inner, y: upper, w: size.w, h: size.h };
 }
 
-// The other players' cards round the rim and yours on your hand, about the table's centre. Watched, the bottom
-// player has a rack on the rim and no hand, and their card is just outside the rim as the others are.
-function placeSeats({ seats: seatCount, watched, rules }: Table, p: Layout): void {
+// The other players' cards round the rim, and yours on your hand or just outside the rim as the others are, about the
+// table's centre.
+function placeSeats(table: Table, p: Layout): void {
+  const seatCount = table.seats;
   const rim = (woodRadius + RIM_AIR) * p.board;
 
   for (let step = 1; step < seatCount; step++) {
@@ -349,7 +354,7 @@ function placeSeats({ seats: seatCount, watched, rules }: Table, p: Layout): voi
   }
 
   const yours = times(p.forms.slimYou ? SLIM_PANEL : panelSize, p.scales.you);
-  p.seats[0] = { x: -yours.w / 2, y: watched ? rim : p.fan.y + rules.cover * handCardHeight * p.scales.hand, w: yours.w, h: yours.h };
+  p.seats[0] = { x: -yours.w / 2, y: belowRack(table) ? rim : p.fan.y + table.rules.cover * handCardHeight * p.scales.hand, w: yours.w, h: yours.h };
 }
 
 // Moves the table, your hand and the cards from about the table's centre into the view, centred in its height,

@@ -422,8 +422,11 @@ test.describe("round the players' panels", () => {
       }
 
       for (const players of [2, 3, 4, 5, 6]) {
-        test(`a watched game shows the bottom player's cards whole, with ${players} players`, async ({ page }) => {
+        // Six keep the table of a game you play, except in the last form.
+        const whole = players < 6 || width < 1366 || height < 686;
+        test(`a watched game shows the bottom player's cards ${whole ? "whole" : "under their panel, the table as large as in a game you play"}, with ${players} players`, async ({ page }) => {
           await open(page, `table-${players}-players`, "en");
+          const yours = await measure(page);
           const state = stateOf(`table-${players}-players`);
           state.snapshot.you = null;
           state.prompt = null;
@@ -440,9 +443,14 @@ test.describe("round the players' panels", () => {
             return { cards: cards.length, end: Math.max(...cards.map((node) => node.getBoundingClientRect().bottom)), panel: document.querySelector('.seat[data-seat="0"]')!.getBoundingClientRect().toJSON(), foot: window.innerHeight };
           });
           expect(m.cards).toBeGreaterThanOrEqual(8);
-          expect(m.panel.top).toBeGreaterThanOrEqual(m.end - 0.5);
+          const watched = await measure(page);
+          if (whole) {
+            expect(m.panel.top).toBeGreaterThanOrEqual(m.end - 0.5);
+          } else {
+            expect(watched.tray).toEqual(yours.tray);
+          }
           expect(m.panel.bottom).toBeLessThanOrEqual(m.foot);
-          expect(touching(await measure(page))).toEqual([]);
+          expect(touching(watched)).toEqual([]);
         });
       }
     });

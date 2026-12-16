@@ -439,9 +439,9 @@ describe("a game that is watched", () => {
   const rack = extent(8)!;
   const rackEnd = rackRadius + rack.y + rack.h;
 
-  it("has a layout in every window, with the bottom player's card clear of their cards and of everything else", () => {
+  it("has a layout in every window, with the bottom player's card clear of their cards and of everything else, up to five players", () => {
     for (const view of VIEWS) {
-      for (let seats = 2; seats <= 6; seats++) {
+      for (let seats = 2; seats <= 5; seats++) {
         for (const wide of [false, true]) {
           const where = `${seats} players${wide ? " with long names" : ""} in ${view.w} by ${view.h}`;
           const layout = layOut(seats, view, sizesFor(seats, wide), FREE, false, true) as Layout;
@@ -452,6 +452,24 @@ describe("a game that is watched", () => {
           for (const [name, rect] of panelsOf(layout)) {
             expect(apart(bottom, rect, 6 - 1e-6), `the bottom player and ${name}, ${where}`).toBe(true);
           }
+        }
+      }
+    }
+  });
+
+  it("is laid out with six players as the game you play, whose table is larger in a window near square", () => {
+    const square = [
+      { w: 1366, h: 978 },
+      { w: 1400, h: 1004 },
+      { w: 1600, h: 1154 },
+    ];
+    for (const view of [...VIEWS, ...square]) {
+      for (const wide of [false, true]) {
+        for (const finger of [false, true]) {
+          const where = `${wide ? "long names" : "short names"}, ${finger ? "a finger" : "a mouse"}, ${view.w} by ${view.h}`;
+          const yours = layOut(6, view, sizesFor(6, wide), FREE, finger);
+          expect(yours, where).not.toBeNull();
+          expect(layOut(6, view, sizesFor(6, wide), FREE, finger, true), where).toEqual(yours);
         }
       }
     }

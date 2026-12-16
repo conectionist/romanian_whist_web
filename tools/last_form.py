@@ -207,7 +207,9 @@ def place_cards(table, p, forms, s):
             card = beside(rim, size, left, min(card[1], p['fan'][1] - GAP - size[1]))
         cards[step] = card
     w, h = (side * s['seat'] for side in (SLIM if forms[1] else PANEL))
-    cards[0] = rect(-w / 2, rim if table.watched else p['fan'][1] + table.rules.cover * HAND_CARD * s['hand'], w, h)
+    # Six by the desktop's rules keep the card on the hand's place, watched or not.
+    outside = table.watched and (table.seats < 6 or table.rules.low)
+    cards[0] = rect(-w / 2, rim if outside else p['fan'][1] + table.rules.cover * HAND_CARD * s['hand'], w, h)
     p['cards'] = cards
 
 

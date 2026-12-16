@@ -430,9 +430,9 @@
   margin-top: 6px;
 }
 
-.sheet.scores .score.in-sheet .score-round,
-.sheet.scores .score.in-sheet .score-sub {
-  display: none;
+/* The rows stand under the bids, which the scoreboard has no line of its own for. */
+.sheet.scores .score.in-sheet .score-grid {
+  margin-top: 8px;
 }
 
 .sheet-tabs {

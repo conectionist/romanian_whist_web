@@ -71,8 +71,8 @@ export const rackCardHeight = 90;
 
 export const bottomPanel: Rect = { x: 768 - panelSize.w / 2, y: 1046, w: panelSize.w, h: panelSize.h };
 
-// The corner panels sit this far in from their corner of the window, and are drawn at the table's
-// scale; the trick panel and the scoreboard a fifth larger.
+// The panels sit this far in from the window's edge, and are drawn at the table's scale, all but the
+// corner buttons a fifth larger.
 export const hudInset = 8;
 export const hudScale = 1.2;
 export const buttonGap = 14;

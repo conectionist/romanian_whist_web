@@ -202,7 +202,7 @@ test("Space closes the round sheet the game only rests on, with the keyboard on 
   await expect(page.locator("body")).toBeFocused();
   await page.keyboard.press("Space");
   await expect(round).toHaveCount(0, { timeout: 1000 });
-  await expect(page.locator(".score-round")).toHaveText("Round 2 of 23", { timeout: 10_000 });
+  await expect(page.locator(".rp-round")).toHaveText("Round 2 of 23", { timeout: 10_000 });
 });
 
 // Where the keyboard is: on the open sheet, on the strip of notices, or anywhere else, which a sheet over the table

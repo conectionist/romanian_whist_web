@@ -101,7 +101,7 @@ test.describe("New Game", () => {
     await expect(page.locator(".sheet:not([hidden])")).toHaveCount(0);
     await waitForTurn(page);
     // The rules said what was asked: three players, 23 rounds, and each player named as typed.
-    await expect(page.locator(".score-round")).toHaveText("Round 1 of 23");
+    await expect(page.locator(".rp-round")).toHaveText("Round 1 of 23");
     const seats = await page.locator(".seat:not([hidden]) .name-text").allTextContents();
     expect([...seats].sort()).toEqual(["Ana", "Bogdan", "Hana"]);
     // Every seat has a portrait the server accepted, and yours is a person's.
@@ -148,7 +148,7 @@ test.describe("New Game", () => {
     // Nobody to answer for: no hand, no strip, and the round count of two players.
     await expect(page.locator(".hand")).toBeHidden();
     await expect(page.locator(".bidstrip:not([hidden])")).toHaveCount(0);
-    await expect(page.locator(".score-round")).toContainText("of 20");
+    await expect(page.locator(".rp-round")).toContainText("of 20");
     // The game goes on to the end with no one at the controls, and the results are offered.
     const over = sheet(page, "game-over");
     await expect(over).toBeVisible({ timeout: 90_000 });
@@ -177,7 +177,7 @@ test.describe("New Game", () => {
     await game.getByRole("button", { name: "Deal" }).click();
     // Three computer players and you: a table of four, from the first round.
     await expect(page.locator(".seat:not([hidden])")).toHaveCount(4);
-    await expect(page.locator(".score-round")).toHaveText("Round 1 of 26");
+    await expect(page.locator(".rp-round")).toHaveText("Round 1 of 26");
     await waitForTurn(page);
   });
 
@@ -296,7 +296,7 @@ test.describe("New Game's folded sections", () => {
     await game.locator('[data-fold="more"]').click();
     await game.getByRole("button", { name: "Deal" }).click();
     await waitForTurn(page);
-    await expect(page.locator(".score-round")).toHaveText("Round 1 of 18");
+    await expect(page.locator(".rp-round")).toHaveText("Round 1 of 18");
     expect(await page.locator(".seat:not([hidden]) .name-text").allTextContents()).toEqual(expect.arrayContaining(["Player", "Ana"]));
   });
 

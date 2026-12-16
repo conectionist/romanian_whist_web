@@ -1,6 +1,6 @@
 import { CHIP_WIDTH, CORNER_INSET, FAN_TURN, SIDE_ROOM, layoutScaled, playedPlace, tableScale, type Box, type Corners, type ScaledLayout, type ScaledWindow } from "./scaled";
 
-// The scaled table as the page draws it: the round buttons bottom left, where the desktop has them, and the trump in the column
+// The scaled table as the web app draws it: the round buttons bottom left, and the trump in the column
 // at the left under the trick's details, or under the menu button with no room for them, as large as a played card. The corners
 // are inputs of layoutScaled, whose own numbers stay the mock-up's.
 

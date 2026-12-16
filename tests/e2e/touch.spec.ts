@@ -440,8 +440,8 @@ test.describe("a touch screen that has the desktop's table", () => {
     const corner = await page.evaluate(() => {
       const box = document.querySelector('[data-button="history"]')!.getBoundingClientRect();
       const at = (y: number) => document.elementFromPoint(box.x + box.width / 2, y)?.closest("[data-button]")?.getAttribute("data-button") ?? null;
-      // The button stands on the window's edge, so its touch area grows upward: 43 up from its foot.
-      return { top: at(box.bottom - 43), foot: at(box.bottom - 2), over: at(box.bottom - 46) };
+      // The button stands under the window's top edge, so its touch area grows downward: 43 down from its top.
+      return { top: at(box.top + 2), foot: at(box.top + 43), over: at(box.top + 46) };
     });
     expect(corner).toEqual({ top: "history", foot: "history", over: null });
   });
@@ -518,8 +518,9 @@ test.describe("a phone held upright", () => {
     await expect(hint).toBeVisible();
     // And the button for full screen, where the browser has it.
     await expect(hint).toContainText("Turn your phone sideways: the table needs the room.");
-    // It does not stand in the way of a touch, nor over the table.
+    // It does not stand in the way of a touch, and on the main menu it stands at the foot.
     expect(await hint.evaluate((node) => getComputedStyle(node).pointerEvents)).toBe("none");
+    expect(await hint.evaluate((node) => window.innerHeight - node.getBoundingClientRect().bottom)).toBeLessThan(40);
     await page.setViewportSize({ width: 844, height: 390 });
     await expect(hint).toBeHidden();
     await page.setViewportSize({ width: 390, height: 844 });
@@ -529,21 +530,51 @@ test.describe("a phone held upright", () => {
     await expect(page.locator(".rotate-hint")).toContainText("Rotește telefonul: masa are nevoie de loc.");
   });
 
-  // On the two smaller screens the bids stand where the hint does.
+  // At a table the hint stands over it, under the corner panels, and is there while the bids are up too. Its button
+  // takes a touch and nothing else of it does.
   for (const [width, height] of [
     [390, 844],
     [360, 640],
     [375, 553],
   ] as const) {
-    test(`is asked at a table too, below it, once you have bid, at ${width} by ${height}`, async ({ page }) => {
+    test(`is asked at a table too, in view and clear of the bids and the corner panels, while you bid and after, at ${width} by ${height}`, async ({ page }) => {
+      await page.addInitScript(() => {
+        // A headless browser has no full screen to offer: a stand-in that counts the requests for it.
+        Object.defineProperty(document, "fullscreenEnabled", { value: true, configurable: true });
+        Object.assign(window, { __asked: 0 });
+        Element.prototype.requestFullscreen = function () {
+          (window as unknown as { __asked: number }).__asked += 1;
+          return Promise.resolve();
+        };
+      });
       await page.setViewportSize({ width, height });
       await page.goto("/?solo=3&seed=7&speed=4");
       await expect(page.locator("body")).toHaveAttribute("data-status", "at a table");
       const hint = page.locator(".rotate-hint");
       await bids(page).first().waitFor();
       await expect(page.locator(".bidstrip")).toHaveAttribute("data-form", "below");
-      await expect(hint).toBeHidden();
-      // A touch on a bid lands on it, and not on the hint's button.
+
+      // What the hint covers: no bid, no corner button and not the round panel. It stands under the corner panels.
+      const covered = () =>
+        page.evaluate(() => {
+          const box = document.querySelector(".rotate-hint")!.getBoundingClientRect();
+          const over = (node: Element) => {
+            const other = node.getBoundingClientRect();
+            return box.left < other.right && other.left < box.right && box.top < other.bottom && other.top < box.bottom;
+          };
+          const panels = Array.from(document.querySelectorAll(".corner-buttons .btn, .roundpanel"));
+          return {
+            bids: Array.from(document.querySelectorAll(".bidstrip:not([hidden]) .opt:not([hidden])")).filter(over).length,
+            panels: panels.filter(over).length,
+            under: Math.min(...panels.map((node) => box.top - node.getBoundingClientRect().bottom)),
+            inView: box.left >= 0 && box.right <= window.innerWidth && box.top >= 0 && box.bottom <= window.innerHeight,
+          };
+        });
+      await expect(hint).toBeVisible();
+      expect(await covered()).toMatchObject({ bids: 0, panels: 0, inView: true });
+      expect((await covered()).under).toBeGreaterThanOrEqual(0);
+
+      // A touch on a bid lands on it, and not on the hint's button or a panel.
       const uncovered = () =>
         bids(page).evaluateAll((options) =>
           options.every((option) => {
@@ -553,11 +584,15 @@ test.describe("a phone held upright", () => {
         );
       await expect.poll(uncovered).toBe(true);
 
+      // The hint's button takes a touch, though the hint takes none.
+      expect(await hint.evaluate((node) => getComputedStyle(node).pointerEvents)).toBe("none");
+      await hint.locator('[data-action="fullscreen"]').tap();
+      expect(await page.evaluate(() => (window as unknown as { __asked: number }).__asked)).toBe(1);
+
       await bids(page).first().tap();
       await playable(page).first().waitFor();
       await expect(hint).toBeVisible();
-      const felt = (await page.locator(".wood").boundingBox())!;
-      expect((await hint.boundingBox())!.y).toBeGreaterThan(felt.y + felt.height);
+      expect(await covered()).toMatchObject({ bids: 0, panels: 0, inView: true });
     });
   }
 });

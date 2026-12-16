@@ -1,117 +1,10 @@
 import { el, setAttr, setText, stamp } from "../dom/el";
-import { renderRuns, textOf, type Line } from "../dom/runs";
 import { t } from "../i18n/t";
 import type { TableModel } from "../play/model";
 import { DASH } from "./hudText";
-import { isCalledOut, roundText, roundTypeText } from "./roundText";
 
-// The scoreboard, src/table/ScoreboardItem.cpp: the round, the cards dealt and the round type, how
-// the bids stand, and a row for each player in bidding order.
-
-export interface Header {
-  round: string;
-  dealt: string;
-  roundType: string;
-  calledOut: boolean;
-}
-
-// "6 cards dealt", or "1 card dealt": two strings and not a plural form, so each is a line of a catalogue.
-export function dealtText(trickCount: number): string {
-  return trickCount === 1 ? t("scoreboard", "1 card dealt") : t("scoreboard", "%1 cards dealt", [trickCount]);
-}
-
-export function headerFor(model: TableModel): Header {
-  return {
-    round: roundText(model.roundNumber, model.roundCount),
-    dealt: dealtText(model.trickCount),
-    roundType: roundTypeText(model.roundType),
-    calledOut: isCalledOut(model.roundType),
-  };
-}
-
-// The tension's four sentences: while the bids come in, then over, under or even.
-export type Tension = "soFar" | "over" | "under" | "even";
-
-// One of them with its numbers in, the bid total bold. `difference` is the "by" of over and under,
-// and unused by the others; `oneTrick` picks the singular.
-export function tensionText(form: Tension, bids: string, tricks: string, difference: string, oneTrick: boolean): Line {
-  let sentence: string;
-  switch (form) {
-    case "soFar":
-      sentence = oneTrick ? t("scoreboard", "Bids so far: %1 of %2 trick") : t("scoreboard", "Bids so far: %1 of %2 tricks");
-      break;
-    case "over":
-      sentence = oneTrick
-        ? t("scoreboard", "Bids total %1 for %2 trick: over by %3")
-        : t("scoreboard", "Bids total %1 for %2 tricks: over by %3");
-      break;
-    case "under":
-      sentence = oneTrick
-        ? t("scoreboard", "Bids total %1 for %2 trick: under by %3")
-        : t("scoreboard", "Bids total %1 for %2 tricks: under by %3");
-      break;
-    case "even":
-      sentence = oneTrick ? t("scoreboard", "Bids total %1 for %2 trick") : t("scoreboard", "Bids total %1 for %2 tricks");
-      break;
-  }
-  const by = form === "over" || form === "under";
-
-  // The bid total is the bold part, so %1 is swapped for a character no translation holds, the rest is
-  // filled in by name (a translation may leave %2 or %3 out), and the sentence is split at the character.
-  const cut = "";
-  sentence = sentence.replace("%1", cut).replace("%2", tricks);
-  if (by) {
-    sentence = sentence.replace("%3", difference);
-  }
-  const at = sentence.indexOf(cut);
-  if (at < 0) {
-    return [{ text: sentence }];
-  }
-  const line: Line = [];
-  if (at > 0) {
-    line.push({ text: sentence.slice(0, at) });
-  }
-  line.push({ text: bids, strong: true });
-  if (at + 1 < sentence.length) {
-    line.push({ text: sentence.slice(at + 1) });
-  }
-  return line;
-}
-
-// How the bids stand: over or under once every bid is in. The forbidden bid means the total never
-// equals the tricks once the last bid is made, but the sentence says nothing wrong if it ever does.
-export function tensionFor(model: TableModel): Line {
-  const tricks = model.trickCount;
-  const bids = model.betSum;
-  const text = (form: Tension, difference: number) =>
-    tensionText(form, String(bids), String(tricks), String(difference), tricks === 1);
-
-  if (model.betsPlaced < model.seats.length) {
-    return text("soFar", 0);
-  }
-  if (bids > tricks) {
-    return text("over", bids - tricks);
-  }
-  if (bids < tricks) {
-    return text("under", tricks - bids);
-  }
-  return text("even", 0);
-}
-
-// The four sentences at their widest, in the font's widest digits, so the panel's width never changes
-// as the bids come in: a total and a difference of two digits at most, and one digit of tricks.
-export function widestTensions(widestDigit: string, widestBoldDigit: string): string[] {
-  const one = widestDigit;
-  const two = widestDigit.repeat(2);
-  const boldOne = widestBoldDigit;
-  const boldTwo = widestBoldDigit.repeat(2);
-  return [
-    textOf(tensionText("soFar", boldTwo, one, "", false)),
-    textOf(tensionText("over", boldTwo, one, two, false)),
-    textOf(tensionText("under", boldOne, one, one, false)),
-    textOf(tensionText("even", boldOne, one, "", false)),
-  ];
-}
+// The scoreboard, src/table/ScoreboardItem.cpp: a row for each player in bidding order. Folded, it keeps the
+// names, the bids and the tricks taken.
 
 export type Streak = "none" | "winning" | "losing";
 
@@ -185,15 +78,8 @@ export function headingRun(): string {
   return t("scoreboard", "Run");
 }
 
-export interface Shown {
-  header: Header;
-  tension: Line;
-  rows: Row[];
-}
-
-export function shownFor(model: TableModel): Shown {
-  return { header: headerFor(model), tension: tensionFor(model), rows: rowsFor(model) };
-}
+// Folded, the scoreboard keeps the first three columns: the names, the bids and the tricks taken.
+const FOLDED_COLUMNS = 3;
 
 interface RowCells {
   name: HTMLElement;
@@ -206,70 +92,70 @@ interface RowCells {
   run: HTMLElement;
 }
 
-let context: CanvasRenderingContext2D | null | undefined;
-
-// The widest of the ten digits in a face, which the tension's proportional figures are measured in:
-// a 0 and a 4 are wider than an 8 in Alegreya Sans.
-function widestDigit(font: string): string {
-  if (context === undefined) {
-    context = document.createElement("canvas").getContext("2d");
-  }
-  if (context === null) {
-    return "8";
-  }
-  context.font = font;
-  let widest = "0";
-  for (const digit of "123456789") {
-    if (context.measureText(digit).width > context.measureText(widest).width) {
-      widest = digit;
-    }
-  }
-  return widest;
-}
-
 export class Scoreboard {
   readonly element: HTMLElement;
-  private readonly round = el("div", { class: "score-round" });
-  private readonly dealt = el("span");
-  private readonly type = el("span", { class: "score-type" });
-  private readonly tension = el("div", { class: "score-tension" });
-  private readonly sizers = el("div", { class: "score-sizers", attrs: { "aria-hidden": "true" } });
   private readonly grid = el("div", { class: "score-grid" });
+  private readonly nameHead: HTMLElement;
   private readonly sizerRow: HTMLElement[];
   private readonly rows: RowCells[] = [];
-  private lastTension = "";
+  private folded = false;
+  // What the names' column was measured for, and what is on the rows now.
+  private measuredFor = "";
+  private showing = "";
 
   constructor() {
     const heads = [headingPlayer(), headingBid(), headingTaken(), headingPoints(), headingRun()].map((text, column) =>
-      el("div", { class: column === 0 ? "th player" : "th", text }),
+      el("div", { class: column === 0 ? "th player" : column >= FOLDED_COLUMNS ? "th open-only" : "th", text }),
     );
+    this.nameHead = heads[0];
     this.grid.append(...heads);
     // One row no height, which holds the widest of each number column so the columns keep still as
     // the numbers change.
     this.sizerRow = ["", "8", "8", "-000", "W88"].map((text, column) =>
-      el("div", { class: column === 0 ? "cell player sizer" : "cell sizer", text, attrs: { "aria-hidden": "true" } }),
+      el("div", { class: column === 0 ? "cell player sizer" : column >= FOLDED_COLUMNS ? "cell sizer open-only" : "cell sizer", text, attrs: { "aria-hidden": "true" } }),
     );
     this.grid.append(...this.sizerRow);
 
-    this.element = el(
-      "div",
-      { class: "panel score" },
-      this.round,
-      el("div", { class: "score-sub" }, this.dealt, " · ", this.type),
-      this.tension,
-      this.sizers,
-      this.grid,
-    );
+    this.element = el("div", { class: "panel score" }, this.grid);
     stamp(this.element);
-    this.measureSizers();
   }
 
-  // The tension's widest sentences, in the digits this face has the widest of. Measured again once
-  // the face has loaded.
-  measureSizers(): void {
-    const plain = widestDigit('400 14.5px "Alegreya Sans", "Gill Sans", "Segoe UI", sans-serif');
-    const bold = widestDigit('700 14.5px "Alegreya Sans", "Gill Sans", "Segoe UI", sans-serif');
-    this.sizers.replaceChildren(...widestTensions(plain, bold).map((text) => el("div", { text })));
+  // Folded, the points and the run are left out and the names keep the column they have open, so the
+  // panel is narrower whatever the names.
+  setFolded(folded: boolean): void {
+    if (folded === this.folded) {
+      return;
+    }
+    this.folded = folded;
+    if (folded) {
+      this.measureNames();
+    }
+    this.element.classList.toggle("folded", folded);
+  }
+
+  // The names' column as the open panel lays it out, which the folded one is given. Measured open, so the
+  // panel's own rules are the ones that decide it, and again when the face has loaded.
+  measure(): void {
+    this.measuredFor = "";
+    if (this.folded) {
+      this.measureNames();
+    }
+  }
+
+  private measureNames(): void {
+    if (this.measuredFor === this.showing) {
+      return;
+    }
+    const classes = this.element.classList;
+    const wasFolded = classes.contains("folded");
+    classes.remove("folded");
+    // Zero or not a number while the panel is not drawn: left for the next draw.
+    const width = parseFloat(getComputedStyle(this.nameHead).width);
+    classes.toggle("folded", wasFolded);
+    if (width > 0) {
+      this.element.style.setProperty("--name-col", `${width}px`);
+      this.measuredFor = this.showing;
+    }
   }
 
   private rowAt(index: number): RowCells {
@@ -286,8 +172,8 @@ export class Scoreboard {
         nameText,
         bid: el("div", { class: "cell number" }),
         taken: el("div", { class: "cell number" }),
-        points: el("div", { class: "cell number" }),
-        run: el("div", { class: "cell number run" }),
+        points: el("div", { class: "cell number open-only" }),
+        run: el("div", { class: "cell number run open-only" }),
       };
       this.grid.insertBefore(cells.name, this.sizerRow[0]);
       for (const cell of [cells.bid, cells.taken, cells.points, cells.run]) {
@@ -299,20 +185,9 @@ export class Scoreboard {
   }
 
   update(model: TableModel): void {
-    const shown = shownFor(model);
+    const rows = rowsFor(model);
 
-    setText(this.round, shown.header.round);
-    setText(this.dealt, shown.header.dealt);
-    setText(this.type, shown.header.roundType);
-    this.type.classList.toggle("called", shown.header.calledOut);
-
-    const tension = JSON.stringify(shown.tension);
-    if (tension !== this.lastTension) {
-      this.lastTension = tension;
-      renderRuns(this.tension, shown.tension);
-    }
-
-    shown.rows.forEach((row, index) => {
+    rows.forEach((row, index) => {
       const cells = this.rowAt(index);
       setText(cells.nameText, row.name);
       cells.marker.hidden = !row.turn;
@@ -327,11 +202,16 @@ export class Scoreboard {
         cell.classList.toggle("turn", row.turn);
       }
     });
-    for (let index = shown.rows.length; index < this.rows.length; index++) {
+    for (let index = rows.length; index < this.rows.length; index++) {
       const cells = this.rows[index];
       for (const cell of [cells.name, cells.bid, cells.taken, cells.points, cells.run]) {
         cell.hidden = true;
       }
+    }
+
+    this.showing = JSON.stringify(rows.map((row) => [row.name, row.bid, row.taken, row.points, row.run]));
+    if (this.folded) {
+      this.measureNames();
     }
   }
 }

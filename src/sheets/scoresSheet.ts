@@ -2,7 +2,7 @@ import { el, setText } from "../dom/el";
 import { t } from "../i18n/t";
 import type { LastTrick } from "../net/protocol";
 import type { TableModel } from "../play/model";
-import { dealtText } from "../table/scoreboard";
+import { BidLine, dealtText } from "../table/roundPanel";
 import { Scoreboard } from "../table/scoreboard";
 import { roundText, roundTypeText } from "../table/roundText";
 import { TrickPanel } from "../table/trickPanel";
@@ -56,6 +56,7 @@ export class ScoresSheet implements Sheet {
   private readonly meta = el("div", { class: "sheet-meta" });
   private readonly trick = new TrickPanel();
   private readonly board = new Scoreboard();
+  private readonly bids = new BidLine();
   private readonly cards = new LastTrickCards();
   private readonly lastMeta = el("div", { class: "sheet-meta" });
   private readonly tabs: HTMLButtonElement[];
@@ -71,6 +72,8 @@ export class ScoresSheet implements Sheet {
   constructor(handlers: ScoresActions) {
     this.trick.element.classList.add("in-sheet");
     this.board.element.classList.add("in-sheet");
+    // The bids stand above the rows, where the scaled table has no round panel.
+    this.board.element.prepend(this.bids.element);
     this.tabs = TABS.map((tab) =>
       el("button", {
         class: "sheet-tab",
@@ -144,6 +147,7 @@ export class ScoresSheet implements Sheet {
     setText(this.title, fields.title);
     setText(this.meta, fields.meta);
     this.trick.update(model);
+    this.bids.update(model);
     this.board.update(model);
     setText(this.lastMeta, fields.lastTrick.meta);
     this.cards.update(fields.lastTrick.cards);

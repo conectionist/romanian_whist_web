@@ -11,7 +11,8 @@ import { COLUMN_GAP, PANEL_Y, TRUMP_LABEL, TRUMP_LEAST, type Note, type PageLayo
 import { SIDE_RUN } from "./geometry/scaled";
 import { DASH } from "./hudText";
 import { roundText } from "./roundText";
-import { rowsFor, tensionFor } from "./scoreboard";
+import { tensionFor } from "./roundPanel";
+import { rowsFor } from "./scoreboard";
 import { fieldsFor as trickFields } from "./trickPanel";
 import { z } from "./space";
 

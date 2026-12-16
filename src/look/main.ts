@@ -19,6 +19,7 @@ import { seededRandom } from "../lobby/catalogue";
 import { loadFonts } from "../table/fonts";
 import { LayoutWatch } from "../table/layoutWatch";
 import { TableScene } from "../table/renderer";
+import { rotateHint } from "../table/rotateHint";
 import { TABLE_PICTURES } from "../table/tableTop";
 import { TableView } from "../table/view";
 import "../table/styles/fonts.css";
@@ -135,7 +136,7 @@ async function main(): Promise<void> {
   menuPage.setSource(VERSIONS);
   const notices = new Notices();
   const bannerRoom = new BannerRoom(frame, notices.element);
-  frame.append(menuPage.element, sheets.layer.element, notices.element);
+  frame.append(menuPage.element, sheets.layer.element, notices.element, rotateHint());
   let ui: UiState = NOTHING_ASKED;
   let order: readonly string[] | undefined;
   let scaledNow = false;

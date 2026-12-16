@@ -71,7 +71,7 @@ test.describe("the round sheet", () => {
 
     await round.getByRole("button", { name: "Continue" }).click();
     await expect(anySheet(page)).toHaveCount(0);
-    await expect(page.locator(".score-round")).toHaveText("Round 2 of 23");
+    await expect(page.locator(".rp-round")).toHaveText("Round 2 of 23");
     await waitForTurn(page);
     expect(problems).toEqual([]);
   });
@@ -89,7 +89,7 @@ test.describe("the round sheet", () => {
 
     await sheet(page, "round").getByRole("button", { name: "Continue" }).click();
     await expect(anySheet(page)).toHaveCount(0);
-    await expect(page.locator(".score-round")).toHaveText("Round 2 of 23");
+    await expect(page.locator(".rp-round")).toHaveText("Round 2 of 23");
   });
 
   test("comes up after every round when the game does not wait, and goes by itself when the next round starts", async ({ page }) => {
@@ -103,14 +103,14 @@ test.describe("the round sheet", () => {
     await expect(round.getByRole("button", { name: "Continue" })).not.toBeFocused();
     expect(await page.locator(".view").evaluate((node) => (node as HTMLElement).inert)).toBe(false);
     await expect(round).toHaveCount(0);
-    await expect(page.locator(".score-round")).toHaveText("Round 2 of 23");
+    await expect(page.locator(".rp-round")).toHaveText("Round 2 of 23");
 
     // Its Continue only closes it: there is nothing to let go.
     await playFirstRound(page);
     await expect(round).toBeVisible();
     await round.getByRole("button", { name: "Continue" }).click();
     await expect(round).toHaveCount(0);
-    await expect(page.locator(".score-round")).toHaveText("Round 3 of 23");
+    await expect(page.locator(".rp-round")).toHaveText("Round 3 of 23");
   });
 
   test("takes Esc without opening the pause menu over itself, since it holds the game already", async ({ page }) => {
@@ -134,7 +134,7 @@ test.describe("the sheets of the corner buttons and the menu bar", () => {
     await expect(anySheet(page)).toHaveCount(0);
 
     await playFirstRound(page);
-    await expect(page.locator(".score-round")).toHaveText("Round 2 of 23");
+    await expect(page.locator(".rp-round")).toHaveText("Round 2 of 23");
     await page.locator('[data-button="last-trick"]').click();
     await expect(trick.locator(".mini:not([hidden])")).toHaveCount(3);
     await expect(trick.locator(".mini.win")).toHaveCount(1);
@@ -147,7 +147,7 @@ test.describe("the sheets of the corner buttons and the menu bar", () => {
   test("the history lists the rounds scored so far, and the rules are for the game on the table", async ({ page }) => {
     await start(page, "solo=3&seed=7&speed=4");
     await playFirstRound(page);
-    await expect(page.locator(".score-round")).toHaveText("Round 2 of 23");
+    await expect(page.locator(".rp-round")).toHaveText("Round 2 of 23");
 
     await page.locator('[data-button="history"]').click();
     const history = sheet(page, "history");
@@ -303,7 +303,7 @@ test.describe("the end of a game", () => {
     await over.getByRole("button", { name: "Play again" }).click();
     await game.getByRole("button", { name: "Deal" }).click();
     await expect(anySheet(page)).toHaveCount(0);
-    await expect(page.locator(".score-round")).toHaveText(/^Round 1 of \d+$/);
+    await expect(page.locator(".rp-round")).toHaveText(/^Round 1 of \d+$/);
     await waitForTurn(page);
 
     // Esc, then Main menu: the table is left and nothing is shown for it.

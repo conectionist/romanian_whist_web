@@ -1106,54 +1106,9 @@
       ]
     },
     {
-      "context": "scoreboard",
-      "source": "1 card dealt",
-      "translation": "1 carte împărțită"
-    },
-    {
-      "context": "scoreboard",
-      "source": "%1 cards dealt",
-      "translation": "%1 cărți împărțite"
-    },
-    {
-      "context": "scoreboard",
-      "source": "Bids so far: %1 of %2 trick",
-      "translation": "Licitate până acum: %1 din %2 mână"
-    },
-    {
-      "context": "scoreboard",
-      "source": "Bids so far: %1 of %2 tricks",
-      "translation": "Licitate până acum: %1 din %2 mâini"
-    },
-    {
-      "context": "scoreboard",
-      "source": "Bids total %1 for %2 trick: over by %3",
-      "translation": "S-a licitat %1 (cu %3 peste)"
-    },
-    {
-      "context": "scoreboard",
-      "source": "Bids total %1 for %2 tricks: over by %3",
-      "translation": "S-a licitat %1 (cu %3 peste)"
-    },
-    {
-      "context": "scoreboard",
-      "source": "Bids total %1 for %2 trick: under by %3",
-      "translation": "S-a licitat %1 (cu %3 sub)"
-    },
-    {
-      "context": "scoreboard",
-      "source": "Bids total %1 for %2 tricks: under by %3",
-      "translation": "S-a licitat %1 (cu %3 sub)"
-    },
-    {
-      "context": "scoreboard",
-      "source": "Bids total %1 for %2 trick",
-      "translation": "S-a licitat %1"
-    },
-    {
-      "context": "scoreboard",
-      "source": "Bids total %1 for %2 tricks",
-      "translation": "S-a licitat %1"
+      "context": "trickpanel",
+      "source": "Trick details",
+      "translation": "Detaliile mâinii"
     },
     {
       "context": "scoreboard",

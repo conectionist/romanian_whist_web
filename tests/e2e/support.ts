@@ -69,7 +69,7 @@ export async function waitForTurn(page: Page): Promise<void> {
 
 // The question the table is on: its round, and the bidding or the trick. The person answers each once.
 export async function questionOf(page: Page): Promise<string> {
-  return page.evaluate(() => [".score-round", ".tp-title"].map((part) => document.querySelector(part)?.textContent ?? "").join(" / "));
+  return page.evaluate(() => [".rp-round", ".tp-title"].map((part) => document.querySelector(part)?.textContent ?? "").join(" / "));
 }
 
 // Waits until an answer is taken: nothing is asked, or the table is on a later question. A computer

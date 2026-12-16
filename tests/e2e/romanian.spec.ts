@@ -54,7 +54,7 @@ test("a game in Romanian: New Game draws Romanian names, and the table, its prom
 
   await expect(page.locator("body")).toHaveAttribute("data-status", "at a table");
   await waitForTurn(page);
-  await expect(page.locator(".score-round")).toHaveText("Runda 1 din 26");
+  await expect(page.locator(".rp-round")).toHaveText("Runda 1 din 26");
   const seats = await page.locator(".seat:not([hidden]) .name-text").allTextContents();
   expect(seats).toHaveLength(4);
   expect(seats.slice(1).sort()).toEqual([...opponents].sort());
@@ -72,7 +72,7 @@ test("a game in Romanian: New Game draws Romanian names, and the table, its prom
   await expect(round.locator(".th")).toHaveText(["Jucător", "Licitat", "Făcute", "Rezultat"]);
   await expect(round.getByRole("button", { name: "Istoricul rundelor" })).toBeVisible();
   await round.getByRole("button", { name: "Continuă" }).click();
-  await expect(page.locator(".score-round")).toHaveText("Runda 2 din 26");
+  await expect(page.locator(".rp-round")).toHaveText("Runda 2 din 26");
 
   // The rules, from the menu bar, in Romanian.
   await page.locator('[data-menu="rules"]').click();

@@ -6,8 +6,10 @@ import { t } from "../i18n/t";
 import { BidBubble, textFor } from "./bidBubble";
 import { BidStrip, shortNoteFor } from "./bidStrip";
 import { CornerButtons } from "./buttons";
+import { EdgePanel } from "./edgePanel";
 import { dismissSmallNotice, fullscreenFacts, smallNoticeDismissed, smallNoticeFor } from "./fullscreen";
 import { PAGE_CHIP_HEIGHT, noteBeside, pageLayout, stripBeside, type PageLayout } from "./geometry/page";
+import { edgeMiddles } from "./geometry/edges";
 import { stripArea, type ScaledLayout } from "./geometry/scaled";
 import { humanSeated } from "./geometry/seats";
 import { desktopArrangement, scaledArrangement, scaledFan, type Arrangement } from "./geometry/spots";
@@ -15,6 +17,7 @@ import { leadSeat } from "./geometry/trick";
 import { HandView } from "./hand";
 import { LeadMark } from "./leadMark";
 import { RackView, shownFor } from "./rack";
+import { RoundPanel } from "./roundPanel";
 import { ScaledChrome } from "./scaledChrome";
 import { Scoreboard } from "./scoreboard";
 import { SeatPanel, countdownFor } from "./seatPanel";
@@ -67,9 +70,28 @@ export class TableScene {
   private readonly bubbles: BidBubble[] = [];
   private readonly trick = new TrickView();
   private readonly leadMark = new LeadMark();
+  private readonly roundPanel = new RoundPanel();
   private readonly scoreboard = new Scoreboard();
   private readonly trickPanel = new TrickPanel();
   private readonly buttons = new CornerButtons();
+  // The trick panel hides at the left edge and the scores fold at the right. Each choice is kept for the web app's
+  // life, across games and layouts.
+  private readonly trickEdge = new EdgePanel({
+    edge: "left",
+    panel: this.trickPanel.element,
+    id: "edge-trick",
+    name: t("trickpanel", "Trick details"),
+    show: (open) => {
+      this.trickPanel.element.hidden = !open;
+    },
+  });
+  private readonly scoreEdge = new EdgePanel({
+    edge: "right",
+    panel: this.scoreboard.element,
+    id: "edge-scores",
+    name: t("scoreboard", "Scores"),
+    show: (open) => this.scoreboard.setFolded(!open),
+  });
   private readonly chrome: ScaledChrome;
   private readonly handlers: Record<"history" | "lastTrick" | "menu" | "scores", () => void> = {
     history: () => undefined,
@@ -87,13 +109,18 @@ export class TableScene {
     private readonly options: SceneOptions = { pace: () => "off" },
   ) {
     view.space.append(this.top.element, this.tray.element, this.trick.element, this.leadMark.element, this.hand.element);
-    view.hud.append(this.trickPanel.element, this.scoreboard.element, this.buttons.element);
+    // Tab goes through the hud in this order.
+    view.hud.append(this.buttons.element, this.roundPanel.element, this.trickEdge.element, this.scoreEdge.element);
     view.top.append(this.bidStrip.element);
     // The scene starts as the desktop's table, and mount() only runs for a change of layout: the logo is the
     // scaled table's, and the strip is already the desktop's.
     this.top.setLogoShown(false);
-    // A resize that keeps the desktop's table changes the strip's room and is told by the view alone.
-    view.onRefit(() => this.fitStrip(this.last));
+    // A resize that keeps the desktop's table changes the strip's room and the edge panels' places, and is told by
+    // the view alone.
+    view.onRefit(() => {
+      this.fitStrip(this.last);
+      this.placeEdges(this.last);
+    });
     this.buttons.onHistory(() => this.handlers.history());
     this.buttons.onLastTrick(() => this.handlers.lastTrick());
     this.chrome = new ScaledChrome({
@@ -314,6 +341,7 @@ export class TableScene {
     this.hand.update(model.hand, humanSeated(seatCount, model.humanSeat));
 
     // The corner panels, shown from the first game state on.
+    this.roundPanel.update(model);
     this.scoreboard.update(model);
     this.trickPanel.update(model);
 
@@ -321,6 +349,7 @@ export class TableScene {
     this.bidStrip.update(model);
     this.fitChrome(model, scaledTable);
     this.fitStrip(model);
+    this.placeEdges(model);
 
     // Bids said out loud, never waited for.
     this.announceBids(last, model, arrangement, animate && animates(this.options.pace()));
@@ -335,6 +364,18 @@ export class TableScene {
     if (model !== null && this.layout.kind === "desktop") {
       this.bidStrip.fit(model.seats.length, this.hand.drawnScale().scale);
     }
+  }
+
+  // The edge panels stand at the middle of the view's height that the table's seats leave them. The seat
+  // count and the table's fit are what it depends on.
+  private placeEdges(model: TableModel | null): void {
+    const placement = this.view.placement;
+    if (model === null || placement === null || this.layout.kind !== "desktop") {
+      return;
+    }
+    const middles = edgeMiddles(model.seats.length, placement.fit, placement.height);
+    this.view.hud.style.setProperty("--edge-left", `${middles.left}px`);
+    this.view.hud.style.setProperty("--edge-right", `${middles.right}px`);
   }
 
   // The scaled table's controls and bid strip, placed for the table as it stands. The strip drops its note
@@ -418,7 +459,8 @@ export class TableScene {
   // The table's own measurements again, once its faces have loaded.
   refit(): void {
     this.top.fit();
-    this.scoreboard.measureSizers();
+    this.roundPanel.measure();
+    this.scoreboard.measure();
     this.view.refit();
     // The scaled table's strip and line fit what their faces measure.
     if (this.last !== null) {

@@ -118,6 +118,24 @@ describe("full screen", () => {
     expect(fullscreenActionFor(facts({ installed: true, active: true }), false)).toBeNull();
   });
 
+  it("is, to a mouse's button, the same where the pointer is a mouse and nothing under a finger", () => {
+    const mouse = (changes: Partial<FullscreenFacts> = {}) => facts({ coarse: false, ...changes });
+    expect(fullscreenActionFor(mouse(), true, "mouse")).toBe("enter");
+    expect(fullscreenActionFor(mouse(), false, "mouse")).toBe("enter");
+    expect(fullscreenActionFor(mouse({ active: true }), true, "mouse")).toBe("exit");
+    expect(fullscreenActionFor(mouse({ active: true }), false, "mouse")).toBeNull();
+    // A finger has the other buttons, and a mouse does not have a finger's.
+    expect(fullscreenActionFor(facts(), true, "mouse")).toBeNull();
+    expect(fullscreenActionFor(facts({ active: true }), true, "mouse")).toBeNull();
+    expect(fullscreenActionFor(mouse(), true)).toBeNull();
+    for (const none of [{ enabled: false }, { installed: true }]) {
+      expect(fullscreenActionFor(mouse(none), false, "mouse"), JSON.stringify(none)).toBeNull();
+    }
+    // F11 makes display-mode fullscreen match while the document has no full-screen element, so it reads as installed.
+    expect(fullscreenActionFor(mouse({ installed: true, active: false }), true, "mouse")).toBeNull();
+    expect(fullscreenActionFor(mouse({ installed: true, active: true }), false, "mouse")).toBeNull();
+  });
+
   it("is what a table drawn small offers, or where the browser has none the home screen", () => {
     expect(smallNoticeFor(facts(), true, false)).toBe("fullscreen");
     expect(smallNoticeFor(facts({ enabled: false }), true, false)).toBe("home-screen");

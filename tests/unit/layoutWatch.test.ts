@@ -97,11 +97,15 @@ describe("a layout watch", () => {
     // The window is as high as before and wider: the scale is the same, and the words of its size are not.
     expect(small(700, 200).choice.scale).toBe(small(720, 200).choice.scale);
     expect(sameWindowLayout(small(700, 200), small(720, 200))).toBe(false);
-    const desktop = (fit: "laid" | "whole", w: number, h: number): WindowLayout => ({ choice: { kind: "desktop", fit }, size: { w, h } });
+    const desktop = (fit: "laid" | "whole", w: number, h: number, under = false): WindowLayout => ({ choice: { kind: "desktop", fit, under }, size: { w, h } });
     expect(sameWindowLayout(desktop("whole", 1280, 800), desktop("whole", 1200, 700))).toBe(true);
     expect(sameWindowLayout(desktop("laid", 1920, 1080), desktop("laid", 1366, 700))).toBe(true);
     // The desktop's table is drawn again where a resize carries it from one fit to the other.
     expect(sameWindowLayout(desktop("whole", 1366, 680), desktop("laid", 1366, 686))).toBe(false);
+    // And where it carries a window across the line itself, which the menu bar's button depends on.
+    expect(sameWindowLayout(desktop("laid", 1366, 685, true), desktop("laid", 1366, 686))).toBe(false);
+    expect(sameWindowLayout(desktop("laid", 1366, 686), desktop("laid", 1366, 685, true))).toBe(false);
+    expect(sameWindowLayout(desktop("laid", 1300, 700, true), desktop("laid", 1200, 620, true))).toBe(true);
   });
 
   it("does not draw the table again for a window that only became shorter while a field is typed in", () => {

@@ -845,6 +845,162 @@ test.describe("leaving full screen", () => {
   });
 });
 
+// A mouse's Full screen button, in the menu bar of a window just under the desktop's least size. A press asks for full
+// screen and nothing else: only a phone is asked to be held sideways.
+test.describe("a mouse's Full screen button", () => {
+  const mouse = { hasTouch: false, isMobile: false } as const;
+  const button = (page: Page) => page.locator('.menu-band [data-action="fullscreen"]');
+
+  test.describe("in a window just under the desktop's least", () => {
+    test.use({ viewport: { width: 1280, height: 720 }, ...mouse });
+
+    test("asks for full screen without asking the screen to turn, goes while the web app is in it, and comes back when it is left", async ({ page }) => {
+      const problems: string[] = [];
+      page.on("pageerror", (error) => problems.push(error.message));
+      await page.addInitScript(STUBS);
+      await page.goto("/");
+      await expect(button(page)).toBeVisible();
+      await expect(button(page)).toHaveText("Full screen");
+      await button(page).click();
+      expect(await seenOf(page)).toEqual({ fullscreen: 1, exit: 0, lock: [], refuse: false });
+      // The bar says nothing till the browser does.
+      await expect(button(page)).toBeVisible();
+      await fullscreenIs(page, true);
+      await expect(button(page)).toBeHidden();
+      await fullscreenIs(page, false);
+      await expect(button(page)).toBeVisible();
+
+      // At a table too, where it stays through the game.
+      await page.goto("/?solo=3&seed=7&speed=4&wait=1");
+      await bids(page).first().waitFor();
+      await expect(button(page)).toBeVisible();
+      await fullscreenIs(page, true);
+      await expect(button(page)).toBeHidden();
+      expect(problems).toEqual([]);
+    });
+
+    test("is a request the browser may refuse, which the web app ignores", async ({ page }) => {
+      const problems: string[] = [];
+      page.on("pageerror", (error) => problems.push(error.message));
+      page.on("console", (message) => message.type() === "error" && problems.push(message.text()));
+      await page.addInitScript(STUBS);
+      await page.goto("/");
+      await page.evaluate(() => ((window as unknown as { __seen: Seen }).__seen.refuse = true));
+      await button(page).click();
+      await expect.poll(async () => (await seenOf(page)).fullscreen).toBe(1);
+      await expect(button(page)).toBeVisible();
+      expect(problems).toEqual([]);
+    });
+
+    test("goes with F11, which the browser calls display-mode fullscreen with no element in full screen, and comes back with it", async ({ page }) => {
+      await page.addInitScript(STUBS);
+      await page.addInitScript(() => {
+        const ask = window.matchMedia.bind(window);
+        const listeners: (() => void)[] = [];
+        Object.assign(window, { __f11: false, __f11change: () => listeners.forEach((listener) => listener()) });
+        window.matchMedia = (query: string) =>
+          /display-mode: fullscreen/.test(query)
+            ? ({
+                get matches() {
+                  return (window as unknown as { __f11: boolean }).__f11;
+                },
+                media: query,
+                addEventListener: (_: string, listener: () => void) => listeners.push(listener),
+                removeEventListener: () => undefined,
+              } as unknown as MediaQueryList)
+            : ask(query);
+      });
+      await page.goto("/");
+      await expect(button(page)).toBeVisible();
+      await page.evaluate(() => {
+        (window as unknown as { __f11: boolean }).__f11 = true;
+        (window as unknown as { __f11change: () => void }).__f11change();
+      });
+      await expect(button(page)).toBeHidden();
+      await page.evaluate(() => {
+        (window as unknown as { __f11: boolean }).__f11 = false;
+        (window as unknown as { __f11change: () => void }).__f11change();
+      });
+      await expect(button(page)).toBeVisible();
+    });
+
+    test("is a button of the bar like the others to the keyboard, after Rules and before Exit", async ({ page }) => {
+      await page.addInitScript(STUBS);
+      // At a table, where Exit is live: a greyed item is skipped.
+      await page.goto("/?solo=3&seed=7&speed=4&wait=1");
+      await bids(page).first().waitFor();
+      await page.locator('.menu-band [data-menu="rules"]').focus();
+      await page.keyboard.press("Tab");
+      await expect(button(page)).toBeFocused();
+      await page.keyboard.press("Enter");
+      expect((await seenOf(page)).fullscreen).toBe(1);
+      await page.keyboard.press("Tab");
+      await expect(page.locator('.menu-band [data-menu="exit"]')).toBeFocused();
+    });
+
+    test("is not offered to the web app opened from the home screen, nor by a browser with no full screen", async ({ page, browser }) => {
+      await page.addInitScript(STUBS);
+      await page.addInitScript(() => {
+        const ask = window.matchMedia.bind(window);
+        window.matchMedia = (query: string) =>
+          /display-mode: (standalone|fullscreen)/.test(query) ? ({ matches: true, media: query, addEventListener: () => undefined, removeEventListener: () => undefined } as unknown as MediaQueryList) : ask(query);
+      });
+      await page.goto("/");
+      await expect(page.locator(".menu-band")).toBeVisible();
+      await expect(button(page)).toBeHidden();
+
+      const none = await browser.newContext({ viewport: { width: 1280, height: 720 }, ...mouse });
+      const bare = await none.newPage();
+      await bare.addInitScript(() => Object.defineProperty(document, "fullscreenEnabled", { value: false, configurable: true }));
+      await bare.goto(new URL("/", page.url()).href);
+      await expect(bare.locator(".menu-band")).toBeVisible();
+      await expect(button(bare)).toBeHidden();
+      await none.close();
+    });
+  });
+
+  test.describe("across the lines", () => {
+    test.use({ viewport: { width: 1920, height: 1080 }, ...mouse });
+
+    test("comes and goes as the window is dragged through them, and is not there at the desktop's least, or under 0.85 of it", async ({ page }) => {
+      await page.addInitScript(STUBS);
+      await page.goto("/");
+      await expect(page.locator(".menu-band")).toBeVisible();
+      await expect(button(page)).toBeHidden();
+      for (const [width, height, shown] of [
+        [1366, 686, false],
+        [1366, 685, true],
+        [1162, 584, true],
+        [1161, 584, false],
+        [1024, 600, false],
+        [1280, 720, true],
+        [1920, 1080, false],
+      ] as const) {
+        await page.setViewportSize({ width, height });
+        if (shown) {
+          await expect(button(page), `${width} by ${height}`).toBeVisible();
+        } else {
+          await expect(button(page), `${width} by ${height}`).toBeHidden();
+        }
+      }
+    });
+  });
+
+  test.describe("under a finger", () => {
+    test.use({ viewport: { width: 1366, height: 1024 }, ...touch });
+
+    test("is not in the menu bar", async ({ page }) => {
+      await page.addInitScript(STUBS);
+      await page.goto("/");
+      await expect(page.locator(".menu-band")).toBeVisible();
+      await expect(button(page)).toBeHidden();
+      await page.goto("/?solo=3&seed=7&speed=4&wait=1");
+      await bids(page).first().waitFor();
+      await expect(button(page)).toBeHidden();
+    });
+  });
+});
+
 test.describe("the web app manifest", () => {
   test("is served by the game server as JSON, with icons that are PNG files of the sizes it says, linked from the page and allowed by its policy", async ({ page, request }) => {
     const violations: string[] = [];

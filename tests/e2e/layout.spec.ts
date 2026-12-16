@@ -20,8 +20,8 @@ async function atTable(page: Page, path = "/?solo=3&seed=7&speed=4"): Promise<vo
   await page.locator(ASK).first().waitFor();
 }
 
-// A window the table is laid out for is 1366 by 686 or more.
-const laidFor = (width: number, height: number) => (width >= 1366 && height >= 686 ? "laid" : "whole");
+// A window the table is laid out for, under a mouse, is 0.85 of 1366 by 686 or more both ways.
+const laidFor = (width: number, height: number) => (Math.min(width / 1366, height / 686) >= 0.85 ? "laid" : "whole");
 
 async function resize(page: Page, width: number, height: number): Promise<void> {
   await page.setViewportSize({ width, height });
@@ -39,7 +39,7 @@ const state = (page: Page) =>
     round: document.querySelector(".roundpanel .rp-round")?.textContent ?? "",
   }));
 
-test("a game goes on through a window dragged from a laid out table to a whole one and back, with nothing dealt again", async ({ page }) => {
+test("a game goes on through a window dragged from a laid out table to a whole one and back, with nothing dealt again, across both lines", async ({ page }) => {
   const problems: string[] = [];
   page.on("pageerror", (error) => problems.push(error.message));
   await atTable(page);
@@ -51,8 +51,11 @@ test("a game goes on through a window dragged from a laid out table to a whole o
   for (const [width, height] of [
     [1366, 686],
     [1280, 720],
-    [1180, 820],
+    [1366, 650],
+    [1024, 600],
+    [1162, 584],
     [2560, 1300],
+    [1161, 584],
     [1366, 686],
     [1920, 1080],
   ] as const) {
@@ -116,7 +119,8 @@ test("a tab's choice holds through every resize and into the next game, and a pa
 
   for (const [width, height] of [
     [1366, 686],
-    [1180, 820],
+    [1024, 600],
+    [1162, 584],
     [2560, 1300],
     [1920, 1080],
   ] as const) {
@@ -163,3 +167,45 @@ test("a panel that a drag closed for want of room opens again once the window ha
   await expect(page.locator(".trickpanel")).toBeHidden();
   await expect(tab(page, "left")).toHaveAttribute("aria-expanded", "false");
 });
+
+// In a window just under the desktop's least size, where your panel lies over your cards, a click on the foot of a
+// card, where the panel is, plays that card.
+for (const [width, height] of [
+  [1366, 600],
+  [1200, 610],
+  [1162, 584],
+] as const) {
+  test(`a card is played by a click on its foot through your panel at ${width} by ${height}`, async ({ page }) => {
+    const problems: string[] = [];
+    page.on("pageerror", (error) => problems.push(error.message));
+    await page.setViewportSize({ width, height });
+    await atTable(page);
+    await expect(fit(page)).toHaveAttribute("data-fit", "laid");
+    await page.keyboard.press("0");
+    await expect(page.locator(".bidstrip:not([hidden])")).toBeHidden();
+    await page.locator(".hand .hcard.playable").first().waitFor();
+    await expect(page.locator(".seat[data-seat='0']"), "the last form").toHaveClass(/through/);
+
+    // The foot of a card that can be played and has some of it under your panel, at its left, which the next card does not cover.
+    const spot = await page.evaluate(() => {
+      const panel = document.querySelector(".seat[data-seat='0']")!.getBoundingClientRect();
+      for (const card of Array.from(document.querySelectorAll<HTMLElement>(".hand .hcard.playable"))) {
+        const probe = document.createElement("div");
+        probe.style.cssText = "position:absolute;left:18%;top:60%;width:0;height:0;pointer-events:none";
+        card.appendChild(probe);
+        const at = probe.getBoundingClientRect();
+        probe.remove();
+        if (at.x > panel.left + 2 && at.x < panel.right - 2 && at.y > panel.top + 2 && at.y < panel.bottom - 2 && at.y < window.innerHeight) {
+          return { card: card.dataset.card!, x: at.x, y: at.y };
+        }
+      }
+      return null;
+    });
+    expect(spot, "a playable card has its foot under your panel").not.toBeNull();
+    const before = await page.locator(".hand .hcard:not([hidden])").count();
+    await page.mouse.click(spot!.x, spot!.y);
+    await expect(page.locator(`.trick .card[data-card="${spot!.card}"]`)).toBeVisible();
+    await expect(page.locator(".hand .hcard:not([hidden])")).toHaveCount(before - 1);
+    expect(problems).toEqual([]);
+  });
+}

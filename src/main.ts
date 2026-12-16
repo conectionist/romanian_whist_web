@@ -345,6 +345,7 @@ function drawLayout({ choice, size }: WindowLayout): void {
   frame.dataset.layout = choice.kind;
   frame.style.setProperty("--scale", String(choice.kind === "scaled" ? choice.scale : 1));
   menuBar.element.hidden = !desktop;
+  menuBar.setUnder(choice.kind === "desktop" && choice.under);
   // The page under the notice takes no touch and no key, and is given back as it was.
   covered.tooSmall = choice.kind === "tooSmall";
   coverPage();

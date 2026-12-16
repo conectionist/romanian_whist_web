@@ -124,7 +124,10 @@ test.describe("with the cards flying", () => {
           if (effect?.target?.closest(".trick") && !seen.has(animation)) {
             seen.add(animation);
             const first = effect.getKeyframes()[0];
-            starts.push({ transform: String(first.transform), opacity: Number(first.opacity), height: (effect.target as HTMLElement).offsetHeight });
+            // The card's height as drawn when it rests, which the felt's own scale gives it.
+            const trick = effect.target.closest(".trick") as HTMLElement;
+            const height = (effect.target as HTMLElement).offsetHeight * (trick.getBoundingClientRect().width / trick.offsetWidth);
+            starts.push({ transform: String(first.transform), opacity: Number(first.opacity), height });
           }
         }
         requestAnimationFrame(watch);
@@ -149,7 +152,8 @@ test.describe("with the cards flying", () => {
     // One back, a card that is not shown to you.
     await expect(page.locator(".hand .hcard:not([hidden])")).toHaveCount(1);
     expect(await page.locator(".hand .hcard.playable").getAttribute("data-card")).toBeNull();
-    const backHeight = await page.locator(".hand .hcard.playable").evaluate((back) => (back as HTMLElement).offsetHeight);
+    // As drawn, which in a laid out table is not its own height: the hand has a scale of its own.
+    const backHeight = await page.locator(".hand .hcard.playable").evaluate((back) => back.getBoundingClientRect().height);
 
     // Clicked in the page, so what is counted is what the click itself left behind. The card is not
     // known yet, so none flies; the back is still in the fan.

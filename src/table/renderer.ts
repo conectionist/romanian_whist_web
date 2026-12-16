@@ -443,7 +443,11 @@ export class TableScene {
       return { panel: spot.panel, scale: 1, leastTop: BUBBLE_INSET };
     }
     const placement = this.view.placement;
-    const leastTop = placement === null ? -Infinity : fitBox.y - placement.fit.y / placement.fit.scale;
+    let leastTop = placement === null ? -Infinity : fitBox.y - placement.fit.y / placement.fit.scale;
+    // Over your card, which lies on your hand's ranks in the last form, the bubble hangs from its top edge, not above.
+    if (spot.human && this.laid?.low === true) {
+      leastTop = Math.max(leastTop, spot.panel.y);
+    }
     return { panel: spot.panel, scale: panelScale(spot.look, spot.panel), leastTop };
   }
 
@@ -530,7 +534,8 @@ export class TableScene {
     }
     this.laidView = { w: view.w, h: view.h };
     const choices = { scores: this.scoreEdge.choice, trick: this.trickEdge.choice };
-    this.laid = layOut(this.seatCount, view, sizes, wantedFor(choices, before, this.dragging), touched(), this.watched);
+    const finger = touched();
+    this.laid = layOut(this.seatCount, view, sizes, wantedFor(choices, before, this.dragging), finger, this.watched, !finger);
     return this.laid === null ? null : laidFit(this.laid.board, this.laid.centre);
   }
 
@@ -570,6 +575,8 @@ export class TableScene {
     hud.setProperty("--edge-left", `${laid.trickTab.y + laid.trickTab.h / 2}px`);
     hud.setProperty("--edge-right", `${laid.scoreTab.y + laid.scoreTab.h / 2}px`);
     this.buttons.setIconsOnly(laid.forms.icons);
+    // Your card in the last form lies over your cards, which a click on it must reach.
+    this.panels.forEach((panel, seat) => panel.setThrough(laid.low && model !== null && seat === model.humanSeat));
     this.scoreEdge.setOpen(laid.scoresOpen);
     this.trickEdge.setOpen(laid.trickShown);
     this.hand.setScale({ scale: laid.scales.hand / laid.board, origin: { x: centre.x, y: WIDEST_FAN.y } });
@@ -592,6 +599,7 @@ export class TableScene {
       hud.removeProperty(name);
     }
     this.buttons.setIconsOnly(false);
+    this.panels.forEach((panel) => panel.setThrough(false));
     this.hand.setScale(null);
     this.bidStrip.stand(null);
   }

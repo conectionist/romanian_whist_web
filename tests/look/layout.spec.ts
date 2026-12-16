@@ -11,9 +11,9 @@ const LOOK = join(HERE, "../../libs/romanian_whist_server/protocol/look");
 // The table for two is the web app's own, and the others are the server's.
 const stateOf = (name: string) => JSON.parse(readFileSync(join(name === "table-2-players" ? join(HERE, "fixtures") : LOOK, `${name}.json`), "utf8")).state;
 
-// The desktop's table laid out for a window that holds it: every panel, tab, player and your hand measured in
-// the browser, where the sizes and the scales they are drawn at are real. Nothing may touch anything else, the
-// text stays readable, and a window that is dragged re-places all of it.
+// The desktop's table laid out for a window that holds it, and in its last form for a mouse's window just under that,
+// measured in the browser, where the sizes and scales are real. Nothing may touch anything else, the text stays
+// readable, and a window that is dragged re-places all of it.
 
 interface Box {
   name: string;
@@ -32,6 +32,8 @@ interface Measured {
   tray: Box | null;
   hand: Box | null;
   yours: Box | null;
+  // Your panel lies over your cards, which may run past the window's foot: the last form.
+  last: boolean;
   cards: Box[];
   // Text as the eye has it: its size in the window's pixels.
   text: Record<string, number[]>;
@@ -80,6 +82,7 @@ async function measure(page: Page): Promise<Measured> {
         const mine = document.querySelector('.seat[data-seat="0"]');
         return mine === null ? null : box("your panel", mine);
       })(),
+      last: document.querySelector('.seat[data-seat="0"]')?.classList.contains("through") === true,
       cards,
       text: {
         scores: sizes(".score .cell.number"),
@@ -149,6 +152,16 @@ const MOUSE: [number, number][] = [
   [1920, 1080],
   [2560, 1300],
 ];
+// Under 1366 by 686 but not under 0.85 of it either way, where a mouse has the table laid out too.
+const UNDER: [number, number][] = [
+  [1366, 685],
+  [1366, 650],
+  [1366, 600],
+  [1280, 720],
+  [1280, 650],
+  [1200, 610],
+  [1162, 584],
+];
 const TOUCH: [number, number][] = [[1366, 1024]];
 
 const SHOTS: [number, string][] = [
@@ -162,7 +175,7 @@ const SHOTS: [number, string][] = [
 const within = (sizes: number[], least: number, most: number) => sizes.every((size) => size >= least - 0.06 && size <= most + 0.06);
 
 for (const [pointer, windows] of [
-  ["a mouse", MOUSE],
+  ["a mouse", [...MOUSE, ...UNDER]],
   ["a finger", TOUCH],
 ] as const) {
   for (const [width, height] of windows) {
@@ -181,7 +194,13 @@ for (const [pointer, windows] of [
               expect(box.x, `${box.name} left`).toBeGreaterThanOrEqual(-0.5);
               expect(box.y, `${box.name} top`).toBeGreaterThanOrEqual(-0.5);
               expect(box.r, `${box.name} right`).toBeLessThanOrEqual(width + 0.5);
-              expect(box.b, `${box.name} bottom`).toBeLessThanOrEqual(height + 0.5);
+              // Your hand may run past the foot in the last form, and nothing else does.
+              if (!(opened.last && box === opened.hand)) {
+                expect(box.b, `${box.name} bottom`).toBeLessThanOrEqual(height + 0.5);
+              }
+            }
+            if (opened.last) {
+              expect(opened.yours!.b, "your panel's bottom, 8 inside the window").toBeLessThanOrEqual(height - 8 + 0.5);
             }
 
             // The text, wherever it is drawn, is neither too small to read nor too large for the panels. Each is found.
@@ -203,13 +222,19 @@ for (const [pointer, windows] of [
               expect(size, `the name of seat ${seat}`).toBeLessThanOrEqual(34.06);
             }
 
-            // Folded by their tabs, nothing touches either.
+            // Folded by their tabs, nothing touches either. The scores come folded where the table has no room for them open.
+            const scoresWereOpen = (await page.locator('.edge[data-edge="right"] .edge-tab').getAttribute("aria-expanded")) === "true";
             await fold(page);
             const folded = await measure(page);
             expect(folded.panels.map((box) => box.name).sort()).toEqual(["button history", "button last-trick", "left tab", "right tab", "round panel", "scores"]);
             expect(touching(folded), "folded").toEqual([]);
             const scores = (m: Measured) => m.panels.find((box) => box.name === "scores")!;
-            expect(scores(folded).r - scores(folded).x).toBeLessThan(scores(opened).r - scores(opened).x);
+            const wide = (m: Measured) => scores(m).r - scores(m).x;
+            if (scoresWereOpen) {
+              expect(wide(folded)).toBeLessThan(wide(opened));
+            } else {
+              expect(wide(folded)).toBeCloseTo(wide(opened), 1);
+            }
           });
         }
       }
@@ -229,8 +254,8 @@ for (const [pointer, windows] of [
               expect(touching(m), folded ? "folded" : "open").toEqual([]);
               expect(Math.abs((m.strip!.x + m.strip!.r) / 2 - width / 2), "centred across").toBeLessThan(1);
               expect(Math.abs(m.strip!.y - m.tray!.b - (m.hand!.y - m.strip!.b)), "centred between the tray and your hand").toBeLessThan(1.5);
-              // A mouse keeps the question, which a finger gives up only for want of room.
-              expect(m.form, "its form").toBe(pointer === "a mouse" ? "question" : m.form === "bids" ? "bids" : "question");
+              // A mouse keeps the question, except in the last form, and a finger gives it up only for want of room.
+              expect(m.form, "its form").toBe(pointer === "a mouse" && !m.last ? "question" : m.form === "bids" ? "bids" : "question");
               if (m.text.question.length > 0) {
                 expect(within(m.text.question, 22, 36), `the question ${m.text.question}`).toBe(true);
               }
@@ -339,7 +364,9 @@ test.describe("a bid said out loud", () => {
       [1920, 950],
       [1366, 768],
       [2560, 1300],
+      [1366, 650],
       [1440, 790],
+      [1162, 584],
     ] as const) {
       await page.setViewportSize({ width, height });
       await expect.poll(async () => Math.round((await where()).unit * 1000) > 0 && (await where()).above > 0).toBe(true);
@@ -365,6 +392,9 @@ test.describe("round the players' panels", () => {
     [1920, 950],
     [1920, 1080],
     [2560, 1440],
+    [1280, 720],
+    [1366, 650],
+    [1162, 584],
   ] as const) {
     test.describe(`in a window of ${width} by ${height}`, () => {
       test.use({ viewport: { width, height } });
@@ -425,6 +455,8 @@ for (const [width, height, touch] of [
   [1366, 686, false],
   [1920, 950, false],
   [2560, 1300, false],
+  [1366, 650, false],
+  [1162, 584, false],
   [1366, 1024, true],
 ] as const) {
   test.describe(`a card's flight at ${width} by ${height} with ${touch ? "a finger" : "a mouse"}`, () => {
@@ -459,7 +491,7 @@ const everything = (page: Page) =>
 
 // A window resized into is drawn as one opened at that size, whichever table it had before.
 for (const [touch, windows] of [
-  [false, [[1920, 1080], [1280, 720], [1366, 686], [1024, 600], [2560, 1300], [1366, 768]]],
+  [false, [[1920, 1080], [1280, 720], [1366, 686], [1366, 685], [1024, 600], [1162, 584], [1161, 584], [2560, 1300], [1366, 650], [1366, 768], [1162, 700], [1200, 583], [1200, 610]]],
   [true, [[1366, 1024], [1180, 820], [1366, 1024], [844, 390], [1366, 1024], [1024, 1366]]],
 ] as [boolean, [number, number][]][]) {
   test.describe(`a window resized with ${touch ? "a finger" : "a mouse"}`, () => {
@@ -515,5 +547,352 @@ test.describe("the edge panels' tabs", () => {
     await page.setViewportSize({ width: 1920, height: 1080 });
     await page.waitForTimeout(300);
     await expect(panel, "a panel closed by the player stays closed where there is room").toBeHidden();
+  });
+});
+
+const lookApply = (page: Page, message: unknown) =>
+  page.evaluate((text) => (window as unknown as { look: { apply(text: string, animate: boolean): Promise<void> } }).look.apply(text, false), JSON.stringify(message));
+
+// The state of a shot with this many of your cards in hand, all of them playable, which the fixture with eight is
+// cut down to: the prompt holds the hand while it asks for a card.
+async function dealt(page: Page, shot: string, cards: number) {
+  const state = stateOf(shot);
+  state.snapshot.seats[0].hand = state.snapshot.seats[0].hand.slice(0, cards);
+  state.snapshot.seats[0].cards = cards;
+  state.prompt.hand = state.snapshot.seats[0].hand;
+  state.prompt.legal = state.prompt.hand.map((_: string, at: number) => at);
+  await lookApply(page, { type: "sync", seq: 0, ...state });
+  await expect(page.locator(".hand .hcard:not([hidden])")).toHaveCount(cards);
+  return state;
+}
+
+// A seat's bid said out loud, so that its bubble shows.
+async function said(page: Page, state: ReturnType<typeof stateOf>, seat: number): Promise<void> {
+  for (const [at, bet] of [null, 1].entries()) {
+    state.snapshot.seats[seat].bet = bet;
+    await lookApply(page, { type: "game", seq: at + 1, game: 1, event: { kind: "betPlaced", seat, bet: 1 }, snapshot: state.snapshot });
+  }
+  await expect(page.locator(".bubble:not([hidden])")).toHaveText(/bid/i);
+}
+
+// What could lie over a card, drawn above the hand.
+const COVERS: [string, string][] = [
+  ["a player's panel", ".seat:not([hidden])"],
+  ["a presence chip", ".seat .presence:not([hidden])"],
+  ["a bid's bubble", ".bubble:not([hidden]) .bubble-pill"],
+  ["the bid strip", ".bidstrip:not([hidden])"],
+  ["an edge panel", ".edge > .panel"],
+  ["a tab", ".edge-tab"],
+  ["the round panel", ".roundpanel"],
+  ["a corner button", ".corner-buttons .btn"],
+  ["the tray", ".trump-tray"],
+  ["a played card", ".trick .card"],
+  ["a rack", ".rack"],
+];
+
+// What covers the rank and suit of each card of your hand: a card's corner index ends 0.246 of its height down and
+// about 0.16 of its width across. Points are taken in the card's own coordinates, so a fanned card's are found
+// where it is drawn.
+async function coverOfIndexes(page: Page): Promise<string[]> {
+  return page.evaluate((covers) => {
+    const found: string[] = [];
+    const boxes = covers.flatMap(([what, selector]) =>
+      Array.from(document.querySelectorAll<HTMLElement>(selector))
+        .filter((node) => node.getClientRects().length > 0)
+        .map((node) => ({ what, box: node.getBoundingClientRect() })),
+    );
+    for (const card of Array.from(document.querySelectorAll<HTMLElement>(".hand .hcard:not([hidden])"))) {
+      for (const across of [0.03, 0.09, 0.15]) {
+        for (const down of [0.03, 0.12, 0.24]) {
+          const probe = document.createElement("div");
+          probe.style.cssText = `position:absolute;left:${across * 100}%;top:${down * 100}%;width:0;height:0;pointer-events:none`;
+          card.appendChild(probe);
+          const at = probe.getBoundingClientRect();
+          probe.remove();
+          const name = `${card.dataset.card} at ${across}, ${down}`;
+          for (const { what, box } of boxes) {
+            if (at.x > box.left + 0.5 && at.x < box.right - 0.5 && at.y > box.top + 0.5 && at.y < box.bottom - 0.5) {
+              found.push(`${name}: ${what}`);
+            }
+          }
+          const hit = document.elementFromPoint(at.x, at.y)?.closest(".hcard");
+          if (hit && hit !== card) {
+            found.push(`${name}: another card`);
+          }
+        }
+      }
+    }
+    return found;
+  }, COVERS);
+}
+
+// The windows under the desktop's least size, and that size itself, where the desktop's rules still place your panel.
+const COVER_WINDOWS: [number, number][] = [...UNDER, [1366, 686]];
+
+for (const [width, height] of COVER_WINDOWS) {
+  test.describe(`the rank and suit of your cards at ${width} by ${height}`, () => {
+    test.use({ viewport: { width, height } });
+
+    for (const cards of [1, 2, 3, 4, 5, 6, 7, 8]) {
+      test(`are covered by nothing, with ${cards} cards, a bid's bubble and a chip over them, and the folded tabs`, async ({ page }) => {
+        await open(page, "hand-8-cards", "en");
+        const state = await dealt(page, "hand-8-cards", cards);
+        expect(await coverOfIndexes(page), "as dealt").toEqual([]);
+        await fold(page);
+        expect(await coverOfIndexes(page), "folded").toEqual([]);
+        await page.evaluate(() => {
+          const chip = document.querySelector<HTMLElement>('.seat[data-seat="0"] .presence')!;
+          chip.textContent = "Away";
+          chip.dataset.state = "away";
+          chip.hidden = false;
+        });
+        expect(await coverOfIndexes(page), "with a chip").toEqual([]);
+        await said(page, state, 0);
+        expect(await coverOfIndexes(page), "with your bid said").toEqual([]);
+        // The bubble hangs from the top of your panel in the last form, and above it otherwise.
+        const where = await page.evaluate(() => ({ pill: document.querySelector(".bubble:not([hidden]) .bubble-pill")!.getBoundingClientRect().top, seat: document.querySelector('.seat[data-seat="0"]')!.getBoundingClientRect().top }));
+        if ((await measure(page)).last) {
+          expect(Math.abs(where.pill - where.seat), "hangs from the top of your panel").toBeLessThan(1.5);
+        } else {
+          expect(where.pill, "hangs above your panel").toBeLessThan(where.seat - 5);
+        }
+      });
+    }
+
+    for (const [players, shot] of SHOTS) {
+      test(`are covered by nothing, with ${players} players, folded or not, with your bid said`, async ({ page }) => {
+        await open(page, shot, "en");
+        expect(await coverOfIndexes(page), "as it is").toEqual([]);
+        await fold(page);
+        expect(await coverOfIndexes(page), "folded").toEqual([]);
+        await said(page, stateOf(shot), 0);
+        expect(await coverOfIndexes(page), "with your bid said").toEqual([]);
+      });
+    }
+
+    for (const shot of ["bidding", "table-bidding-8"]) {
+      test(`are covered by nothing under the bid strip, with ${shot}`, async ({ page }) => {
+        await open(page, shot, "en");
+        expect(await coverOfIndexes(page), "open").toEqual([]);
+        await fold(page);
+        expect(await coverOfIndexes(page), "folded").toEqual([]);
+      });
+    }
+  });
+}
+
+// Your outer cards run past the window's foot in the last form, and the browser scrolls a box to show what has the focus.
+for (const [width, height] of [
+  [1366, 650],
+  [1366, 600],
+  [1162, 584],
+] as const) {
+  test.describe(`the keyboard in your hand at ${width} by ${height}`, () => {
+    test.use({ viewport: { width, height } });
+
+    for (const shot of ["table-4-players", "table-6-players"]) {
+      test(`leaves the table where it stands, with ${shot}`, async ({ page }) => {
+        await open(page, shot, "en");
+        const state = stateOf(shot);
+        const hand = ["AC", "4H", "JD", "6H", "7H", "8H", "9H", "TH"];
+        state.snapshot.seats[0].hand = hand;
+        state.snapshot.seats[0].cards = hand.length;
+        state.prompt = { ...state.prompt, hand, legal: hand.map((_, at) => at) };
+        await lookApply(page, { type: "sync", seq: 0, ...state });
+        await expect(page.locator(".hand .hcard:not([hidden])")).toHaveCount(hand.length);
+        expect((await measure(page)).last, "the last form").toBe(true);
+        const foot = await page.locator(".hand .hcard:not([hidden])").evaluateAll((cards) => Math.max(...cards.map((card) => card.getBoundingClientRect().bottom)));
+        expect(foot, "the cards run past the window's foot").toBeGreaterThan(height + 1);
+
+        const top = () => page.locator(".roundpanel").evaluate((panel) => panel.getBoundingClientRect().top);
+        const before = await top();
+        const onCard = () => page.evaluate(() => document.activeElement?.closest(".hcard") !== null && document.activeElement !== document.body);
+        for (let press = 0; press < 25 && !(await onCard()); press++) {
+          await page.keyboard.press("Tab");
+        }
+        expect(await onCard(), "Tab reaches your hand").toBe(true);
+        expect(await top(), "the round panel stays where it was").toBeCloseTo(before, 1);
+        expect(await page.locator(".view").evaluate((view) => view.scrollTop)).toBe(0);
+      });
+    }
+  });
+}
+
+// The countdown stands on your panel while you bid, and what the panel says then is still to be read.
+for (const [width, height] of [
+  [1366, 686],
+  [1366, 650],
+  [1162, 584],
+] as const) {
+  for (const language of ["en", "ro"]) {
+    test(`the countdown on your panel leaves what it says to be read while you bid, at ${width} by ${height} in ${language}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await open(page, "bidding", language);
+      const found = await page.evaluate(() => {
+        const seat = document.querySelector('.seat[data-seat="0"]')!;
+        const chip = seat.querySelector<HTMLElement>(".presence")!;
+        chip.textContent = "0:12";
+        chip.hidden = false;
+        const pill = seat.querySelector(".pill")!;
+        const words = document.createRange();
+        words.selectNodeContents(pill);
+        const [text, over] = [words.getBoundingClientRect(), chip.getBoundingClientRect()];
+        // An empty inline block stands on the line the letters stand on.
+        const probe = document.createElement("span");
+        probe.style.cssText = "display:inline-block;width:0;height:0";
+        pill.append(probe);
+        const baseline = probe.getBoundingClientRect().bottom;
+        probe.remove();
+        return { says: pill.textContent, covered: over.left < text.right && over.right > text.left && over.top < baseline && over.bottom > text.top, foot: over.bottom };
+      });
+      expect(found.says).toMatch(/^(Bidding|Licitează)/);
+      expect(found.covered, `"${found.says}" is covered`).toBe(false);
+      expect(found.foot, "the chip is inside the window").toBeLessThanOrEqual(height);
+    });
+  }
+}
+
+// In the last form your panel lies over your cards and lets the pointer through to them, where a click on a card's
+// foot picks or plays that card. Under the desktop's rules the panel keeps its clicks.
+for (const [width, height] of [
+  [1366, 600],
+  [1200, 610],
+  [1162, 584],
+] as const) {
+  test.describe(`a click through your panel at ${width} by ${height}`, () => {
+    test.use({ viewport: { width, height } });
+
+    for (const cards of [1, 4, 8]) {
+      test(`reaches the card under it, with ${cards} cards`, async ({ page }) => {
+        await open(page, "hand-8-cards", "en");
+        await dealt(page, "hand-8-cards", cards);
+        expect((await measure(page)).last, "the last form").toBe(true);
+        await expect(page.locator('.seat[data-seat="0"]')).toHaveCSS("pointer-events", "none");
+        // The foot of each card that has some under your panel, at its left where the next card does not cover it.
+        const spots = await page.evaluate(() => {
+          const panel = document.querySelector('.seat[data-seat="0"]')!.getBoundingClientRect();
+          return Array.from(document.querySelectorAll<HTMLElement>(".hand .hcard:not([hidden])"), (card) => {
+            const probe = document.createElement("div");
+            probe.style.cssText = "position:absolute;left:18%;top:60%;width:0;height:0;pointer-events:none";
+            card.appendChild(probe);
+            const at = probe.getBoundingClientRect();
+            probe.remove();
+            return { card: card.dataset.card!, x: at.x, y: at.y, under: at.x > panel.left + 2 && at.x < panel.right - 2 && at.y > panel.top + 2 && at.y < panel.bottom - 2 && at.y < window.innerHeight };
+          }).filter((spot) => spot.under);
+        });
+        expect(spots.length, "some card has its foot under your panel").toBeGreaterThan(0);
+        for (const spot of spots) {
+          await page.mouse.move(spot.x, spot.y);
+          const hit = await page.evaluate(([x, y]) => (document.elementFromPoint(x, y)?.closest(".hcard") as HTMLElement | null)?.dataset.card ?? null, [spot.x, spot.y]);
+          expect(hit, `the foot of ${spot.card}`).toBe(spot.card);
+          expect(await page.locator(`.hand [data-card="${spot.card}"]`).evaluate((node) => node.matches(":hover")), `${spot.card} is under the pointer`).toBe(true);
+        }
+      });
+    }
+  });
+}
+
+// Full screen, which the menu bar offers a mouse in a window just under the desktop's least size, in gold, left of
+// Exit; nowhere else in the bar.
+const FULL_SCREEN: [number, number, boolean, boolean][] = [
+  [1366, 685, false, true],
+  [1280, 720, false, true],
+  [1200, 610, false, true],
+  [1162, 584, false, true],
+  [1366, 686, false, false],
+  [1920, 1080, false, false],
+  [1161, 584, false, false],
+  [1024, 600, false, false],
+  [1366, 1024, true, false],
+  [1180, 820, true, false],
+];
+
+for (const [width, height, touch, shown] of FULL_SCREEN) {
+  test.describe(`the Full screen button at ${width} by ${height} with ${touch ? "a finger" : "a mouse"}`, () => {
+    test.use({ viewport: { width, height }, hasTouch: touch, isMobile: touch });
+
+    test(shown ? "stands in gold left of Exit, with the bar's other items as they are" : "is not there, and Exit stands at the bar's far side", async ({ page }) => {
+      await page.goto("/look.html?shot=table-4-players&lang=en");
+      await page.waitForSelector("body[data-ready]");
+      const button = page.locator(".menu-full");
+      if (!shown) {
+        await expect(button).toBeHidden();
+        if (!touch || width >= 1366) {
+          const exit = await page.locator(".menu-item.far").boundingBox();
+          expect(exit!.x + exit!.width, "Exit at the far side").toBeCloseTo(width - 16, 0);
+        }
+        return;
+      }
+      await expect(button).toBeVisible();
+      await expect(button).toHaveText("Full screen");
+      expect(await button.locator("svg").count()).toBe(1);
+      const where = await page.evaluate(() => {
+        const full = document.querySelector(".menu-full")!;
+        const exit = document.querySelector(".menu-item.far")!;
+        const rules = document.querySelector('.menu-item[data-menu="rules"]')!;
+        return { full: full.getBoundingClientRect().toJSON(), exit: exit.getBoundingClientRect().toJSON(), rules: rules.getBoundingClientRect().toJSON(), next: full.nextElementSibling === exit, style: getComputedStyle(full) };
+      });
+      expect(where.next, "Exit follows it in the tab order").toBe(true);
+      expect(where.full.right, "left of Exit").toBeLessThanOrEqual(where.exit.left);
+      expect(where.exit.right, "Exit at the far side").toBeCloseTo(width - 16, 0);
+      expect(where.full.left, "right of Rules").toBeGreaterThanOrEqual(where.rules.right);
+      expect(where.full.height, "as high as the other items").toBeCloseTo(where.exit.height, 0);
+      const look = await button.evaluate((node) => {
+        const probe = document.createElement("span");
+        probe.style.color = "var(--bubble-text)";
+        document.body.appendChild(probe);
+        const dark = getComputedStyle(probe).color;
+        probe.remove();
+        return { background: getComputedStyle(node).backgroundImage, color: getComputedStyle(node).color, dark };
+      });
+      // The app's gold, bright above and plain below, with the bubbles' dark text on it.
+      expect(look.background).toContain("rgb(242, 211, 140)");
+      expect(look.background).toContain("rgb(201, 164, 92)");
+      expect(look.color).toBe(look.dark);
+    });
+  });
+}
+
+test.describe("the Full screen button as the window changes", () => {
+  test.use({ viewport: { width: 1920, height: 1080 } });
+
+  test("comes and goes with the windows just under the desktop's least size, across both lines", async ({ page }) => {
+    await page.goto("/look.html?shot=table-4-players&lang=en");
+    await page.waitForSelector("body[data-ready]");
+    const button = page.locator(".menu-full");
+    await expect(button).toBeHidden();
+    for (const [width, height, shown] of [
+      [1280, 720, true],
+      [1366, 686, false],
+      [1366, 685, true],
+      [1024, 600, false],
+      [1162, 584, true],
+      [1161, 584, false],
+      [1162, 700, true],
+      [1920, 1080, false],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      if (shown) {
+        await expect(button, `${width} by ${height}`).toBeVisible();
+      } else {
+        await expect(button, `${width} by ${height}`).toBeHidden();
+      }
+    }
+  });
+
+  test("leaves the keyboard on the table when it is pressed with a mouse", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto("/look.html?shot=table-4-players&lang=en");
+    await page.waitForSelector("body[data-ready]");
+    const card = page.locator(".hand .hcard[tabindex='0']");
+    await card.focus();
+    await expect(card).toBeFocused();
+    const box = (await page.locator(".menu-full").boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await expect(card, "the press leaves the keyboard on the table").toBeFocused();
+    // Released elsewhere, which is no click on the button.
+    await page.mouse.move(box.x + box.width / 2, 300);
+    await page.mouse.up();
   });
 });

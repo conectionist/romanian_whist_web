@@ -4,6 +4,7 @@ import { t } from "../i18n/t";
 import { canExit } from "../play/sheets";
 import type { MenuShortcut } from "../play/keys";
 import type { StoreState } from "../play/store";
+import { mouseFullscreenButton, refreshFullscreenButtons } from "../table/fullscreen";
 
 // The menu bar, drawn as the desktop's src/ui/MenuBar.cpp, 46 pixels high in screen pixels and never
 // scaled with the table, with src/ui/WindowMenus.cpp's items but Exit for Quit: here it pauses or
@@ -47,6 +48,8 @@ function itemFor(name: keyof MenuState, label: string, picture: IconName, action
 export class MenuBar {
   readonly element: HTMLElement;
   private readonly items: Item[];
+  // Whether the window is just under the line, where the bar offers Full screen to a mouse.
+  private under = false;
 
   constructor(actions: MenuActions) {
     const newGame = itemFor("newGame", t("WindowMenus", "New Game"), "new-game", "new-game", "Alt+N");
@@ -58,8 +61,26 @@ export class MenuBar {
     settings.node.addEventListener("click", () => actions.settings());
     rules.node.addEventListener("click", () => actions.rules());
     exit.node.addEventListener("click", () => actions.exit());
+    // A mouse press leaves the keyboard where it was, on the table, as the edge tabs do.
+    const fullscreen = mouseFullscreenButton("menu-item menu-full", () => this.under);
+    fullscreen.prepend(icon("fullscreen"));
+    fullscreen.addEventListener("mousedown", (event) => event.preventDefault());
     this.items = [newGame, settings, rules, exit];
-    this.element = el("nav", { class: "menu-band", attrs: { "aria-label": t("MainWindow", "Romanian Whist") } }, ...this.items.map((item) => item.node));
+    this.element = el(
+      "nav",
+      { class: "menu-band", attrs: { "aria-label": t("MainWindow", "Romanian Whist") } },
+      newGame.node,
+      settings.node,
+      rules.node,
+      fullscreen,
+      exit.node,
+    );
+  }
+
+  // Tells the bar whether the window is just under the line, which shows or hides its Full screen button.
+  setUnder(under: boolean): void {
+    this.under = under;
+    refreshFullscreenButtons();
   }
 
   // The item's own click, for its shortcut: nothing for one that is greyed.

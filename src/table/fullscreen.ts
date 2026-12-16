@@ -3,8 +3,9 @@ import { t } from "../i18n/t";
 import { DISMISSED_KEY } from "../storage/keys";
 import { touched } from "./pointer";
 
-// Full screen on a touch screen, which takes the browser's bars away and holds the phone sideways where the
-// browser allows. A button is offered only where it can do something.
+// Full screen, which takes the browser's bars away: on a touch screen, which it holds sideways where the browser
+// allows, and for a mouse in a window just under the table's least, which then has more room. A button is offered
+// only where it can do something.
 
 export interface FullscreenFacts {
   // The pointer is coarse: a touch screen.
@@ -21,12 +22,16 @@ export function fullscreenOffered(facts: FullscreenFacts): boolean {
   return fullscreenActionFor(facts, false) === "enter";
 }
 
-// What a full-screen button does now: asks for full screen, or, where it can, leaves it while the page is in it. Nothing
-// where there is nothing to do: not a touch screen, no full screen in the browser, or a page from the home screen.
+// What a full-screen button does now: asks for full screen, or, where it can, leaves it while the web app is in it.
+// Nothing where there is nothing to do: not the pointer the button is for, no full screen in the browser, or the web
+// app opened from the home screen.
 export type FullscreenAction = "enter" | "exit" | null;
 
-export function fullscreenActionFor(facts: FullscreenFacts, canExit: boolean): FullscreenAction {
-  if (!facts.coarse || !facts.enabled) {
+// Whose a button is: a finger's, which stands where the table is drawn small, or a mouse's, in the menu bar.
+export type FullscreenFor = "finger" | "mouse";
+
+export function fullscreenActionFor(facts: FullscreenFacts, canExit: boolean, whose: FullscreenFor = "finger"): FullscreenAction {
+  if (facts.coarse !== (whose === "finger") || !facts.enabled) {
     return null;
   }
   // A page in full screen is in it, whatever display-mode a browser reports then; installed counts only for a page that is not.
@@ -59,13 +64,16 @@ export function smallNoticeFor(facts: FullscreenFacts, shrunk: boolean, dismisse
   return facts.enabled ? "fullscreen" : "home-screen";
 }
 
-// Asks for the whole screen and then for the phone to be held sideways. Either may be refused, which is the
-// browser's to do and nothing to report.
-export async function enterFullscreen(): Promise<void> {
+// Asks for the whole screen and then, where `turn`, for the phone to be held sideways. Either may be refused, which
+// is the browser's to do and nothing to report.
+export async function enterFullscreen(turn = true): Promise<void> {
   try {
     await document.documentElement.requestFullscreen();
   } catch {
     // The browser said no.
+  }
+  if (!turn) {
+    return;
   }
   try {
     await (screen.orientation as unknown as { lock(orientation: string): Promise<void> }).lock("landscape");
@@ -88,15 +96,16 @@ export async function exitFullscreen(): Promise<void> {
   }
 }
 
-// The full-screen buttons there are, each with whether it may also leave full screen.
-const buttons = new Map<HTMLButtonElement, { label: HTMLElement; canExit: boolean }>();
+// The full-screen buttons there are: whether each may also leave full screen, whose it is, and whether it stands
+// where it is wanted at all.
+const buttons = new Map<HTMLButtonElement, { label: HTMLElement; canExit: boolean; whose: FullscreenFor; wanted: () => boolean }>();
 
 // Every full-screen button shows, says what it does and hides itself by what the browser says now.
 export function refreshFullscreenButtons(): void {
   const facts = fullscreenFacts();
-  for (const [button, { label, canExit }] of buttons) {
-    const action = fullscreenActionFor(facts, canExit);
-    button.hidden = action === null;
+  for (const [button, { label, canExit, whose, wanted }] of buttons) {
+    const action = fullscreenActionFor(facts, canExit, whose);
+    button.hidden = action === null || !wanted();
     if (action !== null) {
       button.dataset.fullscreen = action;
       label.textContent = action === "exit" ? t("fullscreen", "Exit full screen") : t("fullscreen", "Full screen");
@@ -104,15 +113,25 @@ export function refreshFullscreenButtons(): void {
   }
 }
 
-// A button that asks for full screen, hidden where it cannot be had, and, where `canExit`, that leaves it while the page
-// is in it. `className` styles it where it stands.
-export function fullscreenButton(className: string, canExit = false): HTMLButtonElement {
+function makeButton(className: string, canExit: boolean, whose: FullscreenFor, wanted: () => boolean): HTMLButtonElement {
   const label = el("span", { class: "fullscreen-label" });
   const button = el("button", { class: className, attrs: { type: "button" }, data: { action: "fullscreen" } }, label);
-  button.addEventListener("click", () => void (button.dataset.fullscreen === "exit" ? exitFullscreen() : enterFullscreen()));
-  buttons.set(button, { label, canExit });
+  button.addEventListener("click", () => void (button.dataset.fullscreen === "exit" ? exitFullscreen() : enterFullscreen(whose === "finger")));
+  buttons.set(button, { label, canExit, whose, wanted });
   refreshFullscreenButtons();
   return button;
+}
+
+// A button that asks for full screen, hidden where it cannot be had, and, where `canExit`, that leaves it while the web
+// app is in it. `className` styles it where it stands.
+export function fullscreenButton(className: string, canExit = false): HTMLButtonElement {
+  return makeButton(className, canExit, "finger", () => true);
+}
+
+// A mouse's button, which is shown only while `wanted` says so: its caller calls refreshFullscreenButtons() when that
+// changes. It cannot leave full screen, which the browser's own keys do.
+export function mouseFullscreenButton(className: string, wanted: () => boolean): HTMLButtonElement {
+  return makeButton(className, false, "mouse", wanted);
 }
 
 // Told when the page enters or leaves full screen, or the pointer changes, so that what depends on it is drawn

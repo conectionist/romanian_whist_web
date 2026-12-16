@@ -122,9 +122,9 @@ test.describe("the table's keys", () => {
           return null;
         }
         // Shown as the page shows a focused control of its kind: a bid is picked, a menu item has its
-        // hover fill, and any other has an outline.
+        // hover fill, and any other has an outline, which the gold Full screen item has as well as its fill.
         const style = getComputedStyle(node);
-        const kind = node.matches(".opt") ? "opt" : node.matches(".btn") ? "btn" : node.matches(".menu-item") ? "menu-item" : node.className;
+        const kind = node.matches(".opt") ? "opt" : node.matches(".btn") ? "btn" : node.matches(".menu-full") ? "full" : node.matches(".menu-item") ? "menu-item" : node.className;
         const lit = kind === "opt" ? node.classList.contains("selected") : kind === "menu-item" ? style.backgroundColor !== "rgba(0, 0, 0, 0)" : style.outlineStyle !== "none";
         return `${kind}:${lit}`;
       });
@@ -135,6 +135,8 @@ test.describe("the table's keys", () => {
     expect(seen.length).toBeGreaterThan(8);
     expect(seen.filter((one) => one.endsWith(":false"))).toEqual([]);
     expect(seen.some((one) => one.startsWith("menu-item"))).toBe(true);
+    // The window of this test is just under the desktop's least, which has the Full screen item in the bar.
+    expect(seen.some((one) => one === "full:true")).toBe(true);
     expect(seen.some((one) => one.startsWith("opt"))).toBe(true);
     expect(seen.some((one) => one.startsWith("btn"))).toBe(true);
   });

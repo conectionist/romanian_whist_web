@@ -786,6 +786,13 @@ select.field option {
   top: -10px;
 }
 
+/* Your slim panel lies over your cards in the last form, and a chip over its top edge would cover their ranks: it
+   stands over the bottom edge, as low as leaves "Bidding…" to be read and the chip inside the window. */
+.view[data-fit="laid"] .seat.slim.through .presence {
+  top: auto;
+  bottom: -8px;
+}
+
 .seat .presence[data-state="away"] {
   border-color: var(--warn);
   color: var(--warn);

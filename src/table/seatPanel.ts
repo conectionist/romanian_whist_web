@@ -89,14 +89,16 @@ export function nameLineFor(seat: SeatView, active: boolean): NameLine {
   return { marker: active ? "▸" : "", name: seat.name };
 }
 
-// How a panel is drawn: the desktop's plaque, its slim form where the table is laid out in a small window, an
-// opponent's flat plate on the scaled table, or your own one-line plate there.
-export type Look = "plaque" | "slim" | "plate" | "mine";
+// How a panel is drawn: the desktop's plaque, its slim form where the table is laid out in a small window, your own card
+// as one row there where the slim one would hide too much of your hand, an opponent's flat plate on the scaled table, or
+// your own one-line plate there.
+export type Look = "plaque" | "slim" | "row" | "plate" | "mine";
 
 // The ring round a panel, in the panel's own units: the panel's size and a rounding 1.5 past its corner.
 const RING: Record<Look, { w: number; h: number }> = {
   plaque: { w: 259, h: 118 },
   slim: { w: 227, h: 86 },
+  row: { w: 259, h: 46 },
   plate: { w: 128, h: 54 },
   mine: { w: 184, h: 38 },
 };
@@ -106,9 +108,9 @@ export function panelScale(look: Look, panel: Rect): number {
   return panel.w / RING[look].w;
 }
 
-// A plate has room for one short line of text, which the plaque and its slim form have no need to cut.
+// A plate and the row have room for one short line of text, which the plaque and its slim form have no need to cut.
 function compactLook(look: Look): boolean {
-  return look === "plate" || look === "mine";
+  return look === "plate" || look === "mine" || look === "row";
 }
 
 // A seat's name panel: its portrait, its name and its Taken/Bid pill.
@@ -117,12 +119,15 @@ export class SeatPanel {
   private readonly picture: HTMLImageElement;
   private readonly marker: HTMLElement;
   private readonly name: HTMLElement;
+  private readonly who: HTMLElement;
   private readonly pill: HTMLElement;
   private readonly chip: HTMLElement;
   private readonly ring: SVGRectElement;
   private readonly ringBox: SVGSVGElement;
   private readonly badge: HTMLElement;
   private look: Look = "plaque";
+  // What was last drawn, to draw again when a new look changes what the panel says.
+  private drawn: { seat: SeatView; active: boolean; biddingOpen: boolean; human: boolean } | null = null;
   private presence: SeatView["presence"] = null;
   private gender: SeatView["gender"] = "male";
   private counting = false;
@@ -134,19 +139,20 @@ export class SeatPanel {
     this.pill = el("div", { class: "pill" });
     this.chip = el("span", { class: "presence" });
     this.chip.hidden = true;
+    this.who = el("div", { class: "who" }, el("div", { class: "name" }, this.marker, this.name), this.pill);
     this.ring = svg("rect", { attrs: { x: "-1.5", y: "-1.5", width: "262", height: "121", rx: "10.5", pathLength: "100", "stroke-dasharray": "100" } });
     const ring = svg("svg", { class: "ring", attrs: { viewBox: "0 0 259 118", "aria-hidden": "true" } }, this.ring);
     ring.style.display = "none";
     this.ringBox = ring;
-    // A flat plate is too small for the presence chip: a computer player that holds the seat is a badge on the
-    // portrait, and three dots show whose turn it is.
+    // A flat plate and the row are too small for the presence chip: a computer player that holds the seat is a badge on
+    // the portrait, and three dots show whose turn it is on a plate.
     this.badge = el("span", { class: "badge", attrs: { "aria-hidden": "true" } }, icon("chip"));
     this.badge.hidden = true;
     this.element = el(
       "div",
       { class: "panel seat", attrs: { role: "group" } },
       el("div", { class: "portrait" }, this.picture),
-      el("div", { class: "who" }, el("div", { class: "name" }, this.marker, this.name), this.pill),
+      this.who,
       this.badge,
       el("span", { class: "turn-dots", attrs: { "aria-hidden": "true" } }, el("i"), el("i"), el("i")),
       this.chip,
@@ -170,6 +176,12 @@ export class SeatPanel {
   // Draws the seat at its panel. Yours is under the others, and over your hand.
   update(seat: SeatView, panel: Rect, state: { active: boolean; biddingOpen: boolean; human: boolean; look?: Look }): void {
     this.place(panel, state.look ?? "plaque", state.human);
+    this.fill(seat, state);
+  }
+
+  // What the panel says, in the words its look has room for.
+  private fill(seat: SeatView, state: { active: boolean; biddingOpen: boolean; human: boolean }): void {
+    this.drawn = { seat, active: state.active, biddingOpen: state.biddingOpen, human: state.human };
     const compact = compactLook(this.look);
 
     const line = nameLineFor(seat, state.active);
@@ -183,7 +195,7 @@ export class SeatPanel {
     const pill = pillFor(seat, state.active, state.biddingOpen);
     this.presence = seat.presence;
     this.gender = seat.gender;
-    // A plate has room for one short line: a person who is away takes the pill's place, as a sign.
+    // A plate and the row have room for one short line: a person who is away takes the pill's place, as a sign.
     const away = compact && seat.presence === "away";
     if (away) {
       if (this.pill.querySelector("svg") === null) {
@@ -205,20 +217,34 @@ export class SeatPanel {
     this.element.hidden = false;
   }
 
-  // Draws the panel as a plaque, a slim plaque, a plate or your own plate: the look decides its size, and the
+  // Draws the panel as a plaque, a slim plaque, the row, a plate or your own plate: the look decides its size, and the
   // ring round it follows.
   private setLook(look: Look): void {
     if (look === this.look) {
       return;
     }
+    const wasCompact = compactLook(this.look);
     this.look = look;
+    // On the row the seconds of a countdown stand in the line, between the name and the pill: a chip over an edge would
+    // cover a card of your hand or the words.
+    if (look === "row") {
+      this.who.insertBefore(this.chip, this.pill);
+    } else if (this.chip.parentElement === this.who) {
+      this.element.insertBefore(this.chip, this.ringBox);
+    }
     this.element.classList.toggle("slim", look === "slim");
+    this.element.classList.toggle("row", look === "row");
     this.element.classList.toggle("plate", look === "plate");
     this.element.classList.toggle("mine", look === "mine");
     const box = RING[look];
     this.ringBox.setAttribute("viewBox", `0 0 ${box.w} ${box.h}`);
+    // The row is so flat that its ring, kept in proportion, would stand in from the sides of the card.
+    setAttr(this.ringBox, "preserveAspectRatio", look === "row" ? "none" : null);
     this.ring.setAttribute("width", String(box.w + 3));
     this.ring.setAttribute("height", String(box.h + 3));
+    if (this.drawn !== null && wasCompact !== compactLook(look)) {
+      this.fill(this.drawn.seat, this.drawn);
+    }
   }
 
   // Lets a click or the pointer through to what lies under the panel: nothing on it needs either.

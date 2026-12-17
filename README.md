@@ -371,16 +371,22 @@ the fonts are not asked for again.
   Under a mouse the table is laid out in a window just under that size too, down to 0.85 of it both ways, 1162 by
   584. Where the desktop's rules fit nothing there, the solver takes a last form: every text at its least size,
   your cards 115 tall and allowed to run past the window's foot, and your panel lying over them, under their ranks
-  and suits, so that a click on it plays the card under it. If the bid strip then has no room for its question it
+  and suits, so that a click on it plays the card under it. At least half of each of your cards stays in view: your slim
+  panel is lowered where there is room for that, and where there is not it becomes one row, the portrait, the name and the
+  taken and bid on a line at the window's foot, 259 by 46 units drawn at the least size of a name. The seconds of your turn's
+  end stand in that row, between the name and the pill, and a bid said out loud stands on its foot. A watched game has
+  no hand and never has the row. If the bid strip then has no room for its question it
   drops it. Such a window offers Full screen in the menu bar, left of Exit, while the browser has it and the web
   app is not in it. In a smaller window the table is the compact one, below, or is drawn whole at one scale.
   The unit tests compare the port with the desktop's own answers, in `tests/unit/fixtures/desktopLayouts.json`,
   which `tools/desktop_layouts.cpp` makes: its first lines say how to build and run it. The last form is compared
-  with the same rules written apart in `tools/last_form.py`, whose answers are in `tests/unit/fixtures/lastForm.json`.
+  with the same rules written apart in `tools/last_form.py`, whose answers are in `tests/unit/fixtures/lastForm.json`,
+  with a column for whether your card is the row.
 - **Compact table.** Tablets and narrow windows: a window of at least 950 by 600 that is not upright and is too small
   for the table above, under a mouse or a finger. The same solver lays it out, with every player's card slim, the text
   at its least sizes and no menu bar. In the room that is left, and at no cost to the table, the side players' cards
-  grow, up to names of 28 pixels, and your card moves down, until it is clear of your hand. Three 48 pixel buttons at
+  grow, up to names of 28 pixels, and your card moves down, until it is clear of your hand, or becomes the last form's row
+  where it would still hide more than half of any of your cards. Three 48 pixel buttons at
   the top left, for pause or the menu, Round history and Last trick, stand in for the bar, and the main menu has
   Settings and Rules at its foot, with Full screen under a finger. The round panel is on one line from 1150 wide, and
   on two below. A closed edge panel is only its tab at the window's edge. A panel opens by itself where it covers

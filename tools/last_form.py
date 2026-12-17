@@ -11,9 +11,10 @@ fixtures again: copying the web app's own answers into them would check nothing.
 
 A row is [players, window width, window height, long names, watched, kind, the table's scale, scores open and trick
 panel shown, the table centre's y, your card's y], and for the compact table, the size of the side players' names and of
-yours, in pixels. The kind is D where the desktop's rules fit, U or B for the last
-form with and without the bid strip's question, W for a watched game's last form, C or N for the compact table with and
-without the question, and X where nothing fits.
+yours, in pixels, then 1 where your card is the one-row card and 0 where it is the slim one. The kind is D where the
+desktop's rules fit, U or B for the last form with and without the bid strip's question, W for a watched game's last
+form, C or N for the compact table with and without the question, and X where nothing fits. The last form's rows end with
+the same 1 or 0.
 
 It needs only Python, and takes well under a minute. The files it writes are committed.
 """
@@ -65,6 +66,13 @@ SQUARE_GAP = 6.0
 NAME_BIGGEST = 28.0
 NAME_STEP = 0.5
 DOWN_STEP = 2.0
+# In the last form and the compact one at least half of each of your cards shows: your card starts this many card heights
+# down your hand at the least, a little more than half for the outer cards stand lower. Where it cannot be lowered so
+# far it is the one-row card, in the units of its own and at the least size of the names, 22 pixels of 25, 8 pixels up
+# from the window's foot.
+HALF = 0.55
+ROW = (259.0, 46.0)
+ROW_SCALE = 22 / 25
 # The other players' corners, from the one after you clockwise, for two players and up.
 CORNERS = [
     [(628, -140)],
@@ -88,8 +96,9 @@ FAR = 1e6
 
 # What a layout is made by. `forms` are tried in turn: whether the top card is slim, whether yours is, and whether the
 # corner buttons are icons. `cover` is how far down your hand your card starts, in card heights. The compact table is
-# the last form with the side cards slim, three square buttons, and edge panels that close to their tabs.
-Rules = namedtuple('Rules', 'forms squeezes least cover low compact')
+# the last form with the side cards slim, three square buttons, and edge panels that close to their tabs. `half` says
+# whether at least half of each of your cards must show.
+Rules = namedtuple('Rules', 'forms squeezes least cover low compact half')
 
 
 def desktop_forms(seats):
@@ -98,8 +107,8 @@ def desktop_forms(seats):
     return [(0, 0, 0), (1, 0, 0), (1, 0, 1)]
 
 
-DESKTOP = Rules(desktop_forms, (1, 0.8, 0.6, 0.4, 0.2, 0), 0.40, 0.75, False, False)
-LAST = Rules(lambda seats: [(1, 1, 1)], (0,), 0.35, 0.30, True, False)
+DESKTOP = Rules(desktop_forms, (1, 0.8, 0.6, 0.4, 0.2, 0), 0.40, 0.75, False, False, False)
+LAST = Rules(lambda seats: [(1, 1, 1)], (0,), 0.35, 0.30, True, False, True)
 COMPACT = LAST._replace(compact=True)
 
 Table = namedtuple('Table', 'seats watched rules')
@@ -406,7 +415,11 @@ def solve(table, view, sizes):
                 chosen = found
         if chosen:
             chosen = opened(table, view, sizes, chosen, cap, arranged)
-            return eased(table, chosen, arranged) if rules.compact else chosen
+            if rules.compact:
+                chosen = eased(table, chosen, arranged)
+            elif rules.half:
+                chosen = lowered(table, view, chosen)
+            return ruled(table, view, chosen) if rules.half else chosen
     return None
 
 
@@ -456,6 +469,35 @@ def eased(table, p, arranged):
     return first(({'top': size, 'you': max(size, 22 / 25)} for size in both), now)
 
 
+def lowered(table, view, p):
+    """The plain last form's card on your hand, as low as fits, from just under your hand upward 2 pixels at a time, and no
+    higher than leaves half of each of your cards showing. Only your card is moved, and everything is checked again with it
+    there, so the table, the other cards and the edge panels stay where they were."""
+    if table.watched:
+        return p
+    under = (FAN[3] - FAN[1] - table.rules.cover * HAND_CARD) * p['scales']['hand'] + GAP
+    least = (HALF - table.rules.cover) * HAND_CARD * p['scales']['hand']
+    while under >= least - 1e-9:
+        left, top, right, foot = p['cards'][0]
+        q = {**p, 'cards': [(left, top + under, right, foot + under), *p['cards'][1:]]}
+        if check(view, q) and (p['open'][0] == '0' or q['scores fit']) and (p['open'][1] == '0' or q['trick fits']):
+            return {**q, 'open': p['open']}
+        under -= DOWN_STEP
+    return p
+
+
+def ruled(table, view, p):
+    """Your card where at least half of each of your cards shows: the slim one if it starts HALF a card down your hand or
+    more, else the one-row card at the window's foot, 8 pixels in. Nothing else moves."""
+    if table.watched:
+        return p
+    if p['cards'][0][1] - p['fan'][1] >= HALF * HAND_CARD * p['scales']['hand'] - 1e-6:
+        return p
+    w, h = ROW[0] * ROW_SCALE, ROW[1] * ROW_SCALE
+    row = rect(view[0] / 2 - w / 2, view[1] - INSET - h, w, h)
+    return {**p, 'cards': [row, *p['cards'][1:]], 'row': True}
+
+
 def answer(seats, view, wide, watched):
     sizes = sizes_for(seats, wide)
     attempts = [('D', DESKTOP, sizes)]
@@ -466,7 +508,7 @@ def answer(seats, view, wide, watched):
     for kind, rules, with_sizes in attempts:
         p = solve(Table(seats, watched, rules), view, with_sizes)
         if p:
-            return [kind, round(p['board'], 6), p['open'], round(p['centre'][1], 3), round(p['cards'][0][1], 3)]
+            return [kind, round(p['board'], 6), p['open'], round(p['centre'][1], 3), round(p['cards'][0][1], 3), int(p.get('row', False))]
     return ['X']
 
 
@@ -480,7 +522,7 @@ def compact_answer(seats, view, wide, watched):
         p = solve(Table(seats, watched, COMPACT), view, with_sizes)
         if p:
             sizes_of = [round(p['scales'][card] * 25, 3) for card in ('seat', 'you')]
-            return [kind, round(p['board'], 6), p['open'], round(p['centre'][1], 3), round(p['cards'][0][1], 3), *sizes_of]
+            return [kind, round(p['board'], 6), p['open'], round(p['centre'][1], 3), round(p['cards'][0][1], 3), *sizes_of, int(p.get('row', False))]
     return ['X']
 
 

@@ -44,6 +44,67 @@
   height: 68px;
 }
 
+/* Your card as one row, 259 by 46, where the slim form would hide too much of your hand: the portrait, the name and the
+   taken and bid on one line. The seconds of your turn's last 15 stand in that line, between the name and the pill. */
+.seat.row {
+  width: 259px;
+  height: 46px;
+  gap: 8px;
+  padding: 3px 10px 3px 4px;
+}
+
+.seat.row .portrait {
+  width: 33px;
+  height: 38px;
+  border-radius: 5px;
+}
+
+.seat.row .who {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+
+.seat.row .name {
+  flex: 1 1 auto;
+  min-width: 0;
+  line-height: 1.1;
+}
+
+.seat.row .pill {
+  flex: none;
+  max-width: none;
+  padding: 0 10px;
+  line-height: 24px;
+}
+
+.seat.row .presence {
+  position: static;
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: var(--f-head);
+  line-height: 24px;
+  white-space: nowrap;
+}
+
+.seat.row .presence:not([data-state="timer"]) {
+  display: none;
+}
+
+.seat.row .badge {
+  left: 22px;
+  top: 22px;
+  width: 18px;
+  height: 18px;
+}
+
+.seat.row .badge svg {
+  width: 12px;
+  height: 12px;
+}
+
 /* Your card in the last form of a laid-out table lies over your cards, and a click on it plays the card under it. */
 .seat.through {
   pointer-events: none;

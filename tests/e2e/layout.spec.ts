@@ -174,14 +174,14 @@ test("a panel that a drag closed for want of room opens again once the window ha
   await expect(tab(page, "left")).toHaveAttribute("aria-expanded", "false");
 });
 
-// In a window just under the desktop's least size, where your panel lies over your cards, a click on the foot of a
-// card, where the panel is, plays that card.
+// In a window just under the desktop's least size, where your card lies over your cards, a click on the foot of a card,
+// where your card is, plays that card. The card is the row there, which is lower than the slim card: the card's lower part.
 for (const [width, height] of [
   [1366, 600],
   [1200, 610],
   [1162, 584],
 ] as const) {
-  test(`a card is played by a click on its foot through your panel at ${width} by ${height}`, async ({ page }) => {
+  test(`a card is played by a click on its foot through your row at ${width} by ${height}`, async ({ page }) => {
     const problems: string[] = [];
     page.on("pageerror", (error) => problems.push(error.message));
     await page.setViewportSize({ width, height });
@@ -191,18 +191,22 @@ for (const [width, height] of [
     await expect(page.locator(".bidstrip:not([hidden])")).toBeHidden();
     await page.locator(".hand .hcard.playable").first().waitFor();
     await expect(page.locator(".seat[data-seat='0']"), "the last form").toHaveClass(/through/);
+    await expect(page.locator(".seat[data-seat='0']"), "the row").toHaveClass(/\brow\b/);
 
     // The foot of a card that can be played and has some of it under your panel, at its left, which the next card does not cover.
     const spot = await page.evaluate(() => {
       const panel = document.querySelector(".seat[data-seat='0']")!.getBoundingClientRect();
       for (const card of Array.from(document.querySelectorAll<HTMLElement>(".hand .hcard.playable"))) {
-        const probe = document.createElement("div");
-        probe.style.cssText = "position:absolute;left:18%;top:60%;width:0;height:0;pointer-events:none";
-        card.appendChild(probe);
-        const at = probe.getBoundingClientRect();
-        probe.remove();
-        if (at.x > panel.left + 2 && at.x < panel.right - 2 && at.y > panel.top + 2 && at.y < panel.bottom - 2 && at.y < window.innerHeight) {
-          return { card: card.dataset.card!, x: at.x, y: at.y };
+        for (const down of [60, 75, 90]) {
+          const probe = document.createElement("div");
+          probe.style.cssText = `position:absolute;left:18%;top:${down}%;width:0;height:0;pointer-events:none`;
+          card.appendChild(probe);
+          const at = probe.getBoundingClientRect();
+          probe.remove();
+          const under = at.x > panel.left + 2 && at.x < panel.right - 2 && at.y > panel.top + 2 && at.y < panel.bottom - 2 && at.y < window.innerHeight;
+          if (under && document.elementFromPoint(at.x, at.y)?.closest(".hcard") === card) {
+            return { card: card.dataset.card!, x: at.x, y: at.y };
+          }
         }
       }
       return null;

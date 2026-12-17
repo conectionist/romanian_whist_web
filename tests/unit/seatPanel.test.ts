@@ -142,5 +142,7 @@ describe("how large a panel is drawn", () => {
     expect(panelScale("slim", { x: 0, y: 0, w: 113.5, h: 43 })).toBe(0.5);
     expect(panelScale("plate", { x: 0, y: 0, w: 192, h: 81 })).toBe(1.5);
     expect(panelScale("mine", { x: 0, y: 0, w: 184, h: 38 })).toBe(1);
+    expect(panelScale("row", { x: 0, y: 0, w: 259, h: 46 })).toBe(1);
+    expect(panelScale("row", { x: 0, y: 0, w: 227.92, h: 40.48 })).toBeCloseTo(0.88, 9);
   });
 });

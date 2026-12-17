@@ -482,10 +482,12 @@ export class TableScene {
     const placement = this.view.placement;
     let leastTop = placement === null ? -Infinity : fitBox.y - placement.fit.y / placement.fit.scale;
     // Over your card, which lies on your hand's ranks in the last form, the bubble hangs from its top edge, not above.
-    if (spot.human && this.laid?.low === true) {
+    // Over the row, which is about as high as the pill, it stands on the row's foot and grows upward.
+    const over = spot.human && this.laid?.low === true;
+    if (over && spot.look !== "row") {
       leastTop = Math.max(leastTop, spot.panel.y);
     }
-    return { panel: spot.panel, scale: panelScale(spot.look, spot.panel), leastTop };
+    return { panel: spot.panel, scale: panelScale(spot.look, spot.panel), leastTop, upward: over && spot.look === "row" };
   }
 
   // The desktop's table, fitted to the view again: the scene says where each piece of it stands in the new fit.

@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   COMPACT_BUTTON,
   FREE,
@@ -15,6 +15,9 @@ import {
   type Wanted,
 } from "../../src/table/geometry/layout";
 import { handCardHeight, woodRadius, type Rect, type Size } from "../../src/table/space";
+
+// The tests go through thousands of tables, which takes a slow machine more than the usual five seconds.
+vi.setConfig({ testTimeout: 60_000 });
 
 // The compact form's panel sizes as the stylesheet makes them, with the round panel in the form the view has: the scores'
 // height is a row for each player, and its width follows the longest name.

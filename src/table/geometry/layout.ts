@@ -793,8 +793,13 @@ function roomier(table: Table, view: Size, sizes: Sizes, layout: Layout): Layout
 
   if (!handless(table)) {
     const clear = (WIDEST_FAN.h - table.rules.cover * handCardHeight) * hand + GAP;
-    take(Math.ceil(clear / LOWER_STEP) * CENTRED.length, (n) => {
-      return [scales, { by: clear - Math.floor(n / CENTRED.length) * LOWER_STEP, centred: CENTRED[n % CENTRED.length] }];
+    const { seats, centre: middle, board } = best.layout;
+    // No further than the view's height lets your card go from the table's top, which saves trying the rest.
+    const top = Math.min(middle.y - woodRadius * board, ...seats.map((rect) => rect.y));
+    const room = view.h - 2 * INSET - (bottom(seats[0]) - top) + HAIR;
+    const first = Math.max(0, Math.ceil((clear - room) / LOWER_STEP));
+    take(Math.max(0, Math.ceil(clear / LOWER_STEP) - first) * CENTRED.length, (n) => {
+      return [scales, { by: clear - (first + Math.floor(n / CENTRED.length)) * LOWER_STEP, centred: CENTRED[n % CENTRED.length] }];
     });
   }
 

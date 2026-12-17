@@ -371,12 +371,13 @@ for (const [width, height] of [...SIZES, [940, 599]] as const) {
             return touches.map((node) => `${node.className || node.tagName}: ${node.textContent}`);
           });
           expect(covered, "controls under the banner").toEqual([]);
-          // The scaled layout keeps the notices clear of its corner controls, which the banner's own width must not undo.
+          // The scaled layout keeps the notices clear of its corner controls, which the banner's own width must not undo, nor
+          // the 8 that its X takes past the notices.
           const room = await page.evaluate(() => {
             const scale = parseFloat(getComputedStyle(document.querySelector(".window")!).getPropertyValue("--scale"));
             return { allowed: window.innerWidth - 2 * 190 * scale, width: document.querySelector('.notice[data-kind="restart"]')!.getBoundingClientRect().width };
           });
-          expect(room.width, "the banner's width").toBeLessThanOrEqual(room.allowed + 1);
+          expect(room.width, "the banner's width").toBeLessThanOrEqual(room.allowed + 8 + 1);
           // Nor does a sheet start under it: its title and its bar are what the banner would hide.
           const sheetUnder = await page.evaluate(() => {
             const banner = document.querySelector('.notice[data-kind="restart"]')!.getBoundingClientRect();

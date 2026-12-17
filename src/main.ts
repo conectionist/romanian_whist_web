@@ -25,7 +25,7 @@ import { MenuPage } from "./lobby/menuPage";
 import { addressMove, pathFor, linkFor, tableCodeFrom, type Entered } from "./lobby/address";
 import { BannerRoom } from "./lobby/bannerRoom";
 import { Notices, connectionText, errorText, presenceNews, stillHereText, waitingText, type Shown } from "./lobby/notices";
-import { RestartNotice } from "./lobby/restartNotice";
+import { RESTART, RestartNotice } from "./lobby/restartNotice";
 import { defaults, loadSetup, saveSetup, type Setup } from "./lobby/setup";
 import { LanguageDialog, askLanguage } from "./lobby/languageDialog";
 import { loadProfile, saveProfile } from "./lobby/profile";
@@ -157,7 +157,11 @@ const memory: Memory = {
 };
 
 const notices = new Notices(() => sheets.layer.takeKeyboardBack());
-const restartNotice = new RestartNotice(notices, new BannerRoom(frame, notices.element, () => scene.placeHint()));
+const restartNotice = new RestartNotice(
+  notices,
+  new BannerRoom(frame, notices.element, () => scene.placeHint()),
+  (up) => sheets.layer.setBesideAsks(RESTART, up),
+);
 // Whether the page has been told yet that it is at a table or at none: until then it shows neither.
 let synced = false;
 let wasConnected = false;
@@ -503,7 +507,7 @@ function showStillHere(): void {
   // The keyboard on I'm here goes to I'm back when one takes over from the other, so that an Enter meant for the
   // question never lands on the sheet's own button.
   notices.set("still-here", asking?.text ?? null, { kind: "warn", action: { label: t("online", "I'm here"), run: answer }, ...partsOf(asking), handTo: "gone" });
-  sheets.layer.setBesideAsks(shown !== null);
+  sheets.layer.setBesideAsks("still-here", shown !== null);
 }
 
 function showWaiting(): void {

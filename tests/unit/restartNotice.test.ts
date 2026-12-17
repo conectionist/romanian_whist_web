@@ -55,7 +55,8 @@ function fakes() {
       room.updates += 1;
     },
   };
-  return { strip, room, notice: new RestartNotice(strip, room) };
+  const told: boolean[] = [];
+  return { strip, room, told, notice: new RestartNotice(strip, room, (up) => void told.push(up)) };
 }
 
 describe("the restart notice", () => {
@@ -77,6 +78,20 @@ describe("the restart notice", () => {
     strip.close!();
     expect(strip.text).toBeNull();
     expect(room.updates).toBe(2);
+  });
+
+  it("says whether it is up, each time it is put up, put away, told again or dropped with the connection", () => {
+    const { strip, told, notice } = fakes();
+    notice.told(15 * MINUTE, at(0));
+    notice.drop();
+    notice.told(15 * MINUTE, at(0));
+    expect(told).toEqual([true, false, true]);
+    strip.close!();
+    expect(told.at(-1)).toBe(false);
+    notice.told(15 * MINUTE, at(0));
+    expect(told.at(-1)).toBe(false);
+    notice.told(45 * MINUTE, at(0));
+    expect(told.at(-1)).toBe(true);
   });
 
   it("stays away when the same restart is told again, also some seconds off, which is a connection that came back", () => {

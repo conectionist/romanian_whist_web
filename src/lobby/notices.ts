@@ -273,6 +273,8 @@ export class Notices {
       // An icon with a name and no text: what the live region reads stays the notice's own words.
       const label = t("historysheet", "Close");
       const closer = el("button", { class: "notice-close", attrs: { type: "button", "aria-label": label, title: label, "aria-describedby": `notice-${id}` } }, icon("close"));
+      // A press with the mouse or a finger leaves the keyboard where it was: a name half typed in a sheet goes on there.
+      closer.addEventListener("mousedown", (event) => event.preventDefault());
       closer.addEventListener("click", () => this.shown.get(id)?.close?.());
       entry.node.append(closer);
     } else if (options.close === undefined && cross !== null) {

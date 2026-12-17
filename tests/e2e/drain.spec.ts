@@ -83,8 +83,8 @@ test("a restart is told in a banner, no new game starts, and the game someone is
 const banner = (page: Page) => page.locator('.notice[data-kind="restart"]');
 const roomOf = (page: Page) => page.evaluate(() => document.querySelector<HTMLElement>(".window")!.style.getPropertyValue("--banner-room"));
 
-// The page's connection, through a route that can close it while the server is stopping, and lets the page come back to the
-// same server, and that can make the next restart it is told of end later.
+// The web app's connection, through a route that can close it while the server is stopping, and lets the web app come back
+// to the same server, and that can make the next restart it is told of end later.
 async function viaRoute(page: Page): Promise<{ drop(): Promise<void>; told(): number; laterBy(ms: number): void }> {
   const routes: { close(): Promise<void> }[] = [];
   let told = 0;
@@ -105,7 +105,7 @@ async function viaRoute(page: Page): Promise<{ drop(): Promise<void>; told(): nu
   return { drop: () => routes[routes.length - 1].close(), told: () => told, laterBy: (ms) => void (later = ms) };
 }
 
-// The connection goes and comes back, and the page has been welcomed and told what the server tells it again when it is.
+// The connection goes and comes back, and the web app has been welcomed and told what the server tells it again when it is.
 async function dropAndWait(page: Page, route: Awaited<ReturnType<typeof viaRoute>>): Promise<void> {
   const body = page.locator("body");
   const before = route.told();
@@ -114,15 +114,15 @@ async function dropAndWait(page: Page, route: Awaited<ReturnType<typeof viaRoute
   // The banner was about the connection that is gone.
   await expect(banner(page)).toHaveCount(0);
   await expect.poll(route.told, { timeout: 15_000 }).toBe(before + 1);
-  // The sync comes after the word of the restart, so it is in by the time the page is at no table again.
+  // The sync comes after the word of the restart, so it is in by the time the web app is at no table again.
   await expect(body).toHaveAttribute("data-status", "at no table", { timeout: 15_000 });
   await expect(page.locator('.notice[data-notice="connection"]')).toHaveCount(0);
 }
 
 test("the banner's X puts it away, by a click or a key, for the rest of that restart, over a connection that drops, and a reload brings it back", async ({ browser }) => {
   test.setTimeout(180_000);
-  // Long enough for all that is done here, on a slow machine too. A game someone is at keeps the server up while the other
-  // pages come and go.
+  // Long enough for all that is done here, on a slow machine too. A game someone is at keeps the server up while the others
+  // come and go.
   await withServer({ drain_ms: 150_000 }, async (running, keep) => {
     const holder = await (await visitor(browser)).newPage();
     keep(holder.context());
@@ -158,10 +158,13 @@ test("the banner's X puts it away, by a click or a key, for the rest of that res
     const pause = sheet(player, "pause");
     await expect(pause).toBeVisible();
     await expect(pause.locator('[data-action="resume"]')).toBeFocused();
+    // A screen reader is not kept to the sheet while the X is beside it.
+    await expect(pause).toHaveAttribute("aria-modal", "false");
     await tabTo(player, ".notice-close");
     await player.keyboard.press("Enter");
     await expect(banner(player)).toHaveCount(0);
     expect(await roomOf(player)).toBe("");
+    await expect(pause).toHaveAttribute("aria-modal", "true");
     await expect(pause).toBeVisible();
     await expect(pause.locator('[data-action="resume"]')).toBeFocused();
 
@@ -175,7 +178,7 @@ test("the banner's X puts it away, by a click or a key, for the rest of that res
     await player.keyboard.press("Space");
     await expect(banner(player)).toHaveCount(0);
 
-    // A page that comes in during the drain, at the main menu, which makes room for the banner and gives it back.
+    // Someone who comes in during the drain, at the main menu, which makes room for the banner and gives it back.
     const late = await (await visitor(browser)).newPage();
     keep(late.context());
     const route = await viaRoute(late);
@@ -210,6 +213,15 @@ test("the banner's X puts it away, by a click or a key, for the rest of that res
     await expect(banner(late)).toBeVisible();
     await expect(banner(late)).toContainText("No new game can start.");
     await expect.poll(async () => (await flag.boundingBox())!.y).toBeCloseTo(lowered, 0);
+
+    // A click on the X leaves the keyboard in the field someone types in: the rest of the name goes on there.
+    await late.locator('[data-menu-page="online"]').click();
+    const name = sheet(late, "online").locator('input[name="profileName"]');
+    await name.fill("Dan");
+    await banner(late).locator(".notice-close").click();
+    await expect(banner(late)).toHaveCount(0);
+    await late.keyboard.type("iel");
+    await expect(name).toHaveValue("Daniel");
   });
 });
 

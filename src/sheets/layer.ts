@@ -60,7 +60,7 @@ export class SheetLayer {
   private returnTo: Element | null = null;
   private tookKeyboard = false;
   private readonly beside: HTMLElement[] = [];
-  private besideAsks = false;
+  private readonly besideAsks = new Set<string>();
   private scaledPlacement = false;
   private readonly watcher: ResizeObserver;
 
@@ -178,18 +178,20 @@ export class SheetLayer {
     }
   }
 
-  // While a strip beside the sheet asks something, the sheet is not modal: a screen reader that kept to the sheet
-  // would not read the question that the keyboard is sent to.
-  setBesideAsks(asks: boolean): void {
-    if (asks !== this.besideAsks) {
-      this.besideAsks = asks;
-      this.markModal();
+  // While a notice beside the sheet has a button, the sheet is not modal: a screen reader that kept to the sheet
+  // would not read what the keyboard can be sent to. `notice` names the one that has a button now, or has none.
+  setBesideAsks(notice: string, asks: boolean): void {
+    if (asks) {
+      this.besideAsks.add(notice);
+    } else {
+      this.besideAsks.delete(notice);
     }
+    this.markModal();
   }
 
   private markModal(): void {
     for (const sheet of this.sheets) {
-      setAttr(sheet.element, "aria-modal", sheet === this.open && this.besideAsks ? "false" : "true");
+      setAttr(sheet.element, "aria-modal", sheet === this.open && this.besideAsks.size > 0 ? "false" : "true");
     }
   }
 

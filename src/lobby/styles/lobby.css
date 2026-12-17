@@ -715,19 +715,18 @@ select.field option {
 }
 
 /* A banner that stays up for minutes is slim and sits high, clear of the top player's plate. Its X stands in the padding
-   at the right, so that the words have the room they would have without it. */
+   at the right, and a margin as wide as what the X adds there lets the words wrap as they would without it. */
 .notice[data-kind="restart"] {
-  margin-top: -6px;
-  padding: 3px 24px 3px 14px;
+  margin: -6px -8px 0 0;
+  padding: 3px 22px 3px 14px;
   font-size: 15px;
   line-height: 21px;
   text-align: center;
 }
 
-/* The X of a notice that can be put away: 24 each way for a mouse, with the icon in the middle, as wide as the padding it
-   stands in. */
+/* The X of a notice that can be put away, as wide as the padding it stands in. A mouse gets 24 each way. */
 .notice-close {
-  --close-w: 24px;
+  --close-w: 22px;
   position: absolute;
   top: calc(50% - 12px);
   right: 0;

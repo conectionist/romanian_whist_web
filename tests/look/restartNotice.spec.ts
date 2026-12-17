@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 // The X of the restart banner, over the table, the main menu and a sheet, in both languages, in windows of every kind: a
 // phone held sideways or upright, tablets held either way, laptops and the desktop. It stands in the banner's own padding,
-// so the banner is no taller than it was, and its touch area is no wider than the banner's right edge.
+// so the banner is no taller than it would be without it, and its touch area is no wider than the banner's right edge.
 
 // A window, and whether it is a touch screen.
 type Window = readonly [number, number, boolean];
@@ -31,6 +31,15 @@ const SHOTS = ["notice-restarting", "menu-restarting", "sheet-new-game-restartin
 const LANGUAGES = ["en", "ro"] as const;
 const READY = "body[data-ready]";
 const BANNER = '.notice[data-kind="restart"]';
+
+// Every width the table and the main menu are drawn at on a screen held sideways, by a step narrower than the bands of
+// widths in which a few pixels more would push the words onto another line.
+const SWEEP = { from: 660, to: 1400, step: 4 } as const;
+const SWEPT: readonly { height: number; touch: boolean }[] = [
+  { height: 412, touch: true },
+  { height: 810, touch: true },
+  { height: 700, touch: false },
+];
 
 // What a finger or a mouse could press on, and a card or a bid, which a touch must not reach by mistake.
 const CONTROLS = 'button, a[href], input, select, textarea, [role="tab"], .edge-tab, .hcard, .opt';
@@ -84,24 +93,25 @@ for (const [width, height, touch] of WINDOWS) {
               const box = note.getBoundingClientRect();
               return { width: box.width, height: box.height, lines: new Set(rects.map((rect) => Math.round(rect.top))).size, right: Math.max(...rects.map((rect) => rect.right)) };
             };
-            const frame = document.querySelector<HTMLElement>(".window")!;
-            // What the banner's right padding was before the X took its place there.
-            const before = frame.dataset.layout === "scaled" ? "10px" : "14px";
+            // A banner with no X has as much padding at the right as at the left, and no margin there.
+            const before = getComputedStyle(note).paddingLeft;
             const withIt = measure();
             const at = cross.getBoundingClientRect();
             const box = note.getBoundingClientRect();
             cross.style.display = "none";
             note.style.paddingRight = before;
+            note.style.marginRight = "0";
             const without = measure();
             cross.style.display = "";
             note.style.paddingRight = "";
+            note.style.marginRight = "";
             return { withIt, without, inside: at.left >= box.left - 0.5 && at.right <= box.right + 0.5 && at.top >= box.top - 0.5 && at.bottom <= box.bottom + 0.5, clear: withIt.right <= at.left + 0.5 };
           });
           expect(found.inside, "the X is inside the banner").toBe(true);
           expect(found.clear, "the X is clear of the words").toBe(true);
           expect(found.withIt.lines, "the words keep their lines").toBe(found.without.lines);
           expect(found.withIt.height, "the banner keeps its height").toBeCloseTo(found.without.height, 0);
-          expect(found.withIt.width - found.without.width, "the banner is no more than 10 wider").toBeLessThanOrEqual(10.5);
+          expect(found.withIt.width - found.without.width, "the banner is no more than 8 wider").toBeLessThanOrEqual(8.5);
         });
 
         test(`${name} takes ${touch ? "a finger's 44 by 44" : "a mouse's 24 by 24"}, no further than the banner's right edge, and covers no control the banner does not`, async ({ page }) => {
@@ -166,6 +176,72 @@ for (const [width, height, touch] of WINDOWS) {
         });
       }
     }
+  });
+}
+
+for (const { height, touch } of SWEPT) {
+  test.describe(`the restart banner in every width, ${height} high, under ${touch ? "a finger" : "a mouse"}`, () => {
+    test.use({ viewport: { width: SWEEP.from, height }, hasTouch: touch, isMobile: touch });
+
+    for (const language of LANGUAGES) {
+      for (const shot of ["notice-restarting", "menu-restarting"] as const) {
+        test(`over ${shot} in ${language} is no taller with its X than without, and covers no more of a control`, async ({ page }) => {
+          test.setTimeout(120_000);
+          await open(page, shot, language);
+          const worse: string[] = [];
+          for (let width = SWEEP.from; width <= SWEEP.to; width += SWEEP.step) {
+            await page.setViewportSize({ width, height });
+            await settled(page);
+            const found = await page.evaluate((controls) => {
+              const note = document.querySelector<HTMLElement>('.notice[data-kind="restart"]')!;
+              const cross = note.querySelector<HTMLElement>(".notice-close")!;
+              const beside = Array.from(document.querySelectorAll(`${controls}, .roundpanel`)).filter((node) => node.getClientRects().length > 0 && node.closest(".notices") === null);
+              const measure = () => {
+                const banner = note.getBoundingClientRect();
+                let covered = 0;
+                for (const node of beside) {
+                  const box = node.getBoundingClientRect();
+                  if (box.top < banner.bottom && box.bottom > banner.top) {
+                    covered += Math.max(0, Math.min(box.right, banner.right) - Math.max(box.left, banner.left));
+                  }
+                }
+                return { height: banner.height, covered };
+              };
+              const withIt = measure();
+              cross.style.display = "none";
+              note.style.paddingRight = getComputedStyle(note).paddingLeft;
+              note.style.marginRight = "0";
+              const without = measure();
+              cross.style.display = "";
+              note.style.paddingRight = "";
+              note.style.marginRight = "";
+              return { taller: withIt.height - without.height, more: withIt.covered - without.covered };
+            }, CONTROLS);
+            if (found.taller > 0.5 || found.more > 0.5) {
+              worse.push(`${width}: ${found.taller} taller, ${found.more} more covered`);
+            }
+          }
+          expect(worse).toEqual([]);
+        });
+      }
+    }
+  });
+}
+
+for (const touch of [true, false]) {
+  test.describe(`a press of the X by ${touch ? "a finger" : "a mouse"}`, () => {
+    test.use({ viewport: { width: 1133, height: 660 }, hasTouch: touch, isMobile: touch });
+
+    test("leaves the keyboard in the sheet's field it was in", async ({ page }) => {
+      await open(page, "sheet-new-game-restarting", "en");
+      const field = page.locator('.sheet:not([hidden]) input[name="humanName"]');
+      await field.focus();
+      await expect(field).toBeFocused();
+      const cross = page.locator(`${BANNER} .notice-close`);
+      await (touch ? cross.tap() : cross.click());
+      await expect(page.locator(BANNER)).toHaveCount(0);
+      await expect(field).toBeFocused();
+    });
   });
 }
 

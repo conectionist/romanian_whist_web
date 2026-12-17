@@ -23,13 +23,14 @@ export class PutAwayRestart {
 }
 
 // The banner for a server that is restarting, with an X that puts it away, and the room it takes at the top of the window
-// given back with it.
+// given back with it. `shown` is told whether it is up, each time it is put up or goes.
 export class RestartNotice {
   private readonly away = new PutAwayRestart();
 
   constructor(
     private readonly notices: Pick<Notices, "set" | "clear">,
     private readonly room: Pick<BannerRoom, "update">,
+    private readonly shown: (up: boolean) => void = () => undefined,
   ) {}
 
   // The server's word that it is restarting, with the milliseconds left, which `now` counts from. A restart that was put
@@ -42,6 +43,7 @@ export class RestartNotice {
     }
     this.notices.set(RESTART, restartingText(deadlineMs, now, currentLanguage()), { kind: "restart", close: () => this.close(end) });
     this.room.update();
+    this.shown(true);
   }
 
   // The notice goes and its room is given back: for a connection that goes, which is told again when it comes back, and
@@ -49,6 +51,7 @@ export class RestartNotice {
   drop(): void {
     this.notices.clear(RESTART);
     this.room.update();
+    this.shown(false);
   }
 
   private close(end: number): void {

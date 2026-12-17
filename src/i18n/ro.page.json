@@ -486,6 +486,11 @@
       "translation": "Masa pe care ai lăsat-o pentru jocul nou nu mai există."
     },
     {
+      "context": "roundpanel",
+      "source": "Bids %1 of %2",
+      "translation": "Licitate %1 din %2"
+    },
+    {
       "context": "trickpanel",
       "source": "Computer playing for %1",
       "translation": "Un robot joacă pentru %1"
@@ -564,6 +569,11 @@
       "context": "hint",
       "source": "Turn your phone sideways: the table needs the room.",
       "translation": "Rotește telefonul: masa are nevoie de loc."
+    },
+    {
+      "context": "hint",
+      "source": "Turn your tablet sideways: the table needs the room.",
+      "translation": "Rotește tableta: masa are nevoie de loc."
     },
     {
       "context": "cardname",
@@ -897,6 +907,11 @@
       "context": "about",
       "source": "That you put away the note about a small table, until the tab is closed.",
       "translation": "Faptul că ai închis nota despre masa mică, până se închide fila."
+    },
+    {
+      "context": "about",
+      "source": "That you put away the hint to turn your tablet sideways, until the tab is closed.",
+      "translation": "Faptul că ai închis sfatul de a roti tableta, până se închide fila."
     },
     {
       "context": "about",

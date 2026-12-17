@@ -364,6 +364,7 @@ export class BidStrip {
     const probe = new BidStrip();
     probe.show({ question: questionText(), note: "", highest: 8, forbidden: null });
     probe.element.style.visibility = "hidden";
+    probe.element.classList.add("measured");
     parent.append(probe.element);
     const sizeIn = (form: StripForm): Size => {
       probe.setForm(form);

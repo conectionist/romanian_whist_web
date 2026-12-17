@@ -14,8 +14,9 @@ export function sameWindowLayout(a: WindowLayout | null, b: WindowLayout): boole
     return false;
   }
   // The scaled table is laid out for the window's own size, and the page for a window too small says it; the desktop's
-  // follows the view by itself, and says by its fit when it is laid out or drawn whole.
-  return a.choice.kind === "desktop" || (a.size.w === b.size.w && a.size.h === b.size.h);
+  // follows the view by itself, and says by its fit when it is laid out or drawn whole. Where the compact table is
+  // asked about, whether it fits is the window's size too.
+  return (a.choice.kind === "desktop" && a.choice.ask === undefined) || (a.size.w === b.size.w && a.size.h === b.size.h);
 }
 
 // How long the window must be still, after a field lost the focus, before it is looked at again, and the longest it is

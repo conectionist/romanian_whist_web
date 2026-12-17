@@ -1,18 +1,20 @@
 #!/usr/bin/env python3
-"""Write tests/unit/fixtures/lastForm.json: where the table stands in windows just under the desktop's least.
+"""Write where the table stands in windows under the desktop's least: just under it, in lastForm.json, and in the
+compact table's, for tablets and narrow windows, in compactForm.json, both in tests/unit/fixtures.
 
-    python3 tools/last_form.py            writes the fixture
-    python3 tools/last_form.py --check    says whether the fixture is what this writes
+    python3 tools/last_form.py            writes the fixtures
+    python3 tools/last_form.py --check    says whether the fixtures are what this writes
 
-The rules are the ones of src/table/geometry/layout.ts, the desktop's and the last form, written apart from it so
-that each checks the other. Where a rule changes on purpose, change it in both by hand, then write the fixture
-again: copying the web app's own answers into it would check nothing.
+The rules are the ones of src/table/geometry/layout.ts, the desktop's, the last form and the compact one, written apart
+from it so that each checks the other. Where a rule changes on purpose, change it in both by hand, then write the
+fixtures again: copying the web app's own answers into them would check nothing.
 
 A row is [players, window width, window height, long names, watched, kind, the table's scale, scores open and trick
 panel shown, the table centre's y, your card's y]. The kind is D where the desktop's rules fit, U or B for the last
-form with and without the bid strip's question, W for a watched game's last form, and X where nothing fits.
+form with and without the bid strip's question, W for a watched game's last form, C or N for the compact table with and
+without the question, and X where nothing fits.
 
-It needs only Python, and takes well under a minute. The file it writes is committed.
+It needs only Python, and takes well under a minute. The files it writes are committed.
 """
 
 import json
@@ -21,9 +23,9 @@ import pathlib
 import sys
 from collections import namedtuple
 
-FIXTURE = pathlib.Path(__file__).resolve().parent.parent / 'tests' / 'unit' / 'fixtures' / 'lastForm.json'
+FIXTURES = pathlib.Path(__file__).resolve().parent.parent / 'tests' / 'unit' / 'fixtures'
 
-# The windows, the menu bar's 46 pixels included.
+# The windows just under the desktop's least, the menu bar's 46 pixels included.
 WINDOWS = [
     (1366, 685), (1366, 670), (1366, 650), (1366, 630), (1366, 620), (1366, 610), (1366, 600), (1366, 590),
     (1280, 720), (1280, 680), (1280, 650), (1280, 620), (1280, 600), (1240, 700), (1200, 640), (1200, 610),
@@ -31,6 +33,16 @@ WINDOWS = [
     (1161, 1100), (1300, 1300),
 ]
 MENU_BAR = 46
+
+# The compact table's windows, which have no menu bar: sideways, then upright.
+COMPACT_WINDOWS = [
+    (950, 600), (960, 600), (1024, 600), (1024, 640), (1024, 690), (1024, 768), (1100, 700), (1133, 660), (1149, 640),
+    (1150, 640), (1160, 620), (1180, 740), (1180, 820), (1200, 680), (1280, 660), (1280, 752), (1365, 600),
+    (1365, 1024), (950, 950), (1920, 640),
+    (1024, 1366), (960, 1000), (834, 1194), (820, 1180), (744, 1133), (701, 1000),
+]
+# From this width its round panel is on one line, and below it on two.
+ROUND_ONE_LINE = 1150
 
 # The table, in its own units.
 CENTRE = (768.0, 512.0)
@@ -41,6 +53,13 @@ SLIM = (227.0, 86.0)
 ICON = (62.0, 62.0)
 HAND_CARD = 225.0
 CARD_ASPECT = 167.0869141 / 242.6669922
+# The compact table's bids are this far apart at the least, for a finger, and it gives its edge panels no more of its
+# width than leaves it this share.
+FINGER = 44 / 52
+OPEN_SHARE = 0.8
+# Its corner buttons, three of them, in the window's pixels.
+SQUARE = 48.0
+SQUARE_GAP = 6.0
 # The other players' corners, from the one after you clockwise, for two players and up.
 CORNERS = [
     [(628, -140)],
@@ -63,8 +82,9 @@ KEEP_FULL = 0.92
 FAR = 1e6
 
 # What a layout is made by. `forms` are tried in turn: whether the top card is slim, whether yours is, and whether the
-# corner buttons are icons. `cover` is how far down your hand your card starts, in card heights.
-Rules = namedtuple('Rules', 'forms squeezes least cover low')
+# corner buttons are icons. `cover` is how far down your hand your card starts, in card heights. The compact table is
+# the last form with the side cards slim, three square buttons, and edge panels that close to their tabs.
+Rules = namedtuple('Rules', 'forms squeezes least cover low compact')
 
 
 def desktop_forms(seats):
@@ -73,8 +93,9 @@ def desktop_forms(seats):
     return [(0, 0, 0), (1, 0, 0), (1, 0, 1)]
 
 
-DESKTOP = Rules(desktop_forms, (1, 0.8, 0.6, 0.4, 0.2, 0), 0.40, 0.75, False)
-LAST = Rules(lambda seats: [(1, 1, 1)], (0,), 0.35, 0.30, True)
+DESKTOP = Rules(desktop_forms, (1, 0.8, 0.6, 0.4, 0.2, 0), 0.40, 0.75, False, False)
+LAST = Rules(lambda seats: [(1, 1, 1)], (0,), 0.35, 0.30, True, False)
+COMPACT = LAST._replace(compact=True)
 
 Table = namedtuple('Table', 'seats watched rules')
 
@@ -200,7 +221,7 @@ def place_cards(table, p, forms, s):
             w, h = (side * s['top'] for side in (SLIM if forms[0] else PANEL))
             cards[step] = rect((middle[0] - CENTRE[0]) * board - w / 2, -rim - h, w, h)
             continue
-        size = (PANEL[0] * s['seat'], PANEL[1] * s['seat'])
+        size = tuple(side * s['seat'] for side in (SLIM if table.rules.compact else PANEL))
         left = middle[0] < CENTRE[0]
         card = beside(rim, size, left, (middle[1] - CENTRE[1]) * board - size[1] / 2)
         if not apart(card, p['fan']):
@@ -257,6 +278,8 @@ def place_edges(table, view, p, s, sizes):
 
     trick = rect(INSET, left - sizes['trick'][1] * k / 2, sizes['trick'][0] * k, sizes['trick'][1] * k)
     p['scores folded'] = scores(sizes['folded'])
+    if table.rules.compact:
+        p['scores folded'] = [rect(view[0] - tab_w, right - tab_h / 2, tab_w, tab_h)]
     p['scores open'] = scores(sizes['scores'])
     p['trick shown'] = [trick, rect(trick[2] - TAB_OVERLAP, left - tab_h / 2, tab_w, tab_h)]
     p['trick hidden'] = [rect(0, left - tab_h / 2, tab_w, tab_h)]
@@ -289,6 +312,9 @@ def arrange(table, view, board, forms, s, sizes):
     k = s['button']
     p['history'] = rect(INSET, INSET, history[0] * k, history[1] * k)
     p['last'] = rect(p['history'][2] + BUTTON_GAP * k, INSET, last[0] * k, last[1] * k)
+    if table.rules.compact:
+        p['history'] = rect(INSET, INSET, SQUARE, SQUARE)
+        p['last'] = rect(INSET + 2 * (SQUARE + SQUARE_GAP), INSET, SQUARE, SQUARE)
     w, h = sizes['round'][0] * s['round'], sizes['round'][1] * s['round']
     p['round'] = rect(view[0] - INSET - w, INSET, w, h)
     if low:
@@ -324,6 +350,7 @@ def check(view, p):
     if not clear_of(p['scores folded'] + p['trick hidden'], fixed, p):
         return False
     p['scores fit'] = clear_of(p['scores open'], fixed, p)
+    # A compact table's scores fold to their tab, which the trick panel at the other edge cannot reach.
     scores = p['scores open'] if p['scores fit'] else p['scores folded']
     p['trick fits'] = clear_of(p['trick shown'], [*fixed, scores[0]], p)
     return True
@@ -352,6 +379,9 @@ def solve(table, view, sizes):
 
     for squeeze in rules.squeezes:
         s = scales_for(view, squeeze)
+        if rules.compact:
+            # Its round panel is measured in the window's pixels, as it is drawn.
+            s.update(strip=max(s['strip'], FINGER), round=1)
         chosen = None
         for at, forms in enumerate(rules.forms(table.seats)):
             found = first_of(most, rules.least, lambda board: arranged(board, forms, s))
@@ -373,6 +403,8 @@ def solve(table, view, sizes):
 def opened(table, view, sizes, p, cap, arranged):
     """The table given up to its cap for the edge panels: both open, the scores, the trick panel, or neither."""
     floor = max(min(p['board'], cap), table.rules.least)
+    if table.rules.compact:
+        floor = max(floor, OPEN_SHARE * p['board'])
     for scores, trick in ((1, 1), (1, 0), (0, 1)):
         def roomy(board):
             q = arranged(board, p['forms'], p['scales'])
@@ -398,26 +430,45 @@ def answer(seats, view, wide, watched):
     return ['X']
 
 
-def text():
+
+def compact_answer(seats, view, wide, watched):
+    """A compact table with the question, or where the window is not upright, without it."""
+    sizes = {**sizes_for(seats, wide), 'round': (372, 48) if view[0] >= ROUND_ONE_LINE else (226, 56)}
+    attempts = [('C', sizes)]
+    if not watched and view[1] <= view[0]:
+        attempts.append(('N', {**sizes, 'strip': sizes['bare']}))
+    for kind, with_sizes in attempts:
+        p = solve(Table(seats, watched, COMPACT), view, with_sizes)
+        if p:
+            return [kind, round(p['board'], 6), p['open'], round(p['centre'][1], 3), round(p['cards'][0][1], 3)]
+    return ['X']
+
+
+def text(windows, answered):
     rows = [
-        [seats, width, height, int(wide), int(watched), *answer(seats, (width, height - MENU_BAR), wide, watched)]
+        [seats, width, height, int(wide), int(watched), *answered(seats, (width, height), wide, watched)]
         for watched in (False, True)
         for wide in (False, True)
-        for width, height in WINDOWS
+        for width, height in windows
         for seats in range(2, 7)
     ]
     lines = ',\n'.join('    ' + json.dumps(row, separators=(',', ':')) for row in rows)
     return '{\n  "rows": [\n' + lines + '\n  ]\n}\n'
 
 
+def below_bar(seats, window, wide, watched):
+    return answer(seats, (window[0], window[1] - MENU_BAR), wide, watched)
+
+
 def main():
-    made = text()
+    made = {'lastForm.json': text(WINDOWS, below_bar), 'compactForm.json': text(COMPACT_WINDOWS, compact_answer)}
     if '--check' in sys.argv[1:]:
-        same = FIXTURE.read_text() == made
-        print('the fixture is what this writes' if same else 'the fixture differs from what this writes')
-        sys.exit(0 if same else 1)
-    FIXTURE.write_text(made)
-    print(f'{FIXTURE}: {made.count("],") + 1} rows')
+        differs = [name for name, rows in made.items() if (FIXTURES / name).read_text() != rows]
+        print(f'what this writes differs from {", ".join(differs)}' if differs else 'the fixtures are what this writes')
+        sys.exit(1 if differs else 0)
+    for name, rows in made.items():
+        (FIXTURES / name).write_text(rows)
+        print(f'{FIXTURES / name}: {rows.count("],") + 1} rows')
 
 
 if __name__ == '__main__':

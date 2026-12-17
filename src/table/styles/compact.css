@@ -1,0 +1,186 @@
+/* The compact table, for tablets and narrow windows: the desktop's table laid out again in a window of its own size,
+   with every card slim, three icon buttons at the corner in place of the menu bar, the round panel on one line or two,
+   and an edge panel that, shut, is its tab alone. The layout is src/table/geometry/layout.ts. */
+
+/* What a laid-out table has, as the desktop's own. */
+.view[data-fit="compact"] {
+  overflow: clip;
+}
+
+.view[data-fit="compact"] .seat .presence {
+  top: -6px;
+}
+
+.view[data-fit="compact"] .seat.slim .presence {
+  top: -10px;
+}
+
+.view[data-fit="compact"] .seat.slim.through .presence {
+  top: auto;
+  bottom: -8px;
+}
+
+/* The strip's question is 38 high where the table is laid out, and so in the unseen strip that is measured. */
+.view[data-fit="compact"] .bid-question,
+.bidstrip.measured .bid-question {
+  line-height: 38px;
+}
+
+/* An edge panel that a tab has opened lies over the table and everything on it, the bid strip too. */
+.view[data-fit="compact"] .hud {
+  z-index: 85;
+}
+
+.view[data-fit="compact"] .edge > .panel {
+  cursor: pointer;
+}
+
+/* The buttons are 48 pixels, 6 apart. */
+.view[data-fit="compact"] .corner-buttons {
+  gap: 6px;
+}
+
+.view[data-fit="compact"] .btn.icon {
+  width: 48px;
+  height: 48px;
+}
+
+.view[data-fit="compact"] .btn.icon svg {
+  width: 26px;
+  height: 26px;
+}
+
+/* The round panel on one line, 48 high, or on two, 56. The desktop's three lines stay in it for a screen reader. */
+.rp-compact {
+  display: none;
+}
+
+.roundpanel[data-form] {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 16px;
+}
+
+.roundpanel[data-form="line"] {
+  height: 48px;
+}
+
+.roundpanel[data-form="lines"] {
+  height: 56px;
+}
+
+.roundpanel[data-form] > :not(.rp-compact) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.roundpanel[data-form] .rp-compact {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  line-height: 1.25;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.rpc-round {
+  font-family: var(--f-head);
+  font-size: 19px;
+  color: var(--cream);
+}
+
+.rpc-called,
+.rpc-type.called {
+  color: var(--gold-bright);
+}
+
+.rpc-kind {
+  display: flex;
+  align-items: center;
+}
+
+.rpc-dot {
+  margin: 0 0.4em;
+}
+
+.rpc-line {
+  white-space: pre;
+}
+
+.rpc-line .strong {
+  font-weight: 700;
+  color: var(--cream);
+}
+
+/* The bids line sits over its unseen widest, so the panel keeps its width as the bids come in. Any room left over is
+   after it, not between it and the dot. */
+.rpc-bids {
+  display: inline-grid;
+  justify-items: start;
+}
+
+.rpc-bids > * {
+  grid-area: 1 / 1;
+}
+
+.rpc-sizer {
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+
+.roundpanel[data-form="line"] .rp-compact {
+  column-gap: 0.8em;
+}
+
+.roundpanel[data-form="line"] .rpc-called {
+  display: none;
+}
+
+.roundpanel[data-form="lines"] .rp-compact {
+  display: grid;
+  grid-template-columns: auto auto auto;
+  justify-content: center;
+  justify-items: center;
+}
+
+.roundpanel[data-form="lines"] .rpc-head {
+  grid-column: 1 / -1;
+}
+
+.roundpanel[data-form="lines"] .rpc-kind {
+  display: contents;
+}
+
+.roundpanel[data-form="lines"] .rpc-type {
+  display: none;
+}
+
+/* The notices keep clear of the corner: the buttons at the left and the round panel at the right. */
+.window[data-compact] .notices,
+.window[data-layout="desktop"][data-compact]:has(.notice[data-kind="restart"]) .notices {
+  max-width: calc(100% - 2 * max(16px, var(--corner-room, 0px)));
+}
+
+/* The main menu has no bar, so its foot has Settings, Rules and Full screen. */
+.window[data-compact] .menu-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+/* The menu list, as a centred dialog. */
+.window[data-compact] .menu-sheet[data-placement="dialog"] {
+  width: min(420px, calc(100% - 32px));
+}

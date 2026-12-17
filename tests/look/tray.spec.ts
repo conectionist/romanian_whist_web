@@ -52,17 +52,17 @@ type Form = "question" | "bids" | "below";
 const TOUCH: [number, number, Record<string, Form>][] = [
   [1280, 800, { bidding: "question", "table-bidding-8": "question" }],
   [1180, 820, { bidding: "question", "table-bidding-8": "question" }],
-  [1100, 740, { bidding: "question", "table-bidding-8": "bids" }],
+  [1100, 740, { bidding: "question", "table-bidding-8": "question" }],
   [820, 1180, { bidding: "bids", "table-bidding-8": "bids" }],
   [744, 1133, { bidding: "bids", "table-bidding-8": "bids" }],
   [390, 844, { bidding: "below", "table-bidding-8": "below" }],
   [1920, 1080, { bidding: "question", "table-bidding-8": "question" }],
 ];
-// Windows the table fills whole under a mouse: one just under 0.85 of 1366 by 686 either way, as low as 1366 wide
-// goes and as tall as a screen gets. A larger window is laid out, in tests/look/layout.spec.ts.
+// Windows the table fills whole under a mouse: one as low as 1366 wide goes, and one narrower than the compact table's
+// least. A larger window is laid out or compact, in tests/look/layout.spec.ts.
 const MOUSE: [number, number][] = [
   [1366, 580],
-  [1161, 1080],
+  [900, 700],
 ];
 
 function expectApart(strip: Box, tray: Box, handTop: number, handBottom: number, panelBottom: number, form: string | undefined): void {

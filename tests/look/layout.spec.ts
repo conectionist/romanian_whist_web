@@ -303,7 +303,7 @@ test.describe("the corner buttons", () => {
       ] as const) {
         await page.setViewportSize({ width, height });
         await open(page, shot, "en");
-        for (const button of await page.locator(".corner-buttons .btn").all()) {
+        for (const button of await page.locator(".corner-buttons .btn:not([hidden])").all()) {
           const iconOnly = await button.evaluate((node) => node.classList.contains("icon"));
           await expect(button, `${shot} at ${width} by ${height}`).toHaveAccessibleName(/\S/);
           if (iconOnly) {
@@ -484,11 +484,12 @@ for (const [width, height, touch] of [
 }
 
 // Where everything the table draws is, in an order that does not follow the document's: a table that has been the
-// scaled one and back has its elements in another order.
+// scaled one and back has its elements in another order. The layer for the bid strip is left out while it is empty, as it is
+// in the scaled table, which keeps the strip in its stage: it keeps the transform of the table before, with nothing in it.
 const everything = (page: Page) =>
   page.evaluate(() =>
     Array.from(document.querySelectorAll(".view *"))
-      .filter((node) => node.getClientRects().length > 0)
+      .filter((node) => node.getClientRects().length > 0 && !(node.classList.contains("space-top") && node.childElementCount === 0))
       .map((node) => {
         const box = node.getBoundingClientRect();
         const rounded = [box.x, box.y, box.width, box.height].map((value) => (Math.round(value * 2) / 2).toFixed(1));
@@ -810,10 +811,22 @@ const FULL_SCREEN: [number, number, boolean, boolean][] = [
   [1366, 686, false, false],
   [1920, 1080, false, false],
   [1161, 584, false, false],
-  [1024, 600, false, false],
   [1366, 1024, true, false],
   [1180, 820, true, false],
 ];
+
+// The compact table has no menu bar, so a mouse's Full screen button is not there and no Exit stands at its far side.
+test.describe("the Full screen button at 1024 by 600 with a mouse", () => {
+  test.use({ viewport: { width: 1024, height: 600 } });
+
+  test("is not there, for the compact table has no menu bar", async ({ page }) => {
+    await page.goto("/look.html?shot=table-4-players&lang=en");
+    await page.waitForSelector("body[data-ready]");
+    await expect(page.locator(".view")).toHaveAttribute("data-fit", "compact");
+    await expect(page.locator(".menu-full")).toBeHidden();
+    await expect(page.locator(".menu-item.far")).toBeHidden();
+  });
+});
 
 for (const [width, height, touch, shown] of FULL_SCREEN) {
   test.describe(`the Full screen button at ${width} by ${height} with ${touch ? "a finger" : "a mouse"}`, () => {
@@ -902,5 +915,468 @@ test.describe("the Full screen button as the window changes", () => {
     // Released elsewhere, which is no click on the button.
     await page.mouse.move(box.x + box.width / 2, 300);
     await page.mouse.up();
+  });
+});
+
+// The compact table, for tablets and narrow windows: every card slim, three icon buttons in place of the menu bar, the
+// round panel on one line or two, and an edge panel that is its tab alone while it is closed.
+const COMPACT: [number, number, boolean][] = [
+  [1180, 820, true],
+  [1180, 746, true],
+  [1133, 660, true],
+  [1024, 690, true],
+  [960, 600, true],
+  [1024, 640, false],
+  [1100, 700, false],
+];
+
+async function openCompact(page: Page, shot: string, language: string, query = ""): Promise<void> {
+  await page.goto(`/look.html?shot=${shot}&lang=${language}${query}`);
+  await page.waitForSelector("body[data-ready]");
+  await expect(page.locator(".window")).toHaveAttribute("data-layout", "desktop");
+  await expect(page.locator(".window")).toHaveAttribute("data-compact", "");
+  await expect(page.locator(".view")).toHaveAttribute("data-fit", "compact");
+}
+
+// What the compact form draws that the others do not: the corner's buttons and the round panel as they stand, and the text
+// of the round panel as the eye has it.
+async function compactParts(page: Page) {
+  return page.evaluate(() => {
+    const box = (node: Element) => node.getBoundingClientRect().toJSON() as { x: number; y: number; width: number; height: number; right: number; bottom: number };
+    const text = (selector: string) => {
+      const node = document.querySelector<HTMLElement>(selector)!;
+      return { size: parseFloat(getComputedStyle(node).fontSize), words: node.textContent!.replace(/\s+/g, " ").trim() };
+    };
+    const buttons = Array.from(document.querySelectorAll<HTMLElement>(".corner-buttons .btn")).filter((node) => node.getClientRects().length > 0);
+    const round = document.querySelector<HTMLElement>(".roundpanel")!;
+    return {
+      buttons: buttons.map((node) => ({ name: node.dataset.button!, ...box(node) })),
+      round: { ...box(round), form: round.dataset.form },
+      head: text(".rp-compact .rpc-head"),
+      kind: text(".rp-compact .rpc-kind"),
+      bids: text(".rp-compact .rpc-line"),
+      scroll: { x: document.querySelector(".view")!.scrollLeft, y: document.querySelector(".view")!.scrollTop },
+    };
+  });
+}
+
+for (const [width, height, touch] of COMPACT) {
+  test.describe(`the compact table at ${width} by ${height} with ${touch ? "a finger" : "a mouse"}`, () => {
+    test.use({ viewport: { width, height }, hasTouch: touch, isMobile: touch });
+
+    for (const language of ["en", "ro"]) {
+      for (const [players, shot] of SHOTS) {
+        test(`keeps its buttons, panels, tabs and players apart with ${players} players in ${language}, open and folded, in text that reads`, async ({ page }) => {
+          await openCompact(page, shot, language);
+          const opened = await measure(page);
+          const names = opened.panels.map((box) => box.name).filter((name) => name !== "scores" && name !== "trick panel");
+          expect(names.sort()).toEqual(["button history", "button last-trick", "button menu", "left tab", "right tab", "round panel"]);
+          expect(touching(opened), "as drawn").toEqual([]);
+          for (const box of [...opened.panels, ...opened.others, ...(opened.hand === null ? [] : [opened.hand])]) {
+            expect(box.x, `${box.name} left`).toBeGreaterThanOrEqual(-0.5);
+            expect(box.y, `${box.name} top`).toBeGreaterThanOrEqual(-0.5);
+            expect(box.r, `${box.name} right`).toBeLessThanOrEqual(width + 0.5);
+            if (box !== opened.hand) {
+              expect(box.b, `${box.name} bottom`).toBeLessThanOrEqual(height + 0.5);
+            }
+          }
+          expect(opened.names.length, "names").toBe(players);
+          // The table has no menu bar: the view is the window.
+          expect(await page.locator(".menu-band").isHidden(), "no menu bar").toBe(true);
+          expect((await page.locator(".view").boundingBox())!.y, "the view starts at the window's top").toBe(0);
+
+          // The text is at its least size or more: panels 15, names 22, the top player's 15.
+          expect(within(opened.text.scores, 15, 24), `scores ${opened.text.scores}`).toBe(true);
+          expect(within(opened.text.trick, 15, 24), `trick panel ${opened.text.trick}`).toBe(true);
+          for (const { seat, size } of opened.names) {
+            const top = isTop(players, stepsFromBottom(players, 0, seat));
+            expect(size, `the name of seat ${seat}`).toBeGreaterThanOrEqual((top ? 15 : 22) - 0.06);
+            expect(size, `the name of seat ${seat}`).toBeLessThanOrEqual(34.06);
+          }
+
+          // Three buttons of 48, 6 apart and 8 in; the round panel 8 from the corner, on one line from 1150 wide.
+          const parts = await compactParts(page);
+          expect(parts.buttons.map((button) => button.name)).toEqual(["menu", "history", "last-trick"]);
+          parts.buttons.forEach((button, at) => {
+            expect(button.width, `${button.name} wide`).toBeCloseTo(48, 1);
+            expect(button.height, `${button.name} high`).toBeCloseTo(48, 1);
+            expect(button.x, `${button.name} left`).toBeCloseTo(8 + 54 * at, 1);
+            expect(button.y, `${button.name} top`).toBeCloseTo(8, 1);
+          });
+          expect(parts.round.right, "the round panel's right").toBeCloseTo(width - 8, 1);
+          expect(parts.round.y, "the round panel's top").toBeCloseTo(8, 1);
+          expect(parts.round.form).toBe(width >= 1150 ? "line" : "lines");
+          expect(parts.round.height).toBeCloseTo(width >= 1150 ? 48 : 56, 1);
+          expect(parts.head.size, "the round panel's heading").toBeGreaterThanOrEqual(15);
+          expect(parts.kind.size, "the round panel's second part").toBeCloseTo(15, 1);
+          expect(parts.bids.size, "the round panel's bids").toBeCloseTo(15, 1);
+          expect(parts.bids.words).toMatch(language === "en" ? /^Bids \d+ of \d+$/ : /^Licitate \d+ din \d+$/);
+          expect(parts.scroll, "nothing scrolls").toEqual({ x: 0, y: 0 });
+
+          // Folded and opened by their tabs, nothing touches either, and a closed panel is its tab alone at the window's edge.
+          await fold(page);
+          const folded = await measure(page);
+          expect(folded.panels.map((box) => box.name).sort()).toEqual(["button history", "button last-trick", "button menu", "left tab", "right tab", "round panel"]);
+          expect(touching(folded), "folded").toEqual([]);
+          const tab = (m: Measured, name: string) => m.panels.find((box) => box.name === name)!;
+          expect(tab(folded, "left tab").x, "the trick panel's tab at the left edge").toBeCloseTo(0, 1);
+          expect(tab(folded, "right tab").r, "the scores' tab at the right edge").toBeCloseTo(width, 1);
+        });
+      }
+    }
+
+    for (const language of ["en", "ro"]) {
+      for (const shot of ["bidding", "table-bidding-8"]) {
+        test(`keeps the bid strip between the tray and your hand, with bids 44 apart, with ${shot} in ${language}`, async ({ page }) => {
+          await openCompact(page, shot, language);
+          for (const folded of [false, true]) {
+            if (folded) {
+              await fold(page);
+            }
+            const m = await measure(page);
+            expect(m.strip, "the strip").not.toBeNull();
+            expect(m.strip!.y, "under the tray").toBeGreaterThanOrEqual(m.tray!.b - 0.5);
+            expect(m.strip!.b, "over your hand").toBeLessThanOrEqual(m.hand!.y + 0.5);
+            expect(touching(m), folded ? "folded" : "as drawn").toEqual([]);
+            expect(Math.abs((m.strip!.x + m.strip!.r) / 2 - width / 2), "centred across").toBeLessThan(1);
+            if (m.text.question.length > 0) {
+              expect(within(m.text.question, 22, 36), `the question ${m.text.question}`).toBe(true);
+            }
+            const bids = await page.locator(".bidstrip .opt:not([hidden])").evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().toJSON()));
+            expect(bids.length).toBeGreaterThan(1);
+            expect(bids[1].x - bids[0].x, "bids a finger's width apart").toBeGreaterThanOrEqual(43.5);
+            // A touch up to 20 from a bid's middle, each way, is the bid's where a finger is the pointer: its touch area is made
+            // up past its drawing. The strip takes touches once it has come in.
+            const missed = () =>
+              page.locator(".bidstrip .opt:not([hidden])").evaluateAll((nodes) =>
+                nodes.flatMap((node) => {
+                  const box = node.getBoundingClientRect();
+                  return [-20, 20].flatMap((dx) => [-20, 20].map((dy) => ({ bid: node.textContent, hit: document.elementFromPoint(box.x + box.width / 2 + dx, box.y + box.height / 2 + dy)?.closest(".opt") === node })));
+                }).filter((point) => !point.hit),
+              );
+            if (touch) {
+              await expect.poll(missed, "a bid is a target").toEqual([]);
+            }
+          }
+        });
+      }
+    }
+
+    test("keeps a tab's touch off every card, bid and button beside it, and the tab itself reachable", async ({ page }) => {
+      for (const shot of ["table-4-players", "table-6-players", "bidding"]) {
+        await openCompact(page, shot, "en");
+        for (const folded of [false, true]) {
+          if (folded) {
+            await fold(page);
+          }
+          const found = await page.evaluate(() => {
+            const hud = document.querySelector<HTMLElement>(".hud")!;
+            const out: string[] = [];
+            const near = Array.from(document.querySelectorAll<HTMLElement>(".seat:not([hidden]), .corner-buttons .btn, .roundpanel, .hand .hcard:not([hidden]), .bidstrip .opt:not([hidden])")).filter((node) => node.getClientRects().length > 0 && !node.matches('.seat[data-seat="0"]'));
+            for (const edge of ["left", "right"] as const) {
+              const tab = document.querySelector<HTMLElement>(`.edge[data-edge="${edge}"] .edge-tab`)!.getBoundingClientRect();
+              const reach = parseFloat(hud.style.getPropertyValue(`--reach-${edge}`)) || 44;
+              const high = Math.max(tab.height, 44);
+              const touch = { left: edge === "left" ? tab.left : tab.right - reach, right: edge === "left" ? tab.left + reach : tab.right, top: tab.top + tab.height / 2 - high / 2, bottom: tab.top + tab.height / 2 + high / 2 };
+              if (reach < tab.width - 0.5 || reach > 44.5) {
+                out.push(`${edge}: reach ${reach}`);
+              }
+              for (const node of near) {
+                const b = node.getBoundingClientRect();
+                if (b.left < touch.right - 0.5 && b.right > touch.left + 0.5 && b.top < touch.bottom - 0.5 && b.bottom > touch.top + 0.5) {
+                  out.push(`${edge} tab's touch reaches over ${node.className || node.tagName}`);
+                }
+              }
+              const centre = document.elementFromPoint(tab.left + tab.width / 2, tab.top + tab.height / 2);
+              if (centre?.closest(".edge-tab") === null) {
+                out.push(`${edge} tab is covered by ${centre?.className}`);
+              }
+            }
+            return out;
+          });
+          expect(found, `${shot}, ${folded ? "folded" : "as drawn"}`).toEqual([]);
+        }
+      }
+    });
+
+    for (const [players, shot] of SHOTS) {
+      test(`covers the rank and suit of no card of yours, with ${players} players, folded or not, with your bid said`, async ({ page }) => {
+        await openCompact(page, shot, "en");
+        expect(await coverOfIndexes(page), "as it is").toEqual([]);
+        await fold(page);
+        expect(await coverOfIndexes(page), "folded").toEqual([]);
+        await said(page, stateOf(shot), 0);
+        expect(await coverOfIndexes(page), "with your bid said").toEqual([]);
+      });
+    }
+
+    for (const shot of ["bidding", "table-bidding-8"]) {
+      test(`covers no card of yours under the bid strip, with ${shot}`, async ({ page }) => {
+        await openCompact(page, shot, "en");
+        await fold(page);
+        expect(await coverOfIndexes(page), "folded").toEqual([]);
+      });
+    }
+
+    for (const players of [2, 4, 6]) {
+      test(`keeps the top player's bid and presence whole in the view, with ${players} players`, async ({ page }) => {
+        await openCompact(page, `table-${players}-players`, "en");
+        const state = stateOf(`table-${players}-players`);
+        const seat = players / 2;
+        await said(page, state, seat);
+        const tops = await page.evaluate((top) => {
+          const chip = document.querySelector<HTMLElement>(`.seat[data-seat="${top}"] .presence`)!;
+          chip.textContent = "Away";
+          chip.hidden = false;
+          const view = document.querySelector(".view")!.getBoundingClientRect().top;
+          return { bubble: document.querySelector(".bubble:not([hidden]) .bubble-pill")!.getBoundingClientRect().top - view, presence: chip.getBoundingClientRect().top - view };
+        }, seat);
+        expect(tops.bubble).toBeGreaterThanOrEqual(-0.1);
+        expect(tops.presence).toBeGreaterThanOrEqual(-0.1);
+      });
+    }
+
+    for (const players of [2, 3, 4, 5, 6]) {
+      test(`apart in a watched game, the bottom player's panel inside the window, with ${players} players`, async ({ page }) => {
+        await openCompact(page, `table-${players}-players`, "en");
+        const state = stateOf(`table-${players}-players`);
+        state.snapshot.you = null;
+        state.prompt = null;
+        for (const each of state.snapshot.seats) {
+          each.cards = 8;
+          delete each.hand;
+        }
+        await lookApply(page, { type: "sync", seq: 0, ...state });
+        await expect(page.locator(".hand .hcard:not([hidden])")).toHaveCount(0);
+        const watched = await measure(page);
+        expect(touching(watched)).toEqual([]);
+        expect(watched.yours!.b, "the bottom player's panel is inside").toBeLessThanOrEqual(height + 0.5);
+      });
+    }
+
+    test("does not scroll or leave the window while its fonts and panels are measured", async ({ page }) => {
+      await openCompact(page, "table-6-players", "ro");
+      const overflow = await page.evaluate(() => ({ w: document.documentElement.scrollWidth - window.innerWidth, h: document.documentElement.scrollHeight - window.innerHeight }));
+      expect(overflow.w).toBeLessThanOrEqual(0);
+      expect(overflow.h).toBeLessThanOrEqual(0);
+    });
+  });
+}
+
+// The round panel keeps its width as the bids come in, and says in a called-out round, on two lines, which round it is after
+// the round's number.
+test.describe("the compact round panel", () => {
+  for (const [width, height] of [
+    [1180, 746],
+    [1024, 690],
+  ] as const) {
+    test.describe(`at ${width} by ${height}`, () => {
+      test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
+
+      test("keeps its width while the bids come in", async ({ page }) => {
+        await openCompact(page, "table-4-players", "en");
+        const state = stateOf("table-4-players");
+        const widthOf = () => page.locator(".roundpanel").evaluate((panel) => panel.getBoundingClientRect().width);
+        const before = await widthOf();
+        for (const [at, seat] of [1, 2, 3].entries()) {
+          state.snapshot.seats[seat].bet = 2;
+          await lookApply(page, { type: "game", seq: at + 1, game: 1, event: { kind: "betPlaced", seat, bet: 2 }, snapshot: state.snapshot });
+          expect(await widthOf(), `after ${at + 1} bids`).toBeCloseTo(before, 1);
+        }
+      });
+
+      test("puts the round type, in its own colour, after the round's number where it is called out on two lines", async ({ page }) => {
+        await openCompact(page, "table-4-players", "en");
+        const state = stateOf("table-4-players");
+        state.snapshot.round.type = "forehead";
+        await lookApply(page, { type: "sync", seq: 0, ...state });
+        const shown = await page.evaluate(() => {
+          const visible = (selector: string) => {
+            const node = document.querySelector<HTMLElement>(selector)!;
+            return node.getClientRects().length > 0 && getComputedStyle(node).display !== "none" ? { words: node.textContent!.trim(), color: getComputedStyle(node).color } : null;
+          };
+          const gold = (() => {
+            const probe = document.createElement("span");
+            probe.style.color = "var(--gold-bright)";
+            document.body.appendChild(probe);
+            const colour = getComputedStyle(probe).color;
+            probe.remove();
+            return colour;
+          })();
+          return { called: visible(".rpc-called"), type: visible(".rpc-type"), gold, form: document.querySelector<HTMLElement>(".roundpanel")!.dataset.form };
+        });
+        if (shown.form === "lines") {
+          expect(shown.called?.words).toMatch(/Forehead$/);
+          expect(shown.called?.color).toBe(shown.gold);
+          expect(shown.type, "the type is not said twice").toBeNull();
+        } else {
+          expect(shown.called, "the type is not said twice").toBeNull();
+          expect(shown.type?.words).toBe("Forehead");
+          expect(shown.type?.color).toBe(shown.gold);
+        }
+      });
+    });
+  }
+});
+
+// The server's restart banner stays up for minutes: in the compact table it stands between the corner buttons and the
+// round panel, inside the window and over nothing a finger has to reach.
+for (const [width, height, touch] of [
+  [960, 600, true],
+  [1180, 746, true],
+  [1024, 640, false],
+] as const) {
+  test.describe(`the restart banner over the compact table at ${width} by ${height} with ${touch ? "a finger" : "a mouse"}`, () => {
+    test.use({ viewport: { width, height }, hasTouch: touch, isMobile: touch });
+
+    for (const language of ["en", "ro"]) {
+      for (const shot of ["notice-restarting", "menu-restarting"]) {
+        test(`over ${shot} in ${language} is inside the window and clear of every control`, async ({ page }) => {
+          await page.goto(`/look.html?shot=${shot}&lang=${language}`);
+          await page.waitForSelector("body[data-ready]");
+          const banner = page.locator('.notice[data-kind="restart"]');
+          await expect(banner).toBeVisible();
+          await expect(banner).toContainText("18:45");
+          const found = await page.evaluate(() => {
+            const note = document.querySelector('.notice[data-kind="restart"]')!.getBoundingClientRect();
+            const meets = (box: DOMRect) => box.left < note.right && box.right > note.left && box.top < note.bottom && box.bottom > note.top;
+            const over = Array.from(document.querySelectorAll<HTMLElement>("button, a[href], .roundpanel, .edge-tab"))
+              .filter((node) => !node.closest("[hidden]") && !node.closest(".notices") && node.getBoundingClientRect().width > 0)
+              .filter((node) => meets(node.getBoundingClientRect()))
+              .map((node) => `${node.className || node.tagName}: ${node.textContent}`);
+            return { over, inside: note.left >= -0.5 && note.right <= window.innerWidth + 0.5 && note.top >= -0.5 && note.bottom <= window.innerHeight + 0.5 };
+          });
+          expect(found).toEqual({ over: [], inside: true });
+          expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+        });
+      }
+    }
+  });
+}
+
+// A window resized into the compact table, or out of it, is drawn as one opened there, across every line of the table.
+for (const [touch, windows] of [
+  [false, [[1920, 1080], [1280, 720], [1100, 700], [1024, 640], [1366, 686], [1024, 600], [950, 600], [949, 600], [950, 599], [1162, 584], [1161, 700], [1200, 610]]],
+  [true, [[1366, 1024], [1180, 820], [1024, 690], [960, 600], [949, 600], [950, 599], [844, 390], [1180, 746], [1366, 1024], [1024, 1366], [820, 1180]]],
+] as [boolean, [number, number][]][]) {
+  test.describe(`a window resized into the compact table with ${touch ? "a finger" : "a mouse"}`, () => {
+    test.use({ viewport: { width: windows[0][0], height: windows[0][1] }, hasTouch: touch, isMobile: touch });
+
+    for (const shot of ["table-4-players", "table-6-players", "bidding"]) {
+      test(`is drawn as if it had been opened there, with ${shot}`, async ({ page, browser }) => {
+        await open(page, shot, "en");
+        for (const [width, height] of windows.slice(1)) {
+          await page.setViewportSize({ width, height });
+          await page.waitForTimeout(500);
+          const context = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch, deviceScaleFactor: 1 });
+          const opened = await context.newPage();
+          await opened.goto(new URL(`/look.html?shot=${shot}&lang=en`, page.url()).href);
+          await opened.waitForSelector("body[data-ready]");
+          await opened.waitForTimeout(400);
+          const fresh = await everything(opened);
+          await context.close();
+          expect(await everything(page), `${width} by ${height}`).toEqual(fresh);
+          // The menu bar and the table agree: no bar where the table is compact or the scaled one, a bar where it is the
+          // desktop's, laid or whole.
+          const barless = (await page.locator(".window").getAttribute("data-layout")) !== "desktop" || (await page.locator(".view").getAttribute("data-fit")) === "compact";
+          expect(await page.locator(".menu-band").isHidden(), `${width} by ${height}: the bar goes with the table`).toBe(barless);
+        }
+      });
+    }
+  });
+}
+
+// An upright tablet where the compact table does not fit is given the whole table and a hint to turn it sideways.
+test.describe("the hint to turn a tablet sideways", () => {
+  test.use({ viewport: { width: 820, height: 1180 }, hasTouch: true, isMobile: true });
+
+  const hint = (page: Page) => page.locator(".tablet-hint");
+
+  for (const language of ["en", "ro"]) {
+    for (const [players, shot] of SHOTS) {
+      const compact = players === 2;
+      test(`${compact ? "gives way to the compact table" : "stands in the empty band between the corner panels and the table"}, with ${players} players in ${language}`, async ({ page }) => {
+        await page.goto(`/look.html?shot=${shot}&lang=${language}`);
+        await page.waitForSelector("body[data-ready]");
+        if (compact) {
+          await expect(page.locator(".view")).toHaveAttribute("data-fit", "compact");
+          await expect(hint(page)).toBeHidden();
+          return;
+        }
+        await expect(page.locator(".view")).not.toHaveAttribute("data-fit", /^(compact|laid)$/);
+        await expect(hint(page)).toBeVisible();
+        await expect(hint(page)).toContainText(language === "en" ? "Turn your tablet sideways: the table needs the room." : "Rotește tableta: masa are nevoie de loc.");
+        const found = await page.evaluate(() => {
+          const rect = (node: Element) => node.getBoundingClientRect().toJSON() as { left: number; top: number; right: number; bottom: number; width: number; height: number };
+          const mine = rect(document.querySelector(".tablet-hint")!);
+          const others = Array.from(document.querySelectorAll<HTMLElement>(".corner-buttons .btn, .roundpanel, .seat:not([hidden]), .edge > .panel, .edge-tab, .hand .hcard:not([hidden]), .bidstrip:not([hidden]), .trump-tray, .notices .notice")).filter((node) => node.getClientRects().length > 0);
+          return {
+            mine,
+            over: others.filter((node) => { const b = rect(node); return b.left < mine.right && b.right > mine.left && b.top < mine.bottom && b.bottom > mine.top; }).map((node) => String(node.className || node.tagName)),
+            close: rect(document.querySelector(".tablet-hint .hint-close")!),
+            full: document.querySelector(".tablet-hint .hint-btn") === null ? null : rect(document.querySelector(".tablet-hint .hint-btn")!),
+            width: window.innerWidth,
+            menuBar: document.querySelector(".menu-band") === null ? 0 : rect(document.querySelector(".menu-band")!).bottom,
+          };
+        });
+        expect(found.over, "covers nothing").toEqual([]);
+        expect(found.mine.left, "inside the window").toBeGreaterThanOrEqual(0);
+        expect(found.mine.right, "inside the window").toBeLessThanOrEqual(found.width);
+        expect(found.close.width, "its X is a target").toBeGreaterThanOrEqual(44);
+        expect(found.close.height, "its X is a target").toBeGreaterThanOrEqual(44);
+        expect(found.close.right, "its X in the top right").toBeLessThanOrEqual(found.mine.right + 0.5);
+        expect(found.close.top, "its X in the top right").toBeLessThanOrEqual(found.mine.top + 10);
+        expect(found.full, "a Full screen button where the browser has it").not.toBeNull();
+      });
+    }
+  }
+
+  test("is put away by its X for the visit, and stays away after a reload", async ({ page }) => {
+    await page.goto("/look.html?shot=table-4-players&lang=en");
+    await page.waitForSelector("body[data-ready]");
+    await expect(hint(page)).toBeVisible();
+    await hint(page).locator(".hint-close").click();
+    await expect(hint(page)).toBeHidden();
+    expect(await page.evaluate(() => window.sessionStorage.getItem("whist.turnHintDismissed"))).toBe("1");
+    await page.reload();
+    await page.waitForSelector("body[data-ready]");
+    await expect(page.locator(".view")).not.toHaveAttribute("data-fit", /^(compact|laid)$/);
+    await expect(hint(page)).toBeHidden();
+  });
+
+  test("is not at the main menu, and not under a mouse", async ({ page, browser }) => {
+    await page.goto("/look.html?shot=menu&lang=en");
+    await page.waitForSelector("body[data-ready]");
+    await expect(hint(page)).toBeHidden();
+    const context = await browser.newContext({ viewport: { width: 820, height: 1180 }, hasTouch: false, deviceScaleFactor: 1 });
+    const mouse = await context.newPage();
+    await mouse.goto(new URL("/look.html?shot=table-4-players&lang=en", page.url()).href);
+    await mouse.waitForSelector("body[data-ready]");
+    await mouse.waitForTimeout(300);
+    await expect(mouse.locator(".tablet-hint")).toBeHidden();
+    await context.close();
+  });
+
+  test("is not given to a phone, which has its own", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/look.html?shot=table-4-players&lang=en");
+    await page.waitForSelector("body[data-ready]");
+    await expect(hint(page)).toBeHidden();
+    await expect(page.locator(".rotate-hint")).toBeVisible();
+  });
+
+  test("goes where the window turns sideways, and comes back upright", async ({ page }) => {
+    await page.goto("/look.html?shot=table-4-players&lang=en");
+    await page.waitForSelector("body[data-ready]");
+    await expect(hint(page)).toBeVisible();
+    await expect(page.locator(".menu-band")).toBeVisible();
+    await page.setViewportSize({ width: 1180, height: 820 });
+    await expect(page.locator(".view")).toHaveAttribute("data-fit", "compact");
+    await expect(hint(page)).toBeHidden();
+    await expect(page.locator(".menu-band")).toBeHidden();
+    await page.setViewportSize({ width: 820, height: 1180 });
+    await expect(page.locator(".view")).not.toHaveAttribute("data-fit", /^(compact|laid)$/);
+    await expect(hint(page)).toBeVisible();
+    await expect(page.locator(".menu-band")).toBeVisible();
   });
 });

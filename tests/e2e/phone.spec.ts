@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { createTable, sheet } from "./online";
 import { tapCard } from "./support";
 
-// The scaled table, which a touch screen smaller than 1100 by 740 has, and the desktop's, which a mouse has at
+// The scaled table, which a touch screen smaller than 950 by 600 has, and the desktop's, which a mouse has at
 // every size. Touch is what Chromium emulates with touch events and the coarse pointer the page asks about.
 const touch = { hasTouch: true, isMobile: true, deviceScaleFactor: 2 } as const;
 
@@ -29,10 +29,10 @@ test.describe("a mouse in a phone's window", () => {
   });
 });
 
-test.describe("a touch screen of 1280 by 800", () => {
-  test.use({ viewport: { width: 1280, height: 800 }, ...touch });
+test.describe("a touch screen of 1366 by 800", () => {
+  test.use({ viewport: { width: 1366, height: 800 }, ...touch });
 
-  test("keeps the desktop's table, with the touch enlargements and the menu bar", async ({ page }) => {
+  test("keeps the desktop's table laid out, with the touch enlargements and the menu bar", async ({ page }) => {
     await page.goto("/?solo=4&seed=7&speed=4");
     await stripUp(page);
     expect(await layoutOf(page)).toBe("desktop");
@@ -83,7 +83,7 @@ const WINDOWS = [
   [640, 360],
   [915, 412],
   [829, 690],
-  [960, 600],
+  [949, 600],
   [800, 360],
   [780, 360],
   [832, 384],
@@ -368,8 +368,8 @@ test.describe("the layout changing in the middle of a game", () => {
     // The scaled table has the whole window, with none of the desktop's corner panels, buttons or menu bar.
     expect(await mounts(page)).toMatchObject({ layout: "scaled", hand: "stage", strip: "stage", trick: "stage", lead: "trick", panel: "stage", bar: "none", hud: true, viewTop: 0 });
 
-    // To the desktop's table while a bid is asked for.
-    await page.setViewportSize({ width: 1280, height: 800 });
+    // To the desktop's whole table, which an upright tablet has, while a bid is asked for.
+    await page.setViewportSize({ width: 820, height: 1180 });
     await expect(page.locator(".window")).toHaveAttribute("data-layout", "desktop");
     expect(await mounts(page)).toMatchObject({ layout: "desktop", hand: "space", strip: "space-top", trick: "space", lead: "space", panel: "space", trickTransform: "", stripLeft: "", plates: 0, stage: "none", hud: false, viewTop: 46 });
     expect(await page.locator(".menu-band").boundingBox()).toMatchObject({ height: 46 });

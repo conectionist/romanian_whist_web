@@ -11,7 +11,7 @@ import { EdgePanel } from "./edgePanel";
 import { dismissSmallNotice, fullscreenFacts, smallNoticeDismissed, smallNoticeFor } from "./fullscreen";
 import { PAGE_CHIP_HEIGHT, noteBeside, pageLayout, stripBeside, type PageLayout } from "./geometry/page";
 import { edgeMiddles, seatRects } from "./geometry/edges";
-import { WIDEST_FAN, layOut, wantedFor, type Layout, type Sizes } from "./geometry/layout";
+import { FREE, WIDEST_FAN, layOut, layOutCompact, roundLinesFor, tabReach, wantedFor, type Layout, type Sizes } from "./geometry/layout";
 import { stripArea, type ScaledLayout } from "./geometry/scaled";
 import { humanSeated } from "./geometry/seats";
 import { desktopArrangement, laidArrangement, scaledArrangement, scaledFan, type Arrangement, type Spot } from "./geometry/spots";
@@ -20,7 +20,8 @@ import { HandView } from "./hand";
 import { LeadMark } from "./leadMark";
 import { touched } from "./pointer";
 import { RackView, shownFor } from "./rack";
-import { RoundPanel } from "./roundPanel";
+import { TabletHint } from "./rotateHint";
+import { RoundPanel, type RoundForm } from "./roundPanel";
 import { ScaledChrome } from "./scaledChrome";
 import { Scoreboard } from "./scoreboard";
 import { SeatPanel, countdownFor, panelScale } from "./seatPanel";
@@ -53,6 +54,21 @@ const BUBBLE_INSET = 2;
 
 // How long the window must be still, after it was resized, before the table's panels may open again.
 export const DRAG_MS = 150;
+
+// What the layout's sizes are measured for: the desktop's round panel, or the compact form's on one line or two.
+type SizeForm = "desktop" | RoundForm;
+
+// How many pixels a laid-out table keeps clear for the notices at each side of the top: the corner's buttons or the
+// round panel, whichever is wider, and the room round them.
+const CORNER_AIR = 8;
+
+// How far the tablet hint keeps from what is above and below it.
+const HINT_AIR = 8;
+
+// The compact form's round panel on one line where the window is wide enough, and on two otherwise.
+function roundFormFor(view: Size): RoundForm {
+  return roundLinesFor(view) === 1 ? "line" : "lines";
+}
 
 // The largest of two sizes, each way.
 function atLeast(a: Size, b: Size): Size {
@@ -105,6 +121,7 @@ export class TableScene {
   private readonly scoreboard = new Scoreboard();
   private readonly trickPanel = new TrickPanel();
   private readonly buttons = new CornerButtons();
+  private readonly hint = new TabletHint();
   // The trick panel hides at the left edge and the scores fold at the right. Each choice is kept for the web app's
   // life, across games and layouts; with none, a laid-out table opens each where it has room.
   private readonly trickEdge = new EdgePanel({
@@ -121,7 +138,10 @@ export class TableScene {
     panel: this.scoreboard.element,
     id: "edge-scores",
     name: t("scoreboard", "Scores"),
-    show: (open) => this.scoreboard.setFolded(!open),
+    show: (open, hides) => {
+      this.scoreboard.element.hidden = hides && !open;
+      this.scoreboard.setFolded(!open && !hides);
+    },
   });
   private readonly chrome: ScaledChrome;
   private readonly handlers: Record<"history" | "lastTrick" | "menu" | "scores", () => void> = {
@@ -140,16 +160,20 @@ export class TableScene {
   // again when the seats, their names or the language change, or the fonts load, and only ever grow in between.
   private seatCount = 0;
   private watched = false;
-  private sizes: Sizes | null = null;
-  private sizesFor = "";
+  private readonly sizes = new Map<SizeForm, { sizes: Sizes; generation: number; names: string }>();
   private sizesNow = "";
-  private measureAgain = true;
+  // Counts the times the sizes have to be measured again, each form once for each.
+  private generation = 1;
   private laidView: Size | null = null;
+  private fitChanged: () => void = () => undefined;
   // A drag of the window opens no panel, until it has been still for DRAG_MS.
   private dragging = false;
   private settling: number | null = null;
   // Whether the table's elements carry what a laid-out table sets on them.
   private drawnLaid = false;
+  // Whether the window is one the hint to turn the tablet is for: upright, wider than a phone, and the compact table does
+  // not fit it.
+  private turnHint = false;
 
   constructor(
     readonly view: TableView,
@@ -157,7 +181,7 @@ export class TableScene {
   ) {
     view.space.append(this.top.element, this.tray.element, this.trick.element, this.leadMark.element, this.hand.element);
     // Tab goes through the hud in this order.
-    view.hud.append(this.buttons.element, this.roundPanel.element, this.trickEdge.element, this.scoreEdge.element);
+    view.hud.append(this.buttons.element, this.roundPanel.element, this.trickEdge.element, this.scoreEdge.element, this.hint.element);
     view.top.append(this.bidStrip.element);
     // The scene starts as the desktop's table, and mount() only runs for a change of layout: the logo is the
     // scaled table's, and the strip is already the desktop's.
@@ -170,6 +194,7 @@ export class TableScene {
     this.scoreEdge.setChooseHandler(() => this.view.refit());
     this.buttons.onHistory(() => this.handlers.history());
     this.buttons.onLastTrick(() => this.handlers.lastTrick());
+    this.buttons.onMenu(() => this.handlers.menu());
     this.chrome = new ScaledChrome({
       menu: () => this.handlers.menu(),
       history: () => this.handlers.history(),
@@ -200,6 +225,9 @@ export class TableScene {
     }
     this.layout = layout;
     this.scaledLayouts.clear();
+    const compact = layout.kind === "desktop" && layout.fit === "compact";
+    this.trickEdge.setCompact(compact);
+    this.scoreEdge.setCompact(compact);
     // The view asks for a layout only where the table is laid out, so the last one must not outlive that.
     this.laid = null;
     this.laidView = null;
@@ -277,7 +305,8 @@ export class TableScene {
     this.handlers.lastTrick = handler;
   }
 
-  // Told when the scaled table's menu or pause button, or its round chip or side panels, are tapped.
+  // Told when the menu or pause button of the scaled table or of the compact one, or the scaled table's round chip or side
+  // panels, are tapped.
   onMenu(handler: () => void): void {
     this.handlers.menu = handler;
   }
@@ -357,6 +386,8 @@ export class TableScene {
     this.trickPanel.update(model);
     this.bidStrip.update(model);
     this.noteSizes(model, headingChanged);
+    // The window's table may change with what the sizes now are, before anything is drawn for it.
+    this.fitChanged();
     this.view.refit(false);
 
     const arrangement = this.arrangementFor(model, scaledTable);
@@ -480,27 +511,31 @@ export class TableScene {
     const now = [currentLanguage(), ...model.seats.map((seat) => seat.name)].join("\u0000");
     if (now !== this.sizesNow) {
       this.sizesNow = now;
-      this.measureAgain = true;
+      this.generation++;
     }
-    this.measureAgain ||= headingChanged;
+    if (headingChanged) {
+      this.generation++;
+    }
   }
 
   // The panels' sizes in their own units, each at its largest in this game, or none while they have no size yet:
-  // a table is not laid out then. A size that grew keeps its growth while the seats, names and language stay.
-  private layoutSizes(): Sizes | null {
-    if (this.measureAgain || this.sizes === null) {
-      const next = this.measure();
-      if (next === null) {
-        return null;
-      }
-      this.sizes = this.sizes !== null && this.sizesFor === this.sizesNow ? grownSizes(this.sizes, next) : next;
-      this.sizesFor = this.sizesNow;
-      this.measureAgain = false;
+  // a table is not laid out then. A size that grew keeps its growth while the seats, names and language stay. The round
+  // panel's size is of the form asked for, each kept on its own.
+  private layoutSizes(form: SizeForm): Sizes | null {
+    const held = this.sizes.get(form);
+    if (held !== undefined && held.generation === this.generation) {
+      return held.sizes;
     }
-    return this.sizes;
+    const next = this.measure(form);
+    if (next === null) {
+      return null;
+    }
+    const sizes = held !== undefined && held.names === this.sizesNow ? grownSizes(held.sizes, next) : next;
+    this.sizes.set(form, { sizes, generation: this.generation, names: this.sizesNow });
+    return sizes;
   }
 
-  private measure(): Sizes | null {
+  private measure(form: SizeForm): Sizes | null {
     const { hud, top } = this.view;
     if (hud.hidden) {
       return null;
@@ -511,13 +546,37 @@ export class TableScene {
       scores: this.scoreboard.sizeWhen(false),
       scoresFolded: this.scoreboard.sizeWhen(true),
       trick: TrickPanel.largest(hud),
-      round: { w: this.roundPanel.element.offsetWidth, h: this.roundPanel.element.offsetHeight },
+      round: this.roundPanel.sizeIn(form === "desktop" ? null : form),
       history: buttons.history,
       lastTrick: buttons.lastTrick,
       strip: strip.question,
       stripBare: strip.bids,
     };
+    // Measuring folds the scores, which fixes their names' column: the panel drawn whole is not to keep it.
+    if (this.layout.kind !== "desktop" || this.layout.fit === "whole") {
+      this.scoreboard.forgetNames();
+    }
     return Object.values(sizes).some((size) => size.w <= 0 || size.h <= 0) ? null : sizes;
+  }
+
+  // Whether the compact table fits a window this size with the table now on it, with the strip's question where the
+  // window is upright; none while no table is on screen. The table's panels are measured in the compact form, whatever
+  // form the table is drawn in.
+  compactFits(window: Size): boolean | null {
+    if (this.seatCount < 2) {
+      return null;
+    }
+    const sizes = this.layoutSizes(roundFormFor(window));
+    if (sizes === null) {
+      return null;
+    }
+    return layOutCompact(this.seatCount, window, sizes, FREE, this.watched, window.h > window.w) !== null;
+  }
+
+  // Told when what the table says of whether the compact table fits may have changed: with the seats, the names and
+  // the language, and with the faces.
+  onFitChange(handler: () => void): void {
+    this.fitChanged = handler;
   }
 
   // Where the table stands in a view the desktop's layout is solved for: the first fit of a table, or a view that
@@ -525,7 +584,8 @@ export class TableScene {
   private fitLaid(view: Size): Fit | null {
     const before = this.laid;
     this.laid = null;
-    const sizes = this.seatCount >= 2 ? this.layoutSizes() : null;
+    const compact = this.layout.kind === "desktop" && this.layout.fit === "compact";
+    const sizes = this.seatCount >= 2 ? this.layoutSizes(compact ? roundFormFor(view) : "desktop") : null;
     if (sizes === null) {
       return null;
     }
@@ -534,8 +594,10 @@ export class TableScene {
     }
     this.laidView = { w: view.w, h: view.h };
     const choices = { scores: this.scoreEdge.choice, trick: this.trickEdge.choice };
+    const wanted = wantedFor(choices, before, this.dragging);
     const finger = touched();
-    this.laid = layOut(this.seatCount, view, sizes, wantedFor(choices, before, this.dragging), finger, this.watched, !finger);
+    // A view taller than wide is a window upright, which keeps the strip's question.
+    this.laid = compact ? layOutCompact(this.seatCount, view, sizes, wanted, this.watched, view.h > view.w) : layOut(this.seatCount, view, sizes, wanted, finger, this.watched, !finger);
     return this.laid === null ? null : laidFit(this.laid.board, this.laid.centre);
   }
 
@@ -566,8 +628,10 @@ export class TableScene {
       this.trickEdge.setOpen(this.trickEdge.choice ?? true);
       this.fitStrip(model);
       this.placeEdges(model);
+      this.placeHint();
       return;
     }
+    this.hint.hide();
     this.drawnLaid = true;
     hud.setProperty("--round-k", String(laid.scales.round));
     hud.setProperty("--button-k", String(laid.scales.button));
@@ -575,6 +639,7 @@ export class TableScene {
     hud.setProperty("--edge-left", `${laid.trickTab.y + laid.trickTab.h / 2}px`);
     hud.setProperty("--edge-right", `${laid.scoreTab.y + laid.scoreTab.h / 2}px`);
     this.buttons.setIconsOnly(laid.forms.icons);
+    this.placeCompact(laid);
     // Your card in the last form lies over your cards, which a click on it must reach.
     this.panels.forEach((panel, seat) => panel.setThrough(laid.low && model !== null && seat === model.humanSeat));
     this.scoreEdge.setOpen(laid.scoresOpen);
@@ -588,6 +653,28 @@ export class TableScene {
     });
   }
 
+  // What only the compact form has: the menu button, the round panel in its form, how far a finger's touch on each tab
+  // reaches, and how much of the window's top the notices leave to the corner.
+  private placeCompact(laid: Layout | null): void {
+    const { hud } = this.view;
+    const frame = this.view.frame.style;
+    if (laid === null || !laid.compact || this.laidView === null) {
+      this.buttons.setMenu(false, false);
+      this.roundPanel.setForm(null);
+      for (const name of ["--reach-left", "--reach-right"]) {
+        hud.style.removeProperty(name);
+      }
+      frame.removeProperty("--corner-room");
+      return;
+    }
+    this.buttons.setMenu(true, this.options.online?.() ?? false);
+    this.roundPanel.setForm(roundFormFor(this.laidView));
+    hud.style.setProperty("--reach-left", `${tabReach(laid, laid.trickTab, "left")}px`);
+    hud.style.setProperty("--reach-right", `${tabReach(laid, laid.scoreTab, "right")}px`);
+    const buttons = laid.lastTrick.x + laid.lastTrick.w;
+    frame.setProperty("--corner-room", `${Math.max(buttons, this.laidView.w - laid.round.x) + CORNER_AIR}px`);
+  }
+
   // Gives what a laid-out table set back to the stylesheet.
   private leaveLaid(): void {
     if (!this.drawnLaid) {
@@ -599,6 +686,7 @@ export class TableScene {
       hud.removeProperty(name);
     }
     this.buttons.setIconsOnly(false);
+    this.placeCompact(null);
     this.panels.forEach((panel) => panel.setThrough(false));
     this.hand.setScale(null);
     this.bidStrip.stand(null);
@@ -655,8 +743,31 @@ export class TableScene {
     this.chrome.update(model, layout, { online: this.options.online?.() ?? false, short, under, notice });
   }
 
+  // Says whether the window is one the hint to turn the tablet sideways is for.
+  setTurnHint(wanted: boolean): void {
+    this.turnHint = wanted;
+    this.placeHint();
+  }
+
+  // The hint stands in the empty band of the whole table's view, between what is above it, the corner panels and any
+  // notice, and the table's top seat; where there is no room for it, it is not drawn.
+  placeHint(): void {
+    const placement = this.view.placement;
+    const model = this.last;
+    const { hud, frame } = this.view;
+    if (!this.turnHint || !touched() || this.layout.kind !== "desktop" || this.layout.fit !== "whole" || hud.hidden || model === null || placement === null) {
+      this.hint.hide();
+      return;
+    }
+    const origin = hud.getBoundingClientRect();
+    const bottoms = [this.buttons.element, this.roundPanel.element, ...frame.querySelectorAll<HTMLElement>(".notices .notice")].map((node) => node.getBoundingClientRect().bottom - origin.top);
+    const seats = seatRects(model.seats.length, placement.fit);
+    this.hint.place({ top: Math.max(...bottoms) + HINT_AIR, bottom: Math.min(...seats.map((seat) => seat.y)) - HINT_AIR, width: origin.width });
+  }
+
   // The notice about a small table is drawn again: the page entered or left full screen, or it was put away.
   refreshNotice(): void {
+    this.placeHint();
     if (this.last !== null) {
       this.fitChrome(this.last, this.scaledFor(this.last.seats.length));
     }
@@ -708,7 +819,8 @@ export class TableScene {
     this.roundPanel.measure();
     this.scoreboard.measure();
     // Sizes taken with the fonts that stood in for the real ones must not be kept as the largest.
-    this.sizes = null;
+    this.sizes.clear();
+    this.fitChanged();
     this.view.refit();
     // The scaled table's strip and line fit what their faces measure.
     if (this.last !== null) {

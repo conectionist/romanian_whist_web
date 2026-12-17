@@ -6,17 +6,17 @@ import type { MenuSheet, SheetName } from "../play/sheets";
 import type { Sheet } from "./layer";
 import { SheetButton, actions } from "./parts";
 
-// The menu on a table that has no menu bar: a list that reaches the round history, the last trick, the settings and
-// the rules, and the way out, with the way back to the game as its action. A solo game waits while it is open, and
-// an online one goes on.
+// The menu on a table with no menu bar, the scaled or the compact one: a list that reaches the round history, the last
+// trick, the settings, the rules and the way out, with the way back to the game as its action. A solo game waits while
+// it is open, and an online one goes on.
 
 export type MenuKind = "solo" | "online";
 
 // Which list stands for a sheet the flow names, if any: where the menu bar is gone a solo game's pause and an online game's
 // offer to leave are the list, until the offer to leave is asked for itself, from its row or by a sheet that must leave
 // the table first.
-export function listFor(name: SheetName, facts: { scaled: boolean; gameOn: boolean; leaving: boolean }): MenuKind | null {
-  if (!facts.scaled) {
+export function listFor(name: SheetName, facts: { withoutBar: boolean; gameOn: boolean; leaving: boolean }): MenuKind | null {
+  if (!facts.withoutBar) {
     return null;
   }
   if (name === "pause") {

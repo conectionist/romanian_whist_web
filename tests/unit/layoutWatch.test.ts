@@ -108,6 +108,20 @@ describe("a layout watch", () => {
     expect(sameWindowLayout(desktop("laid", 1300, 700, true), desktop("laid", 1200, 620, true))).toBe(true);
   });
 
+  it("is a change of layout when the size of a window changes where the compact table is asked about, the answer being the size's", () => {
+    const asked = (ask: "fit" | "question", w: number, h: number): WindowLayout => ({ choice: { kind: "desktop", fit: ask === "fit" ? "compact" : "whole", under: false, ask }, size: { w, h } });
+    expect(sameWindowLayout(asked("fit", 1180, 820), asked("fit", 1180, 820))).toBe(true);
+    expect(sameWindowLayout(asked("fit", 1180, 820), asked("fit", 1180, 746))).toBe(false);
+    expect(sameWindowLayout(asked("fit", 1180, 820), asked("fit", 1100, 820))).toBe(false);
+    expect(sameWindowLayout(asked("question", 820, 1180), asked("question", 820, 1180))).toBe(true);
+    expect(sameWindowLayout(asked("question", 820, 1180), asked("question", 834, 1180))).toBe(false);
+    // The same size asked about another way is another table, which the choice says.
+    expect(sameWindowLayout(asked("fit", 1000, 1001), asked("question", 1000, 1001))).toBe(false);
+    // A window the compact table is not asked about follows the view by itself.
+    const whole = (w: number, h: number): WindowLayout => ({ choice: { kind: "desktop", fit: "whole", under: false }, size: { w, h } });
+    expect(sameWindowLayout(whole(390, 844), whole(412, 915))).toBe(true);
+  });
+
   it("does not draw the table again for a window that only became shorter while a field is typed in", () => {
     fakes.focus(new Field());
     grow(111);

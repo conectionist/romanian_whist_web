@@ -61,7 +61,7 @@ export function desktopArrangement(seatCount: number, humanSeat: number): Arrang
 
 // The desktop's table laid out for its window: each seat's panel where the layout puts it, in the form it chose,
 // and every rack, played card and lead mark where they are on the desktop's table. A watcher's seat at the
-// bottom is drawn as yours is.
+// bottom is drawn as yours is. Every card is slim in the compact form.
 export function laidArrangement(layout: Layout, seatCount: number, humanSeat: number): Arrangement {
   const whole = desktopArrangement(seatCount, humanSeat);
   const spots = whole.spots.map((spot, seat): Spot | null => {
@@ -70,7 +70,7 @@ export function laidArrangement(layout: Layout, seatCount: number, humanSeat: nu
     if (spot === null || rect === undefined) {
       return spot;
     }
-    const slim = step === 0 ? layout.forms.slimYou : isTop(seatCount, step) && layout.forms.slimTop;
+    const slim = layout.compact || (step === 0 ? layout.forms.slimYou : isTop(seatCount, step) && layout.forms.slimTop);
     const panel = {
       x: (rect.x - layout.centre.x) / layout.board + centre.x,
       y: (rect.y - layout.centre.y) / layout.board + centre.y,

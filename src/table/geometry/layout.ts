@@ -50,6 +50,20 @@ export const SLIM_PANEL: Size = { w: 227, h: 86 };
 // The corner buttons as icons only, in table units.
 export const ICON_BUTTON: Size = { w: 62, h: 62 };
 
+// The compact form's corner: three icon buttons, menu, Round history and Last trick, this many pixels each way and
+// this far apart.
+export const COMPACT_BUTTON = 48;
+const COMPACT_BUTTON_GAP = 6;
+
+// From this view's width the compact form's round panel stands on one line, and below it on two.
+export const ROUND_ONE_LINE_FROM = 1150;
+
+// A finger needs this much room each way to hit a tab.
+const TOUCH = 44;
+
+// The compact form's open edge panels may cost the table this much of the scale it has with them closed.
+const COMPACT_OPEN_SHARE = 0.8;
+
 // The least view the layout keeps every rule in, for two to six players: the window less its menu bar.
 export const LEAST_VIEW: Size = { w: 1366, h: 640 };
 
@@ -110,6 +124,11 @@ interface Rules {
   // The last form: your hand may run past the window's foot, and the cards beside the table move off the corner
   // panels. A watched game has no hand in it, and no strip.
   low: boolean;
+  // The compact form, for tablets and narrow windows: the last form with every card slim, a menu button in the corner and
+  // an edge panel that, shut, is nothing but its tab at the window's edge.
+  compact: boolean;
+  // The least the table may be once panels open by themselves, as a share of its scale with them shut.
+  openShare: number;
 }
 
 // Who is at the table: how many, whether nobody here sits at the bottom, as in a game that is watched, and the
@@ -183,8 +202,9 @@ export interface Layout {
   centre: Point;
   forms: Forms;
   scales: Scales;
-  // Whether it is the last form, which stands where the desktop's rules fit nothing.
+  // Whether it is the last form, which stands where the desktop's rules fit nothing, and whether the compact one.
   low: boolean;
+  compact: boolean;
   // Each player's card by its steps clockwise from the bottom: 0 is yours.
   seats: Rect[];
   // Your hand at its widest, the corner panels, and the bid strip, centred between the trump's tray and your hand.
@@ -193,6 +213,8 @@ export interface Layout {
   history: Rect;
   lastTrick: Rect;
   round: Rect;
+  // The compact form's menu button, at the corner's left.
+  menu: Rect;
   strip: Rect;
   // Whether the strip keeps its question.
   question: boolean;
@@ -228,7 +250,7 @@ const handless = (table: Table): boolean => table.watched && table.rules.low;
 // players the desktop's rules would shrink the table by up to a third to make that room, so it stays where yours is.
 const belowRack = ({ seats, watched, rules }: Table): boolean => watched && (seats < 6 || rules.low);
 
-const DESKTOP: Rules = { forms: formsFor, squeezes: SQUEEZES, least: BOARD_LEAST, cover: COVER, low: false };
+const DESKTOP: Rules = { forms: formsFor, squeezes: SQUEEZES, least: BOARD_LEAST, cover: COVER, low: false, compact: false, openShare: 0 };
 
 // Every small form at once: the table gives way to the text, which stays at its least size.
 const LOW: Rules = {
@@ -237,7 +259,11 @@ const LOW: Rules = {
   least: LOW_BOARD_LEAST,
   cover: LOW_COVER,
   low: true,
+  compact: false,
+  openShare: 0,
 };
+
+const COMPACT: Rules = { ...LOW, compact: true, openShare: COMPACT_OPEN_SHARE };
 
 const right = (rect: Rect): number => rect.x + rect.w;
 const bottom = (rect: Rect): number => rect.y + rect.h;
@@ -340,7 +366,7 @@ function placeSeats(table: Table, p: Layout): void {
     }
 
     // Beside the rim at its spot's height, its inner edge just outside it.
-    const size = times(panelSize, p.scales.seat);
+    const size = times(table.rules.compact ? SLIM_PANEL : panelSize, p.scales.seat);
     const left = spotMiddle.x < centre.x;
     const beside = (upper: number): Rect => besideRim(rim, size, left, upper);
 
@@ -386,8 +412,17 @@ function centreIn(view: Size, placed: Placed, table: Table): void {
   }
 }
 
-// The buttons top left and the round panel top right.
-function placeCorners(view: Size, sizes: Sizes, p: Layout): void {
+// The buttons top left and the round panel top right. The compact form has the menu button too, at the corner.
+function placeCorners(view: Size, sizes: Sizes, p: Layout, compact: boolean): void {
+  if (compact) {
+    const side = { w: COMPACT_BUTTON, h: COMPACT_BUTTON };
+    p.menu = { x: INSET, y: INSET, ...side };
+    p.history = { x: right(p.menu) + COMPACT_BUTTON_GAP, y: INSET, ...side };
+    p.lastTrick = { x: right(p.history) + COMPACT_BUTTON_GAP, y: INSET, ...side };
+    const round = sizes.round;
+    p.round = { x: view.w - INSET - round.w, y: INSET, w: round.w, h: round.h };
+    return;
+  }
   const history = times(p.forms.icons ? ICON_BUTTON : sizes.history, p.scales.button);
   const lastTrick = times(p.forms.icons ? ICON_BUTTON : sizes.lastTrick, p.scales.button);
 
@@ -398,11 +433,16 @@ function placeCorners(view: Size, sizes: Sizes, p: Layout): void {
   p.round = { x: view.w - INSET - round.w, y: INSET, w: round.w, h: round.h };
 }
 
-// A card beside the table that touches a corner panel, the round panel or the two buttons taken together, moves down
+// The corner's buttons taken together: the two of the desktop's, or the three of the compact form.
+function buttonsOf(p: Layout): Rect {
+  return united(p.compact ? p.menu : p.history, p.lastTrick);
+}
+
+// A card beside the table that touches a corner panel, the round panel or the buttons taken together, moves down
 // until it is clear of it by the gap, its inner edge again just outside the rim at its new height.
 function clearCorners(seatCount: number, p: Layout): void {
   const rim = (woodRadius + RIM_AIR) * p.board;
-  const corners = [p.round, united(p.history, p.lastTrick)];
+  const corners = [p.round, buttonsOf(p)];
 
   for (let step = 1; step < seatCount; step++) {
     if (isTop(seatCount, step)) {
@@ -426,17 +466,19 @@ function placeEdges(table: Table, view: Size, sizes: Sizes, placed: Placed): voi
   const p = placed.layout;
   const middles = edgeMiddles(table.seats, p.seats, view.h);
   const tab = p.scales.tab;
+  const compact = table.rules.compact;
   if (table.rules.low) {
     const lowest = (height: number) => view.h - INSET - Math.max(height, tab.h) / 2;
-    middles.right = Math.min(middles.right, lowest(Math.max(sizes.scores.h, sizes.scoresFolded.h) * p.scales.trick));
+    middles.right = Math.min(middles.right, lowest(Math.max(sizes.scores.h, compact ? 0 : sizes.scoresFolded.h) * p.scales.trick));
     middles.left = Math.min(middles.left, lowest(sizes.trick.h * p.scales.trick));
   }
 
   const atRight = (size: Size): Rect => ({ x: view.w - INSET - size.w, y: middles.right - size.h / 2, w: size.w, h: size.h });
   const tabLeftOf = (panel: Rect): Rect => ({ x: panel.x - tab.w + TAB_OVERLAP, y: middles.right - tab.h / 2, w: tab.w, h: tab.h });
 
-  placed.scoresFolded = atRight(times(sizes.scoresFolded, p.scales.trick));
-  placed.scoreTabFolded = tabLeftOf(placed.scoresFolded);
+  // Shut, the compact form's scores are their tab alone, against the window's edge.
+  placed.scoresFolded = compact ? { x: view.w, y: middles.right, w: 0, h: 0 } : atRight(times(sizes.scoresFolded, p.scales.trick));
+  placed.scoreTabFolded = compact ? { x: view.w - tab.w, y: middles.right - tab.h / 2, w: tab.w, h: tab.h } : tabLeftOf(placed.scoresFolded);
   placed.scoresOpen = atRight(times(sizes.scores, p.scales.trick));
   placed.scoreTabOpen = tabLeftOf(placed.scoresOpen);
 
@@ -475,6 +517,7 @@ function arrange(table: Table, view: Size, board: number, forms: Forms, scales: 
     forms,
     scales,
     low: table.rules.low,
+    compact: table.rules.compact,
     seats: new Array<Rect>(table.seats).fill(NOWHERE),
     // Your hand at its widest, its top where the table puts it.
     fan: handless(table)
@@ -488,6 +531,7 @@ function arrange(table: Table, view: Size, board: number, forms: Forms, scales: 
     history: NOWHERE,
     lastTrick: NOWHERE,
     round: NOWHERE,
+    menu: NOWHERE,
     strip: NOWHERE,
     question: true,
     scores: NOWHERE,
@@ -515,7 +559,7 @@ function arrange(table: Table, view: Size, board: number, forms: Forms, scales: 
 
   placeSeats(table, p);
   centreIn(view, placed, table);
-  placeCorners(view, sizes, p);
+  placeCorners(view, sizes, p, table.rules.compact);
   if (table.rules.low) {
     clearCorners(table.seats, p);
   }
@@ -527,7 +571,7 @@ function arrange(table: Table, view: Size, board: number, forms: Forms, scales: 
 // Every player's card, the buttons and the round panel.
 function named(p: Layout): Named[] {
   const all: Named[] = p.seats.map((rect, step) => ({ you: step === 0, rect }));
-  all.push({ you: false, rect: united(p.history, p.lastTrick) });
+  all.push({ you: false, rect: buttonsOf(p) });
   all.push({ you: false, rect: p.round });
   return all;
 }
@@ -568,9 +612,10 @@ function check(view: Size, placed: Placed): boolean {
     return false;
   }
 
-  // The edge panels at their smallest: the scores folded, the trick panel only its tab.
+  // The edge panels at their smallest: the scores folded, the trick panel only its tab. The compact form's scores
+  // shut are their tab alone.
   const edges: Named[] = [
-    { you: false, rect: placed.scoresFolded },
+    ...(p.compact ? [] : [{ you: false, rect: placed.scoresFolded }]),
     { you: false, rect: placed.scoreTabFolded },
     { you: false, rect: placed.trickTabHidden },
   ];
@@ -609,7 +654,7 @@ function firstOf<T>(from: number, to: number, attempt: (board: number) => T | nu
 // The table at the largest scale that fits with the first form that keeps it no smaller than KEEP_FULL of its
 // whole size; failing that, the largest any form gives.
 function solveAt(table: Table, view: Size, sizes: Sizes, squeeze: number, finger: boolean): Placed | null {
-  const scales = scalesFor(view, squeeze, finger);
+  const scales = scalesFor(view, squeeze, finger, table.rules.compact);
   const cap = KEEP_FULL * fitScale(view);
   const most = Math.min((view.w / 2 - INSET) / woodRadius, (view.h - 2 * INSET) / (2 * woodRadius));
   const order = table.rules.forms(table.seats);
@@ -662,7 +707,7 @@ function allowed(choice: boolean | null, may: boolean, open: boolean): boolean {
 // scores alone, then the trick panel alone, then neither.
 function opened(table: Table, view: Size, sizes: Sizes, placed: Placed, wanted: Wanted): Layout {
   const cap = KEEP_FULL * fitScale(view);
-  const floor = Math.max(Math.min(placed.layout.board, cap), table.rules.least);
+  const floor = Math.max(Math.min(placed.layout.board, cap), table.rules.least, table.rules.openShare * placed.layout.board);
 
   const states: [boolean, boolean][] = [
     [true, true],
@@ -702,7 +747,7 @@ function opened(table: Table, view: Size, sizes: Sizes, placed: Placed, wanted: 
 }
 
 // Each item's scale for this view. A finger's bids are 44 pixels apart at the least.
-export function scalesFor(view: Size, squeeze = 1, finger = false): Scales {
+export function scalesFor(view: Size, squeeze = 1, finger = false, compact = false): Scales {
   const fit = fitScale(view);
 
   // From the least size toward `value`, held within the least and the most.
@@ -716,13 +761,14 @@ export function scalesFor(view: Size, squeeze = 1, finger = false): Scales {
   // The tab is sized by the edge panels' text.
   const text = trick * TRICK_TEXT;
 
+  // The compact form's round panel and corner buttons are drawn at their own sizes, in pixels.
   return {
     top: body(TOP_TEXT),
     seat,
     you: seat,
     trick,
-    round: toward(BODY_GROW * ROUND_TEXT * hudScale * fit, BODY_LEAST, BODY_MOST) / ROUND_TEXT,
-    button: body(BUTTON_TEXT),
+    round: compact ? 1 : toward(BODY_GROW * ROUND_TEXT * hudScale * fit, BODY_LEAST, BODY_MOST) / ROUND_TEXT,
+    button: compact ? 1 : body(BUTTON_TEXT),
     strip: finger ? Math.max(strip, FINGER_PITCH / BID_PITCH) : strip,
     hand: toward(handCardHeight * fit, HAND_LEAST, HAND_MOST) / handCardHeight,
     squeeze,
@@ -745,6 +791,15 @@ function solve(table: Table, view: Size, sizes: Sizes, wanted: Wanted, finger: b
 
 let last: { key: string; layout: Layout | null } | null = null;
 
+// The layout by `rules`, with the strip's question or without it.
+function attempt(rules: Rules, seatCount: number, view: Size, sizes: Sizes, wanted: Wanted, finger: boolean, watched: boolean, question: boolean): Layout | null {
+  const layout = solve({ seats: seatCount, watched, rules }, view, question ? sizes : { ...sizes, strip: sizes.stripBare }, wanted, finger);
+  if (layout !== null) {
+    layout.question = question;
+  }
+  return layout;
+}
+
 // The layout for `seatCount` players in `view`, or none where nothing fits. Where the desktop's rules fit nothing, a
 // finger's larger strip is tried without its question, and a mouse's table, if `lastForm`, by the last form. The last
 // answer is kept, so that a redraw with the same inputs does not solve again.
@@ -762,21 +817,68 @@ export function layOut(
     return last.layout;
   }
 
-  const attempt = (rules: Rules, question: boolean): Layout | null => {
-    const layout = solve({ seats: seatCount, watched, rules }, view, question ? sizes : { ...sizes, strip: sizes.stripBare }, wanted, finger);
-    if (layout !== null) {
-      layout.question = question;
-    }
-    return layout;
-  };
+  const attemptOf = (rules: Rules, question: boolean) => attempt(rules, seatCount, view, sizes, wanted, finger, watched, question);
 
-  let layout = attempt(DESKTOP, true);
+  let layout = attemptOf(DESKTOP, true);
   if (layout === null && finger) {
-    layout = attempt(DESKTOP, false);
+    layout = attemptOf(DESKTOP, false);
   } else if (layout === null && lastForm) {
     // A watched game is asked for no bid, so the question is no reason to try again.
-    layout = attempt(LOW, true) ?? (watched ? null : attempt(LOW, false));
+    layout = attemptOf(LOW, true) ?? (watched ? null : attemptOf(LOW, false));
   }
   last = { key, layout };
   return layout;
+}
+
+// The compact form's last few answers, which the table asks for twice over: for the window it is drawn in, and for
+// whether the window is to have it.
+const compactAnswers = new Map<string, Layout | null>();
+const COMPACT_REMEMBERED = 12;
+
+// The compact form's layout, for tablets and narrow windows, whose bids are a finger's under any pointer. `sizes.round`
+// is the round panel in the form `roundLinesFor(view)` says. With its question first, and where nothing fits so, without
+// it, unless `needQuestion`, which an upright window asks.
+export function layOutCompact(
+  seatCount: number,
+  view: Size,
+  sizes: Sizes,
+  wanted: Wanted,
+  watched = false,
+  needQuestion = false,
+): Layout | null {
+  const key = JSON.stringify([seatCount, view, sizes, wanted, watched, needQuestion]);
+  const known = compactAnswers.get(key);
+  if (known !== undefined) {
+    return known;
+  }
+  const attemptOf = (question: boolean) => attempt(COMPACT, seatCount, view, sizes, wanted, true, watched, question);
+  const layout = attemptOf(true) ?? (watched || needQuestion ? null : attemptOf(false));
+  if (compactAnswers.size >= COMPACT_REMEMBERED) {
+    compactAnswers.clear();
+  }
+  compactAnswers.set(key, layout);
+  return layout;
+}
+
+// How many lines the compact form's round panel is drawn on in a view this wide.
+export function roundLinesFor(view: Size): 1 | 2 {
+  return view.w >= ROUND_ONE_LINE_FROM ? 1 : 2;
+}
+
+// How wide a finger's touch on an edge tab is taken, from the side the tab stands against: TOUCH, or less where a card,
+// a button, a panel, your hand or the bid strip is in the way beside it, so that it never reaches over one of them.
+export function tabReach(layout: Layout, tab: Rect, edge: "left" | "right"): number {
+  const high = Math.max(tab.h, TOUCH);
+  const top = tab.y + tab.h / 2 - high / 2;
+  let reach = TOUCH;
+  for (const other of [...layout.seats, buttonsOf(layout), layout.round, layout.fan, layout.strip]) {
+    if (bottom(other) <= top || other.y >= top + high) {
+      continue;
+    }
+    if (edge === "left" ? right(other) <= tab.x : other.x >= right(tab)) {
+      continue;
+    }
+    reach = Math.min(reach, edge === "left" ? other.x - tab.x : right(tab) - right(other));
+  }
+  return Math.max(reach, tab.w);
 }

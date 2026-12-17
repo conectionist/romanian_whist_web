@@ -1,8 +1,9 @@
-import { el, setText, stamp } from "../dom/el";
+import { el, setAttr, setText, stamp } from "../dom/el";
 import { renderRuns, textOf, type Line } from "../dom/runs";
 import { t } from "../i18n/t";
 import type { TableModel } from "../play/model";
-import { isCalledOut, roundText, roundTypeText } from "./roundText";
+import type { Size } from "./space";
+import { cardsText, isCalledOut, roundText, roundTypeText } from "./roundText";
 
 // The round panel, src/table/RoundPanelItem.cpp: the round, the cards dealt and the round type, and how
 // the bids stand. The scaled table's scores sheet shows the bid line alone, above its rows.
@@ -55,11 +56,15 @@ export function tensionText(form: Tension, bids: string, tricks: string, differe
   }
   const by = form === "over" || form === "under";
 
-  // The bid total is the bold part, so %1 is swapped for a character no translation holds, the rest is
-  // filled in by name (a translation may leave %2 or %3 out), and the sentence is split at the character.
+  return boldBids(sentence, bids, tricks, by ? difference : null);
+}
+
+// A sentence with the bid total bold: %1 is swapped for a character no translation holds, the rest is filled in by
+// name (a translation may leave %2 or %3 out), and the sentence is split at the character.
+function boldBids(template: string, bids: string, tricks: string, difference: string | null): Line {
   const cut = "\uE000";
-  sentence = sentence.replace("%1", cut).replace("%2", tricks);
-  if (by) {
+  let sentence = template.replace("%1", cut).replace("%2", tricks);
+  if (difference !== null) {
     sentence = sentence.replace("%3", difference);
   }
   const at = sentence.indexOf(cut);
@@ -75,6 +80,11 @@ export function tensionText(form: Tension, bids: string, tricks: string, differe
     line.push({ text: sentence.slice(at + 1) });
   }
   return line;
+}
+
+// "Bids 4 of 7", the compact form's line: the bid total bold.
+export function bidsText(bids: string, tricks: string): Line {
+  return boldBids(t("roundpanel", "Bids %1 of %2"), bids, tricks, null);
 }
 
 // How the bids stand: over or under once every bid is in. The forbidden bid means the total never
@@ -164,21 +174,91 @@ export class BidLine {
   }
 }
 
+// How the compact form's round panel is drawn: its parts on one line, or the round over the cards and the bids.
+export type RoundForm = "line" | "lines";
+
+// The compact form of the round panel, drawn in place of the desktop's three lines, which stay in the panel for a screen
+// reader. Where it is on two lines a round that is called out says so after the round's number.
+class CompactRound {
+  readonly element: HTMLElement;
+  private readonly round = el("span", { class: "rpc-round" });
+  private readonly called = el("span", { class: "rpc-called" });
+  private readonly cards = el("span", { class: "rpc-cards" });
+  private readonly type = el("span", { class: "rpc-type" });
+  private readonly bidsLine = el("span", { class: "rpc-line" });
+  private readonly bidsSizer = el("span", { class: "rpc-sizer", attrs: { "aria-hidden": "true" } });
+  private last = "";
+
+  constructor() {
+    this.element = el(
+      "div",
+      { class: "rp-compact", attrs: { "aria-hidden": "true" } },
+      el("span", { class: "rpc-head" }, this.round, this.called),
+      el("span", { class: "rpc-kind" }, this.cards, el("span", { class: "rpc-dot", text: "\u00b7" }), this.type),
+      el("span", { class: "rpc-bids" }, this.bidsLine, this.bidsSizer),
+    );
+  }
+
+  // The widest bids line, in the digits this face has the widest of: a total of two digits over a count of one.
+  measure(plain: string, bold: string): void {
+    setText(this.bidsSizer, textOf(bidsText(bold.repeat(2), plain)));
+  }
+
+  update(model: TableModel, header: Header): void {
+    setText(this.round, header.round);
+    setText(this.cards, cardsText(model.trickCount));
+    setText(this.type, header.roundType);
+    this.type.classList.toggle("called", header.calledOut);
+    setText(this.called, header.calledOut ? ` \u00b7 ${header.roundType}` : "");
+    this.called.classList.toggle("called", header.calledOut);
+    const bids = bidsText(String(model.betSum), String(model.trickCount));
+    const now = JSON.stringify(bids);
+    if (now !== this.last) {
+      this.last = now;
+      renderRuns(this.bidsLine, bids);
+    }
+  }
+}
+
 export class RoundPanel {
   readonly element: HTMLElement;
   private readonly round = el("div", { class: "rp-round" });
   private readonly dealt = el("span");
   private readonly type = el("span", { class: "rp-type" });
   private readonly bids = new BidLine();
+  private readonly compact = new CompactRound();
   private said = "";
 
   constructor() {
-    this.element = el("div", { class: "panel roundpanel" }, this.round, el("div", { class: "rp-sub" }, this.dealt, " · ", this.type), this.bids.element);
+    this.element = el(
+      "div",
+      { class: "panel roundpanel" },
+      this.round,
+      el("div", { class: "rp-sub" }, this.dealt, " · ", this.type),
+      this.bids.element,
+      this.compact.element,
+    );
     stamp(this.element);
   }
 
   measure(): void {
     this.bids.measure();
+    const font = (weight: number) => `${weight} 15px "Alegreya Sans", "Gill Sans", "Segoe UI", sans-serif`;
+    this.compact.measure(widestDigit(font(400)), widestDigit(font(700)));
+  }
+
+  // Draws the panel as the compact form on one line or two, or as the desktop's.
+  setForm(form: RoundForm | null): void {
+    setAttr(this.element, "data-form", form);
+  }
+
+  // How large the panel is in this form, in its own units: the layout counts on it, whichever form it is in now.
+  sizeIn(form: RoundForm | null): Size {
+    const was = this.element.getAttribute("data-form");
+    this.setForm(form);
+    const size = { w: this.element.offsetWidth, h: this.element.offsetHeight };
+    setAttr(this.element, "data-form", was);
+    return size;
   }
 
   // Draws the panel for the model, and says whether its heading changed: the panel's size follows the heading.
@@ -189,6 +269,7 @@ export class RoundPanel {
     setText(this.type, header.roundType);
     this.type.classList.toggle("called", header.calledOut);
     this.bids.update(model);
+    this.compact.update(model, header);
     const said = `${header.round}|${header.dealt}|${header.roundType}`;
     const changed = said !== this.said;
     this.said = said;

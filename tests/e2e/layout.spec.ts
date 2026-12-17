@@ -20,8 +20,14 @@ async function atTable(page: Page, path = "/?solo=3&seed=7&speed=4"): Promise<vo
   await page.locator(ASK).first().waitFor();
 }
 
-// A window the table is laid out for, under a mouse, is 0.85 of 1366 by 686 or more both ways.
-const laidFor = (width: number, height: number) => (Math.min(width / 1366, height / 686) >= 0.85 ? "laid" : "whole");
+// A window the table is laid out for, under a mouse, is 0.85 of 1366 by 686 or more both ways. A smaller one that is at
+// least 950 by 600 and not taller than wide has the compact table, and any other the whole table.
+const laidFor = (width: number, height: number) => {
+  if (Math.min(width / 1366, height / 686) >= 0.85) {
+    return "laid";
+  }
+  return width >= 950 && height >= 600 && height <= width ? "compact" : "whole";
+};
 
 async function resize(page: Page, width: number, height: number): Promise<void> {
   await page.setViewportSize({ width, height });
@@ -39,7 +45,7 @@ const state = (page: Page) =>
     round: document.querySelector(".roundpanel .rp-round")?.textContent ?? "",
   }));
 
-test("a game goes on through a window dragged from a laid out table to a whole one and back, with nothing dealt again, across both lines", async ({ page }) => {
+test("a game goes on through a window dragged from a laid out table to a compact and a whole one and back, with nothing dealt again, across the lines", async ({ page }) => {
   const problems: string[] = [];
   page.on("pageerror", (error) => problems.push(error.message));
   await atTable(page);

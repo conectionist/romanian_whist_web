@@ -289,9 +289,8 @@ test("a single word of lettering keeps the swash of its W, which a box the heigh
   expect(text.y - box.y).toBeCloseTo(14 * 1.26, 1);
 });
 
-// What a finger enlarges is the desktop's table, which a touch screen has from 1100 by 740 and a phone held
-// upright has at its width. A touch screen smaller than 1100 by 740 and wider than tall has the scaled table,
-// with sizes of its own, which its own tests look at.
+// What a finger enlarges is the desktop's table, compact on a tablet held sideways and whole on a phone held upright. A
+// phone held sideways has the scaled table, with sizes of its own, which its own tests look at.
 for (const [width, height] of [
   [1280, 800],
   [390, 844],
@@ -508,9 +507,9 @@ for (const [width, height] of [
   });
 }
 
-// The panels and the racks stand where the table has them, at its own scale, in a window the table fills whole: under
-// 1366 by 686 either way under a finger, and under 0.85 of that under a mouse. A larger window lays the table out, in
-// tests/look/layout.spec.ts.
+// The panels and the racks stand where the table has them, at its own scale, in a window the table fills whole: a
+// window smaller than 950 by 600, or taller than wide and too small for the compact table with this many players.
+// A larger window lays the table out or draws the compact one, in tests/look/layout.spec.ts.
 for (const [touch, pointer] of [
   [false, "a mouse"],
   [true, "a finger"],
@@ -518,17 +517,16 @@ for (const [touch, pointer] of [
   test.describe(`the seats under ${pointer}`, () => {
     test.use({ hasTouch: touch, isMobile: touch });
 
-    // A finger has the desktop's table from 1100 by 740, and in a window taller than wide.
     for (const [width, height] of touch
       ? [
-          [1280, 800],
+          [820, 1180],
           [390, 844],
-          [1365, 1080],
+          [744, 1133],
         ]
       : [
           [844, 390],
           [740, 360],
-          [1161, 1080],
+          [900, 700],
         ]) {
       for (const seatCount of [3, 4, 5, 6]) {
         test(`${seatCount} players, in a window of ${width} by ${height}, have their panels and racks at the table's own places`, async ({ page }) => {

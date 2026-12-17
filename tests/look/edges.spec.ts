@@ -75,16 +75,18 @@ function expectApart(m: Measured, where: string): void {
   expect(touching, where).toEqual([]);
 }
 
-// The windows the desktop's table gets, by a mouse and by a finger.
-const WINDOWS: { width: number; height: number; touch: boolean }[] = [
-  { width: 1366, height: 640, touch: false },
-  { width: 1366, height: 580, touch: false },
-  { width: 1920, height: 1080, touch: false },
-  { width: 1024, height: 768, touch: false },
-  { width: 1280, height: 800, touch: true },
-  { width: 1100, height: 740, touch: true },
-  { width: 820, height: 1180, touch: true },
-  { width: 744, height: 1133, touch: true },
+// The windows the desktop's table gets, by a mouse and by a finger, and the numbers of players whose table is the
+// compact one there: its menu button is a third button and its folded panels are their tabs alone.
+const ALL = [2, 3, 4, 5, 6];
+const WINDOWS: { width: number; height: number; touch: boolean; compact: number[] }[] = [
+  { width: 1366, height: 640, touch: false, compact: [] },
+  { width: 1366, height: 580, touch: false, compact: [] },
+  { width: 1920, height: 1080, touch: false, compact: [] },
+  { width: 1024, height: 768, touch: false, compact: ALL },
+  { width: 1280, height: 800, touch: true, compact: ALL },
+  { width: 1100, height: 740, touch: true, compact: ALL },
+  { width: 820, height: 1180, touch: true, compact: [2] },
+  { width: 744, height: 1133, touch: true, compact: [2] },
 ];
 
 const SHOTS: [number, string][] = [
@@ -95,26 +97,43 @@ const SHOTS: [number, string][] = [
   [6, "table-6-players"],
 ];
 
-for (const { width, height, touch } of WINDOWS) {
+for (const { width, height, touch, compact } of WINDOWS) {
   test.describe(`the panels at ${width} by ${height} with ${touch ? "a finger" : "a mouse"}`, () => {
     test.use({ viewport: { width, height }, hasTouch: touch, isMobile: touch });
 
     for (const language of ["en", "ro"]) {
       for (const [players, shot] of SHOTS) {
         test(`touch nothing else with ${players} players in ${language}, open and folded`, async ({ page }) => {
+          const is = compact.includes(players);
           await open(page, shot, language);
+          if (is) {
+            // The compact table opens the panels it has room for: the player's choice opens the rest.
+            for (const side of ["right", "left"]) {
+              const tab = page.locator(`.edge[data-edge="${side}"] .edge-tab`);
+              if ((await tab.getAttribute("aria-expanded")) === "false") {
+                await tab.click();
+              }
+              await expect(tab).toHaveAttribute("aria-expanded", "true");
+            }
+          }
           const open_ = await measure(page);
-          expect(open_.panels.map((box) => box.name).sort()).toEqual(["button history", "button last-trick", "left tab", "right tab", "round panel", "scores", "trick panel"]);
+          const buttons = is ? ["button history", "button last-trick", "button menu"] : ["button history", "button last-trick"];
+          expect(open_.panels.map((box) => box.name).sort()).toEqual([...buttons, "left tab", "right tab", "round panel", "scores", "trick panel"]);
           expectApart(open_, "open");
 
-          // Folded: the scores are narrower, and the trick panel is hidden, its tab alone.
           await page.locator('.edge[data-edge="right"] .edge-tab').click();
           await page.locator('.edge[data-edge="left"] .edge-tab').click();
           const folded = await measure(page);
-          expect(folded.panels.map((box) => box.name).sort()).toEqual(["button history", "button last-trick", "left tab", "right tab", "round panel", "scores"]);
-          expectApart(folded, "folded");
           const scores = (m: Measured) => m.panels.find((box) => box.name === "scores")!;
-          expect(scores(folded).r - scores(folded).x).toBeLessThan(scores(open_).r - scores(open_).x);
+          if (is) {
+            // Folded, the compact table keeps each panel's tab alone, at the window's edge.
+            expect(folded.panels.map((box) => box.name).sort()).toEqual([...buttons, "left tab", "right tab", "round panel"]);
+          } else {
+            // Folded: the scores are narrower, and the trick panel is hidden, its tab alone.
+            expect(folded.panels.map((box) => box.name).sort()).toEqual([...buttons, "left tab", "right tab", "round panel", "scores"]);
+            expect(scores(folded).r - scores(folded).x).toBeLessThan(scores(open_).r - scores(open_).x);
+          }
+          expectApart(folded, "folded");
         });
       }
     }
@@ -169,7 +188,7 @@ for (const [width, height] of [
       expect(edges.right.panelR).toBeCloseTo(8, 0);
 
       // A resize moves them with the window's middle.
-      await page.setViewportSize({ width: 1100, height: 900 });
+      await page.setViewportSize({ width: 1280, height: 900 });
       await expect
         .poll(() =>
           page.evaluate(() => {
@@ -313,7 +332,6 @@ for (const [width, height] of [
 
 // A finger can take a tab: its touch area is 44 pixels each way, and a bid stays on top.
 for (const [width, height] of [
-  [1280, 800],
   [820, 1180],
   [744, 1133],
 ] as const) {

@@ -57,11 +57,13 @@ export function anchorOver(panel: Rect, scale = 1): { x: number; y: number } {
 }
 
 // How a bubble hangs over a panel: the panel, how many times its own size it is drawn, and the highest the pill may
-// stand, so that a panel at the top of a window does not push it out.
+// stand, so that a panel at the top of a window does not push it out. `upward` stands the pill on the panel's foot, to
+// grow up from it, where the panel is a row too low for a pill to hang from its top.
 export interface Hang {
   panel: Rect;
   scale: number;
   leastTop: number;
+  upward?: boolean;
 }
 
 export class BidBubble {
@@ -105,12 +107,14 @@ export class BidBubble {
     }
   }
 
-  // The pill hangs from the panel's top, centred, and is scaled about its top middle.
-  private stand({ panel, scale, leastTop }: Hang): void {
+  // The pill hangs from the panel's top, centred, and is scaled about its top middle; or stands on its foot, scaled about
+  // its bottom middle.
+  private stand({ panel, scale, leastTop, upward = false }: Hang): void {
     const at = anchorOver(panel, scale);
     const style = this.element.style;
+    this.element.classList.toggle("upward", upward);
     style.left = `${at.x}px`;
-    style.top = `${Math.max(at.y, leastTop)}px`;
+    style.top = `${upward ? panel.y + panel.h : Math.max(at.y, leastTop)}px`;
     if (scale === 1) {
       style.removeProperty("--bubble-k");
     } else {

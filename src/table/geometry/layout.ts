@@ -38,6 +38,10 @@ const KEEP_FULL = 0.92;
 const COVER = 0.75;
 const LOW_COVER = 0.3;
 
+// How far down the fan, in a card's heights, your card starts at the least in the last form and the compact one, so
+// that at least half of each of your cards shows: the half and a little more.
+const HALF_SHOWS = 0.55;
+
 // In pixels: the room kept at the view's edges. The room between any two panels is GAP.
 const INSET = hudInset;
 
@@ -46,6 +50,9 @@ const STRIP_AIR = 12;
 
 // A player's card in its slim form, in table units: the portrait shrunk to the text.
 export const SLIM_PANEL: Size = { w: 227, h: 86 };
+
+// Your card as one row, in table units: the portrait, the name and the taken and bid on one line.
+export const ROW_PANEL: Size = { w: 259, h: 46 };
 
 // The corner buttons as icons only, in table units.
 export const ICON_BUTTON: Size = { w: 62, h: 62 };
@@ -71,9 +78,11 @@ const COMPACT_NAME_STEP = 0.5;
 const LOWER_STEP = 2;
 
 // How far your card stands below where the rules put it, in pixels, and how much of that the table is centred again for.
+// A held lowering leaves the table centred as it is without it.
 interface Lower {
   by: number;
   centred: number;
+  held?: boolean;
 }
 const NOT_LOWERED: Lower = { by: 0, centred: 0 };
 const CENTRED: readonly number[] = [1, 0.75, 0.5, 0.25, 0];
@@ -119,11 +128,12 @@ const QUESTION_TEXT = 34;
 const TAB_OVERLAP = 2;
 
 // The smaller forms, taken in this order as the window shrinks: the top player's card slim, then yours, then
-// the corner buttons as icons.
+// the corner buttons as icons. Where even your slim card would hide more than half of your cards, yours is one row.
 export interface Forms {
   slimTop: boolean;
   slimYou: boolean;
   icons: boolean;
+  rowYou: boolean;
 }
 
 // What a layout is made by: the desktop's rules, or the last form, which is tried only where they find no fit.
@@ -143,6 +153,8 @@ interface Rules {
   compact: boolean;
   // The least the table may be once panels open by themselves, as a share of its scale with them shut.
   openShare: number;
+  // Whether at least half of each of your cards stays in view: your card lowered where that is enough, else one row.
+  half: boolean;
 }
 
 // Who is at the table: how many, whether nobody here sits at the bottom, as in a game that is watched, and the
@@ -244,16 +256,16 @@ export interface Layout {
 function formsFor(seatCount: number): Forms[] {
   if (seatCount <= 4) {
     return [
-      { slimTop: false, slimYou: false, icons: false },
-      { slimTop: true, slimYou: false, icons: false },
-      { slimTop: true, slimYou: true, icons: false },
-      { slimTop: true, slimYou: true, icons: true },
+      { slimTop: false, slimYou: false, icons: false, rowYou: false },
+      { slimTop: true, slimYou: false, icons: false, rowYou: false },
+      { slimTop: true, slimYou: true, icons: false, rowYou: false },
+      { slimTop: true, slimYou: true, icons: true, rowYou: false },
     ];
   }
   return [
-    { slimTop: false, slimYou: false, icons: false },
-    { slimTop: true, slimYou: false, icons: false },
-    { slimTop: true, slimYou: false, icons: true },
+    { slimTop: false, slimYou: false, icons: false, rowYou: false },
+    { slimTop: true, slimYou: false, icons: false, rowYou: false },
+    { slimTop: true, slimYou: false, icons: true, rowYou: false },
   ];
 }
 
@@ -264,17 +276,18 @@ const handless = (table: Table): boolean => table.watched && table.rules.low;
 // players the desktop's rules would shrink the table by up to a third to make that room, so it stays where yours is.
 const belowRack = ({ seats, watched, rules }: Table): boolean => watched && (seats < 6 || rules.low);
 
-const DESKTOP: Rules = { forms: formsFor, squeezes: SQUEEZES, least: BOARD_LEAST, cover: COVER, low: false, compact: false, openShare: 0 };
+const DESKTOP: Rules = { forms: formsFor, squeezes: SQUEEZES, least: BOARD_LEAST, cover: COVER, low: false, compact: false, openShare: 0, half: false };
 
 // Every small form at once: the table gives way to the text, which stays at its least size.
 const LOW: Rules = {
-  forms: () => [{ slimTop: true, slimYou: true, icons: true }],
+  forms: () => [{ slimTop: true, slimYou: true, icons: true, rowYou: false }],
   squeezes: [0],
   least: LOW_BOARD_LEAST,
   cover: LOW_COVER,
   low: true,
   compact: false,
   openShare: 0,
+  half: true,
 };
 
 const COMPACT: Rules = { ...LOW, compact: true, openShare: COMPACT_OPEN_SHARE };
@@ -410,9 +423,10 @@ function centreIn(view: Size, placed: Placed, table: Table, lower: Lower): void 
     low = Math.max(low, bottom(p.fan));
   }
 
-  for (const rect of p.seats) {
-    top = Math.min(top, rect.y);
-    low = Math.max(low, bottom(rect));
+  for (const [step, rect] of p.seats.entries()) {
+    const up = step === 0 && lower.held === true ? lower.by : 0;
+    top = Math.min(top, rect.y - up);
+    low = Math.max(low, bottom(rect) - up);
   }
 
   placed.tall = low - top > view.h - 2 * INSET;
@@ -760,10 +774,12 @@ function opened(table: Table, view: Size, sizes: Sizes, placed: Placed, wanted: 
   return withPanels(placed, first === null ? false : first[0], first === null ? false : first[1]);
 }
 
-// The compact form's cards given the room that is left: the side players' as large as fit, then yours as far down your hand
-// as fits, until it is clear of it, then yours and the top player's up to the size of the others'. The table keeps its
-// scale, and an edge panel that had room to be open still has it.
+// The compact form's cards given the room that is left: the side players' as large as fit, then yours as far down your
+// hand as fits, until it is clear of it, then yours and the top player's up to the size of the others'. The last form
+// takes only the lowering, and only down to where half of each card shows. The table keeps its scale, and an edge panel
+// that had room to be open still has it.
 function roomier(table: Table, view: Size, sizes: Sizes, layout: Layout): Layout {
+  const compact = table.rules.compact;
   const at = (scales: Scales, lower: Lower) => place(table, view, layout.board, layout.forms, scales, sizes, lower);
   const start = at(layout.scales, NOT_LOWERED);
   if (start === null) {
@@ -788,7 +804,9 @@ function roomier(table: Table, view: Size, sizes: Sizes, layout: Layout): Layout
   const steps = (from: number, to: number): number => Math.max(0, Math.ceil((from - to) / COMPACT_NAME_STEP - 1e-9));
   const { seat, you, top, hand } = layout.scales;
 
-  take(steps(COMPACT_NAME_MOST, seat * NAME_TEXT), (n) => [{ ...layout.scales, seat: (COMPACT_NAME_MOST - n * COMPACT_NAME_STEP) / NAME_TEXT }, NOT_LOWERED]);
+  if (compact) {
+    take(steps(COMPACT_NAME_MOST, seat * NAME_TEXT), (n) => [{ ...layout.scales, seat: (COMPACT_NAME_MOST - n * COMPACT_NAME_STEP) / NAME_TEXT }, NOT_LOWERED]);
+  }
   const scales = best.layout.scales;
 
   if (!handless(table)) {
@@ -798,18 +816,39 @@ function roomier(table: Table, view: Size, sizes: Sizes, layout: Layout): Layout
     const top = Math.min(middle.y - woodRadius * board, ...seats.map((rect) => rect.y));
     const room = view.h - 2 * INSET - (bottom(seats[0]) - top) + HAIR;
     const first = Math.max(0, Math.ceil((clear - room) / LOWER_STEP));
-    take(Math.max(0, Math.ceil(clear / LOWER_STEP) - first) * CENTRED.length, (n) => {
-      return [scales, { by: clear - (first + Math.floor(n / CENTRED.length)) * LOWER_STEP, centred: CENTRED[n % CENTRED.length] }];
+    // The last form's lowering goes no further than half of a card showing, and holds the table where it is.
+    const least = (HALF_SHOWS - table.rules.cover) * handCardHeight * hand;
+    const rungs = compact ? Math.ceil(clear / LOWER_STEP) : Math.floor((clear - least) / LOWER_STEP + 1e-9) + 1;
+    const shares = compact ? CENTRED.length : 1;
+    take(Math.max(0, rungs - first) * shares, (n) => {
+      const by = clear - (first + Math.floor(n / shares)) * LOWER_STEP;
+      return [scales, compact ? { by, centred: CENTRED[n % shares] } : { by, centred: 1, held: true }];
     });
   }
 
   const most = scales.seat * NAME_TEXT;
   const low = lowered;
-  take(steps(most, top * NAME_TEXT), (n) => {
-    const size = (most - n * COMPACT_NAME_STEP) / NAME_TEXT;
-    return [{ ...scales, top: size, you: Math.max(size, you) }, low];
-  });
-  return withPanels(best, layout.scoresOpen, layout.trickShown);
+  if (compact) {
+    take(steps(most, top * NAME_TEXT), (n) => {
+      const size = (most - n * COMPACT_NAME_STEP) / NAME_TEXT;
+      return [{ ...scales, top: size, you: Math.max(size, you) }, low];
+    });
+  }
+  return best === start && !compact ? layout : withPanels(best, layout.scoresOpen, layout.trickShown);
+}
+
+// Your card where at least half of each of your cards shows above it: the slim one if it starts far enough down the
+// fan, else one row at the window's foot, as small as the names go, which is short enough to start low enough. Nothing
+// else moves.
+function ruled(table: Table, view: Size, layout: Layout): Layout {
+  const card = handCardHeight * layout.scales.hand;
+  if (handless(table) || layout.seats[0].y - layout.fan.y >= HALF_SHOWS * card - 1e-6) {
+    return layout;
+  }
+  const row = times(ROW_PANEL, NAME_LEAST / NAME_TEXT);
+  const seats = [...layout.seats];
+  seats[0] = { x: layout.centre.x - row.w / 2, y: view.h - INSET - row.h, ...row };
+  return { ...layout, seats, forms: { ...layout.forms, rowYou: true } };
 }
 
 // Each item's scale for this view. A finger's bids are 44 pixels apart at the least.
@@ -850,7 +889,8 @@ function solve(table: Table, view: Size, sizes: Sizes, wanted: Wanted, finger: b
     const placed = solveAt(table, view, sizes, squeeze, finger);
     if (placed !== null) {
       const layout = opened(table, view, sizes, placed, wanted);
-      return table.rules.compact ? roomier(table, view, sizes, layout) : layout;
+      const eased = table.rules.compact || table.rules.half ? roomier(table, view, sizes, layout) : layout;
+      return table.rules.half ? ruled(table, view, eased) : eased;
     }
   }
   return null;
@@ -895,6 +935,20 @@ export function layOut(
   }
   last = { key, layout };
   return layout;
+}
+
+// The last form's or the compact one's layout without the rule that half of each of your cards shows, for the tests to
+// compare the rule's with.
+export function layOutUnruled(
+  compact: boolean,
+  seatCount: number,
+  view: Size,
+  sizes: Sizes,
+  wanted: Wanted,
+  watched: boolean,
+  question: boolean,
+): Layout | null {
+  return attempt({ ...(compact ? COMPACT : LOW), half: false }, seatCount, view, sizes, wanted, compact, watched, question);
 }
 
 // The compact form's last few answers, which the table asks for twice over: for the window it is drawn in, and for

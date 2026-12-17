@@ -277,6 +277,59 @@ test.describe("a solo game at a tablet's window", () => {
   });
 });
 
+// A window where even the slim card would hide too much of your hand has your card as one row, which a finger goes through.
+test.describe("your card as one row at a small tablet's window", () => {
+  test.use({ viewport: { width: 960, height: 600 }, ...touch });
+
+  test("passes a tap to the card under it, which picks the card, and the card is played by a second tap", async ({ page }) => {
+    test.setTimeout(120_000);
+    const problems: string[] = [];
+    page.on("pageerror", (error) => problems.push(error.message));
+    await page.goto("/?solo=4&seed=42&speed=4");
+    await expect(page.locator("body")).toHaveAttribute("data-status", "at a table");
+    await expectCompact(page);
+    await expect(page.locator('.seat[data-seat="0"]')).toHaveClass(/\brow\b/);
+
+    // A point of a card that can be played, where your row lies over it: the row takes no touch, so the card does.
+    const underRow = () =>
+      page.evaluate(() => {
+        const row = document.querySelector('.seat[data-seat="0"]')!.getBoundingClientRect();
+        for (const card of Array.from(document.querySelectorAll<HTMLElement>(".hand .hcard.playable"))) {
+          for (let x = row.left + 6; x < row.right - 6; x += 4) {
+            for (let y = row.top + 4; y < row.bottom - 3; y += 4) {
+              if (document.elementFromPoint(x, y)?.closest(".hcard") === card) {
+                return { card: card.dataset.card!, x, y };
+              }
+            }
+          }
+        }
+        return null;
+      });
+
+    let through = 0;
+    for (let tries = 0; tries < 600 && through < 3; tries++) {
+      const spot = await underRow();
+      if (spot !== null) {
+        const card = page.locator(`.hand .hcard[data-card="${spot.card}"]`);
+        const question = await questionOf(page);
+        await page.touchscreen.tap(spot.x, spot.y);
+        await expect(card, `the tap under the row picks ${spot.card}`).toHaveClass(/\bselected\b/);
+        await tapCard(page, card, 3000);
+        await taken(page, question);
+        through++;
+      } else if (!(await answerByTouch(page))) {
+        const next = sheet(page, "round").locator('[data-action="continue"]:not(:disabled)');
+        if ((await next.count()) > 0) {
+          await next.tap();
+        }
+        await page.waitForTimeout(25);
+      }
+    }
+    expect(through, "cards picked and played through the row").toBe(3);
+    expect(problems).toEqual([]);
+  });
+});
+
 test.describe("an online game at a tablet's window", () => {
   test("has the menu button's list, which does not pause the game, and the way out of the table", async ({ page }) => {
     test.setTimeout(120_000);

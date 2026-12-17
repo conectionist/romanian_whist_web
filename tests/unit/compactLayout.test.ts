@@ -4,9 +4,11 @@ import {
   COMPACT_BUTTON,
   FREE,
   ROUND_ONE_LINE_FROM,
+  ROW_PANEL,
   SLIM_PANEL,
   WIDEST_FAN,
   layOutCompact,
+  layOutUnruled,
   roundLinesFor,
   scalesFor,
   tabReach,
@@ -14,7 +16,8 @@ import {
   type Sizes,
   type Wanted,
 } from "../../src/table/geometry/layout";
-import { handCardHeight, woodRadius, type Rect, type Size } from "../../src/table/space";
+import { woodRadius, type Rect, type Size } from "../../src/table/space";
+import { differences, startOf } from "./support/halfRule";
 
 // The tests go through thousands of tables, which takes a slow machine more than the usual five seconds.
 vi.setConfig({ testTimeout: 60_000 });
@@ -165,11 +168,11 @@ describe("the compact layout", () => {
     }
   });
 
-  it("puts your card between 0.30 of a card down your hand and just under it, and the other players' off the wood", () => {
+  it("puts your card between 0.55 of a card down your hand, where half of each card shows, and just under it, and the other players' off the wood", () => {
     for (const { layout, watched, where } of grid().cases) {
       const wood = woodRadius * layout.board;
       if (!watched) {
-        expect(layout.seats[0].y - layout.fan.y, `your card, ${where}`).toBeGreaterThanOrEqual(0.3 * handCardHeight * layout.scales.hand - 1e-6);
+        expect(startOf(layout), `your card, ${where}`).toBeGreaterThanOrEqual(0.55 - 1e-6);
         expect(layout.seats[0].y, `your card, ${where}`).toBeLessThanOrEqual(handFoot(layout) + 6 + 1e-6);
       }
       layout.seats.slice(1).forEach((card, at) => {
@@ -212,7 +215,7 @@ describe("the compact layout", () => {
 
   it("draws every card slim, the side players' as the others", () => {
     for (const { layout, where } of grid().cases) {
-      expect(layout.forms, where).toEqual({ slimTop: true, slimYou: true, icons: true });
+      expect(layout.forms, where).toEqual({ slimTop: true, slimYou: true, icons: true, rowYou: expect.any(Boolean) });
       layout.seats.slice(1).forEach((card, at) => {
         expect(card.w / card.h, `seat ${at + 1}, ${where}`).toBeCloseTo(SLIM_PANEL.w / SLIM_PANEL.h, 6);
       });
@@ -318,6 +321,69 @@ describe("the compact layout", () => {
   });
 });
 
+describe("your card in the compact layout, where half of each of your cards shows", () => {
+  // The grid as it was before the rule, which the rule's answers are compared with.
+  const before = ({ view, seats, wide, watched, layout }: Case) => layOutUnruled(true, seats, view, sizesFor(seats, wide, view), FREE, watched, layout.question) as Layout;
+
+  it("is the slim card where lowering it, as the compact table does, starts it 0.55 of a card down your hand or more, and one row where it cannot", () => {
+    let row = 0;
+    let slim = 0;
+    for (const one of grid().cases) {
+      if (one.watched) {
+        continue;
+      }
+      const { layout, where } = one;
+      const unruled = before(one);
+      const reaches = startOf(unruled) >= 0.55 - 1e-6;
+      expect(layout.forms.rowYou, where).toBe(!reaches);
+      if (reaches) {
+        slim++;
+        expect(layout.seats[0], `${where}: the slim card as it was`).toEqual(unruled.seats[0]);
+      } else {
+        row++;
+      }
+    }
+    expect(row, "the one-row card is needed in a good part of the grid").toBeGreaterThan(500);
+    expect(slim, "and the slim card is kept in a good part of it").toBeGreaterThan(500);
+  });
+
+  it("is one row of 259 by 46 units at the least size of the names, centred and 8 pixels from the window's foot, in the room it is given", () => {
+    for (const { view, layout, watched, where } of grid().cases) {
+      if (watched || !layout.forms.rowYou) {
+        continue;
+      }
+      const row = layout.seats[0];
+      expect(row.w, where).toBeCloseTo((ROW_PANEL.w * 22) / 25, 9);
+      expect(row.h, where).toBeCloseTo((ROW_PANEL.h * 22) / 25, 9);
+      expect(row.x + row.w / 2, where).toBeCloseTo(view.w / 2, 9);
+      expect(row.y + row.h, where).toBeCloseTo(view.h - 8, 9);
+      expect(row.h, where).toBeLessThan((SLIM_PANEL.h * 22) / 25);
+      // With room to spare of the half, whichever size the names have grown to.
+      expect(startOf(layout), where).toBeGreaterThanOrEqual(0.6);
+    }
+  });
+
+  it("moves nothing but your card for it: the table, the other cards, the panels, the strip, the hand and the sizes are as they are without the rule", () => {
+    for (const one of grid().cases) {
+      const unruled = before(one);
+      expect(differences(one.layout, unruled), one.where).toEqual([]);
+      // Neither the growth of the names nor of your card and the top player's is changed.
+      expect(one.layout.scales, one.where).toEqual(unruled.scales);
+      if (one.watched) {
+        expect(one.layout, one.where).toEqual(unruled);
+      }
+    }
+  });
+
+  it("has no one-row card in a watched game, which has no hand, nor in an upright window, which has room under the hand", () => {
+    for (const { view, watched, layout, where } of grid().cases) {
+      if (watched || view.h >= 1.2 * view.w) {
+        expect(layout.forms.rowYou, where).toBe(false);
+      }
+    }
+  });
+});
+
 describe("the compact layout's edge panels", () => {
   it("never costs the table more than a fifth of its width by opening a panel of itself", () => {
     for (const { view, seats, wide, watched, layout, where } of grid().cases) {
@@ -387,7 +453,7 @@ describe("the compact layout's edge panels", () => {
 });
 
 // The answers of tools/last_form.py, the same rules written apart in Python. Its first lines say what is in a row.
-type Row = [number, number, number, number, number, "C" | "N" | "X", number?, string?, number?, number?, number?, number?];
+type Row = [number, number, number, number, number, "C" | "N" | "X", number?, string?, number?, number?, number?, number?, number?];
 const trial = (JSON.parse(readFileSync(new URL("./fixtures/compactForm.json", import.meta.url), "utf8")) as { rows: Row[] }).rows;
 
 describe("the compact layout against a trial of the same rules", () => {
@@ -396,12 +462,15 @@ describe("the compact layout against a trial of the same rules", () => {
     for (const kind of ["C", "N", "X"]) {
       expect(trial.filter((row) => row[5] === kind).length, kind).toBeGreaterThan(20);
     }
+    // Where your card is the one-row card, and where it stays slim.
+    expect(trial.filter((row) => row[12] === 1).length).toBeGreaterThan(100);
+    expect(trial.filter((row) => row[12] === 0).length).toBeGreaterThan(100);
     expect(trial.filter((row) => row[5] === "X").every(([, width, height]) => height > width)).toBe(true);
   });
 
   it("agrees on where it fits, with the question or without, the table's scale to a step, and which panels open", () => {
     let same = 0;
-    for (const [seats, width, height, wide, watched, kind, board, open, centreY, yours, name, yourName] of trial) {
+    for (const [seats, width, height, wide, watched, kind, board, open, centreY, yours, name, yourName, row] of trial) {
       const where = `${seats} players${wide ? " with long names" : ""}${watched ? ", watched," : ""} in ${width} by ${height}`;
       const layout = compact(seats, { w: width, h: height }, { wide: wide === 1, watched: watched === 1 });
       expect(layout === null ? "X" : layout.question ? "C" : "N", where).toBe(kind);
@@ -418,6 +487,7 @@ describe("the compact layout against a trial of the same rules", () => {
         expect(layout.seats[0].y, where).toBeCloseTo(yours as number, 2);
         expect(layout.scales.seat * 25, where).toBeCloseTo(name as number, 2);
         expect(layout.scales.you * 25, where).toBeCloseTo(yourName as number, 2);
+        expect(Number(layout.forms.rowYou), `${where}: the one row`).toBe(row);
       }
     }
     expect(same, "almost every row agrees exactly").toBeGreaterThanOrEqual(trial.length - 3);

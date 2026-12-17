@@ -1,4 +1,5 @@
 import { el, setText } from "../dom/el";
+import { icon } from "../dom/icons";
 import { translateGendered, type Gendered } from "../i18n/person";
 import { t } from "../i18n/t";
 import type { ErrorCode, Presence, TableState } from "../net/protocol";
@@ -219,10 +220,10 @@ function part(node: HTMLElement, className: string, value: string | undefined, a
 }
 
 // A strip of notices, each kept under its own name: one that is set again changes its words in place,
-// and one cleared goes. A notice with a time to live goes by itself.
+// and one cleared goes. A notice with a time to live goes by itself, and one with a `close` has an X that puts it away.
 export class Notices {
   readonly element: HTMLElement;
-  private readonly shown = new Map<string, { node: HTMLElement; timer: number | null }>();
+  private readonly shown = new Map<string, { node: HTMLElement; timer: number | null; close: (() => void) | null }>();
 
   // `lost` is told when a notice that had the keyboard goes with no other to hand it to, which would otherwise
   // leave it on nothing.
@@ -233,7 +234,7 @@ export class Notices {
   set(
     id: string,
     text: string | null,
-    options: { kind?: string; liveMs?: number; action?: { label: string; run: () => void }; count?: string; said?: string; handTo?: string } = {},
+    options: { kind?: string; liveMs?: number; action?: { label: string; run: () => void }; close?: () => void; count?: string; said?: string; handTo?: string } = {},
   ): void {
     if (text === null || text === "") {
       this.clear(id, options.handTo);
@@ -241,7 +242,7 @@ export class Notices {
     }
     let entry = this.shown.get(id);
     if (entry === undefined) {
-      entry = { node: el("div", { class: "panel notice", data: { notice: id } }, el("span", { class: "notice-text", attrs: { id: `notice-${id}` } })), timer: null };
+      entry = { node: el("div", { class: "panel notice", data: { notice: id } }, el("span", { class: "notice-text", attrs: { id: `notice-${id}` } })), timer: null, close: null };
       this.shown.set(id, entry);
       this.element.append(entry.node);
     }
@@ -252,14 +253,32 @@ export class Notices {
     // screen reader is told the time once instead, in words that do not change.
     const count = part(entry.node, "notice-count", options.count, words, { "aria-hidden": "true" });
     part(entry.node, "notice-said sr-only", options.said, count ?? words);
-    const button = entry.node.querySelector("button");
+    // The answer's button is found by its class, since the X is a button too.
+    const button = entry.node.querySelector(".notice-btn");
+    const cross = entry.node.querySelector(".notice-close");
+    entry.close = options.close ?? null;
     if (options.action !== undefined && button === null) {
       // A button the keyboard is given to says what it answers: the live region's words may be cut short by it.
       const action = el("button", { class: "notice-btn", attrs: { type: "button", "aria-describedby": `notice-${id}` }, text: options.action.label });
       action.addEventListener("click", options.action.run);
-      entry.node.append(action);
+      if (cross === null) {
+        entry.node.append(action);
+      } else {
+        cross.before(action);
+      }
     } else if (options.action === undefined && button !== null) {
       button.remove();
+    }
+    if (options.close !== undefined && cross === null) {
+      // An icon with a name and no text: what the live region reads stays the notice's own words.
+      const label = t("historysheet", "Close");
+      const closer = el("button", { class: "notice-close", attrs: { type: "button", "aria-label": label, title: label, "aria-describedby": `notice-${id}` } }, icon("close"));
+      // A press with the mouse or a finger leaves the keyboard where it was: a name half typed in a sheet goes on there.
+      closer.addEventListener("mousedown", (event) => event.preventDefault());
+      closer.addEventListener("click", () => this.shown.get(id)?.close?.());
+      entry.node.append(closer);
+    } else if (options.close === undefined && cross !== null) {
+      cross.remove();
     }
     if (entry.timer !== null) {
       window.clearTimeout(entry.timer);
@@ -285,7 +304,7 @@ export class Notices {
     if (!hadKeyboard) {
       return;
     }
-    const next = handTo === undefined ? null : this.shown.get(handTo)?.node.querySelector("button");
+    const next = handTo === undefined ? null : this.shown.get(handTo)?.node.querySelector<HTMLElement>(".notice-btn");
     if (next !== null && next !== undefined) {
       next.focus();
     } else {

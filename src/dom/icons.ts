@@ -3,7 +3,7 @@ import { svg } from "./el";
 // The desktop's line icons, src/paint/Icons.cpp: a 24 unit square, stroked 1.8 in the colour of the
 // text they stand beside, which is why they are elements and not pictures.
 
-export type IconName = "round-history" | "last-trick" | "new-game" | "settings" | "rules" | "exit" | "online" | "pause" | "menu" | "chip" | "away" | "chevron" | "back" | "play" | "fullscreen";
+export type IconName = "round-history" | "last-trick" | "new-game" | "settings" | "rules" | "exit" | "online" | "pause" | "menu" | "chip" | "away" | "chevron" | "back" | "play" | "fullscreen" | "close";
 
 function paths(...d: string[]): SVGElement[] {
   return d.map((each) => svg("path", { attrs: { d: each } }));
@@ -46,6 +46,9 @@ function shapes(name: IconName): SVGElement[] {
       return [svg("path", { attrs: { d: "M9 6l6 6-6 6", "stroke-linecap": "round", "stroke-linejoin": "round" } })];
     case "back":
       return [svg("path", { attrs: { d: "M20 12H5M11 6l-6 6 6 6", "stroke-linecap": "round", "stroke-linejoin": "round" } })];
+    // Two strokes and no × character, which would add a letter to the text of a notice that a live region reads.
+    case "close":
+      return [svg("path", { attrs: { d: "M6 6l12 12M18 6L6 18", "stroke-linecap": "round" } })];
     case "play":
       return [svg("path", { attrs: { d: "M8 5l11 7-11 7z", "stroke-linejoin": "round" } })];
     case "away":

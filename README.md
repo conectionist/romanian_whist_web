@@ -34,9 +34,9 @@ a table's link, `/t/` and six capital letters or digits, with the page. Its tags
 **On the public internet.** The server limits what one address can do: connections, tables made in an
 hour, failed joins, games at Instant speed and messages a second. It sends the page's security headers and caching rules itself.
 When it is asked to stop, it stops giving out new games and lets the games someone is at end, for as long as
-its `drain_ms` says (15 minutes by default); a person at one sees a banner that says until when. The
-server's README has the settings and the restart, and what to monitor: `/health` answers 200, and 503 while
-it drains.
+its `drain_ms` says (15 minutes by default); a person at one sees a banner that says until when, and can
+close it with its X. The server's README has the settings and the restart, and what to monitor: `/health`
+answers 200, and 503 while it drains.
 
 - **With its server, in one stack:** the server's repository has the compose file that runs both
   images, with this image's Caddy getting the certificate. See "Deploy with Docker" in

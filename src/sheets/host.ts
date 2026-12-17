@@ -97,9 +97,9 @@ export interface RenderContext {
   waiting: string;
   // Whether the sheet that asked for a table still waits for the server's word on it.
   asking: boolean;
-  // Whether the table is the scaled one, which has no menu bar: its sheets are placed by what they are, and its
-  // pause menu and offer to leave are a list.
-  scaled?: boolean;
+  // Whether the table has no menu bar, as the scaled and the compact tables have none: its pause menu and its offer to
+  // leave are a list.
+  withoutBar?: boolean;
   // Whether the offer to leave is asked for itself and not as the list.
   leaving?: boolean;
   // The sheet that was closed to come back to this one.
@@ -180,8 +180,8 @@ export class Sheets {
   }
 
   // The sheets as the scaled table places them, or as the desktop's dialogs.
-  setScaled(scaled: boolean): void {
-    this.layer.setScaled(scaled);
+  setScaledPlacement(scaled: boolean): void {
+    this.layer.setScaledPlacement(scaled);
   }
 
   // Shows this sheet, or none, filled from the store.
@@ -194,7 +194,7 @@ export class Sheets {
       this.roundHolding = false;
       return;
     }
-    const kind = listFor(name, { scaled: context.scaled === true, gameOn: gameOn(state), leaving: context.leaving === true });
+    const kind = listFor(name, { withoutBar: context.withoutBar === true, gameOn: gameOn(state), leaving: context.leaving === true });
     this.listed = kind;
     if (kind !== null) {
       const snapshot = state.snapshot;

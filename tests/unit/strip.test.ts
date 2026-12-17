@@ -85,7 +85,7 @@ describe("the bid strip", () => {
 // The strip's height with its question and without, in table units, and the room four players leave it: from the
 // tray's foot at 623.5 to the top of an unenlarged hand at 850.
 const HEIGHTS = { question: 135, bids: 84 };
-const facts = (strip: number, hand: number, seatCount = 4, heights = HEIGHTS): StripFacts => ({ seatCount, heights, strip, hand });
+const facts = (strip: number, hand: number, seatCount = 4, heights = HEIGHTS, foot = 0): StripFacts => ({ seatCount, heights, strip, hand, foot });
 
 describe("how far apart a finger's bids are drawn", () => {
   it("is 44 pixels wherever all of them fit", () => {
@@ -168,6 +168,12 @@ describe("where the desktop's strip stands", () => {
   it("follows the hand's top, which a finger moves up", () => {
     const hand = 1.2;
     expect(stripTopFor("bids", facts(1, hand)) + 84 / 2).toBeCloseTo((623.5 + 1024 - 174 * hand) / 2, 9);
+  });
+
+  it("is under your card, with the same gap, where your card is lower than the fit box", () => {
+    const drawn = (foot: number) => stripTopFor("below", facts(4.45, 2.1, 4, HEIGHTS, foot)) + 84 / 2 - (84 * 4.45) / 2;
+    expect(drawn(1400)).toBeCloseTo(1400 + STRIP_BELOW_GAP, 9);
+    expect(drawn(1000)).toBeCloseTo(drawn(0), 9);
   });
 
   it("is under the fit box's foot, with a gap, when the strip stands below the table", () => {

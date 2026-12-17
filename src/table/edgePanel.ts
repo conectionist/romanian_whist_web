@@ -13,14 +13,17 @@ export interface EdgeOptions {
   id: string;
   // The tab's name for a screen reader. It does not change with the panel: aria-expanded says which it is.
   name: string;
-  // Draws the panel open, or as it is when it is not: folded to its names, or hidden.
-  show(open: boolean): void;
+  // Draws the panel open, or as it is when it is not: folded to its names, or hidden. In the compact form it is only
+  // ever hidden, `hides` says.
+  show(open: boolean, hides: boolean): void;
 }
 
 export class EdgePanel {
   readonly element: HTMLElement;
   readonly tab: HTMLButtonElement;
   private open = true;
+  // The compact form: a shut panel is nothing but its tab, and a tap on an open one shuts it, as its tab does.
+  private compact = false;
   // What the player chose with the tab, kept for the web app's life: null until they do.
   private chosen: boolean | null = null;
   private onChoose: () => void = () => undefined;
@@ -33,12 +36,19 @@ export class EdgePanel {
     // A press with the mouse leaves the keyboard where it was: on a card, Enter still plays it, and the panel
     // is not folded by the next key. Reached with Tab, the tab is a button like any other.
     this.tab.addEventListener("mousedown", (event) => event.preventDefault());
-    this.tab.addEventListener("click", () => {
-      this.chosen = !this.open;
-      this.setOpen(this.chosen);
-      this.onChoose();
+    this.tab.addEventListener("click", () => this.choose(!this.open));
+    panel.addEventListener("click", () => {
+      if (this.compact && this.open) {
+        this.choose(false);
+      }
     });
     this.draw();
+  }
+
+  private choose(open: boolean): void {
+    this.chosen = open;
+    this.setOpen(open);
+    this.onChoose();
   }
 
   // The player's choice, or null while they have made none.
@@ -51,6 +61,14 @@ export class EdgePanel {
     this.onChoose = handler;
   }
 
+  // Draws a shut panel as nothing but its tab, and lets a tap on an open one shut it, or the panel as the desktop has it.
+  setCompact(compact: boolean): void {
+    if (compact !== this.compact) {
+      this.compact = compact;
+      this.draw();
+    }
+  }
+
   // Draws the panel open or not, as the layout has room for it or the player chose. This is not a choice.
   setOpen(open: boolean): void {
     if (open !== this.open) {
@@ -61,7 +79,7 @@ export class EdgePanel {
 
   private draw(): void {
     const { edge, show } = this.options;
-    show(this.open);
+    show(this.open, this.compact);
     this.element.dataset.open = String(this.open);
     this.tab.setAttribute("aria-expanded", String(this.open));
     // Open, the arrow points to the window's edge the panel folds into, and folded, back out from it.

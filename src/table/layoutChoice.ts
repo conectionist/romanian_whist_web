@@ -1,14 +1,18 @@
 import type { Size } from "./space";
 
-// Which table a window gets: the desktop's, scaled to fit, or none because the window is too small.
-// A mouse has the desktop's at every size. A touch screen has it from 1100 by 740, and below that the
-// scaled table, which is drawn for the design size and scaled up whole to the window.
+// Which table a window gets: the desktop's, laid out, compact or drawn whole; the scaled one, drawn for the design size
+// and scaled whole to a small touch screen; or none because the window is too small. Compact is for tablets and narrow
+// windows.
 
 // The size the scaled table is drawn for: the least that shows every card and name readably.
 export const DESIGN: Size = { w: 640, h: 360 };
 
-// From this size up a touch screen has room for the desktop's own table.
-export const DESKTOP_FROM: Size = { w: 1100, h: 740 };
+// From this size up a window that is not upright has the compact table, with a mouse or a finger.
+export const COMPACT_FROM: Size = { w: 950, h: 600 };
+
+// An upright window wider than this has the compact table where it fits, with the question for the players at the
+// table, and otherwise the desktop's whole. A narrower one is a phone's, which keeps the table it has.
+export const UPRIGHT_OVER = 700;
 
 // From this window up the desktop's table is laid out piece by piece, which fits with any number of players: the
 // layout's least view, 1366 by 640, and the menu bar's 46 above it. Below it, under a finger, one scale fits the whole
@@ -24,35 +28,62 @@ export const UNDER_FROM = 0.85;
 // screen.
 export const SCALE_FLOOR = 0.6;
 
-// How the desktop's table is drawn: laid out piece by piece, or whole with one scale.
-export type FitKind = "laid" | "whole";
+// How the desktop's table is drawn: laid out piece by piece, laid out in the compact form, or whole with one scale.
+export type FitKind = "laid" | "whole" | "compact";
+
+// What the window has still to be asked before its table is settled: whether the compact form fits at all, which a
+// sideways window is given if nothing says otherwise, or whether it fits with the question for the players at the
+// table, which an upright one is given only if it does.
+export type Ask = "fit" | "question";
 
 // `under` says the window is just under the line, which the menu bar's Full screen button is for.
-export type LayoutChoice = { kind: "desktop"; fit: FitKind; under: boolean } | { kind: "scaled"; scale: number } | { kind: "tooSmall"; scale: number };
+export type LayoutChoice =
+  | { kind: "desktop"; fit: FitKind; under: boolean; ask?: Ask }
+  | { kind: "scaled"; scale: number }
+  | { kind: "tooSmall"; scale: number };
 
 // The scale a window gives the design: the largest that keeps the whole of it in view.
 export function scaleOf(size: Size): number {
   return Math.min(size.w / DESIGN.w, size.h / DESIGN.h);
 }
 
-// A window taller than wide keeps the desktop's table, with the hint to turn the phone over it.
+// A window taller than wide keeps the desktop's table, with the hint to turn the phone over it, unless it is wider than
+// a phone, where the compact table is tried first. The compact table is asked about wherever the table decides it:
+// the choice says what to ask, and `settled` takes the answer.
 export function layoutChoiceFor(size: Size, coarse: boolean): LayoutChoice {
   const laid = size.w >= LAID_FROM.w && size.h >= LAID_FROM.h;
   const under = !coarse && !laid && Math.min(size.w / LAID_FROM.w, size.h / LAID_FROM.h) >= UNDER_FROM;
-  const fit: FitKind = laid || under ? "laid" : "whole";
-  if (!coarse || size.h > size.w) {
-    return { kind: "desktop", fit, under };
+  if (laid || under) {
+    return { kind: "desktop", fit: "laid", under };
   }
-  if (size.w >= DESKTOP_FROM.w && size.h >= DESKTOP_FROM.h) {
-    return { kind: "desktop", fit, under };
+  const upright = size.h > size.w;
+  if (!upright && size.w >= COMPACT_FROM.w && size.h >= COMPACT_FROM.h) {
+    return { kind: "desktop", fit: "compact", under: false, ask: "fit" };
+  }
+  if (upright && size.w > UPRIGHT_OVER) {
+    return { kind: "desktop", fit: "whole", under: false, ask: "question" };
+  }
+  if (!coarse || upright) {
+    return { kind: "desktop", fit: "whole", under: false };
   }
   const scale = scaleOf(size);
   return scale < SCALE_FLOOR ? { kind: "tooSmall", scale } : { kind: "scaled", scale };
 }
 
+// The choice with its question answered: `fits` is whether the compact table fits, with its question where the
+// choice asks for that, or null where there is no table on screen to say, as at the main menu. A sideways window
+// is compact until the table says it does not fit, an upright one whole until it says it does.
+export function settled(choice: LayoutChoice, fits: boolean | null): LayoutChoice {
+  if (choice.kind !== "desktop" || choice.ask === undefined) {
+    return choice;
+  }
+  const compact = choice.ask === "fit" ? fits !== false : fits === true;
+  return { ...choice, fit: compact ? "compact" : "whole" };
+}
+
 export function sameChoice(a: LayoutChoice, b: LayoutChoice): boolean {
   if (a.kind === "desktop") {
-    return b.kind === "desktop" && a.fit === b.fit && a.under === b.under;
+    return b.kind === "desktop" && a.fit === b.fit && a.under === b.under && a.ask === b.ask;
   }
   return b.kind !== "desktop" && a.kind === b.kind && a.scale === b.scale;
 }

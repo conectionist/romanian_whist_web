@@ -38,6 +38,8 @@ import { Sheets } from "./sheets/host";
 import { loadFonts } from "./table/fonts";
 import { watchFullscreen } from "./table/fullscreen";
 import { keepFieldInView } from "./dom/editing";
+import { choiceFor, drawingFor } from "./table/drawing";
+import { sameChoice, type LayoutChoice } from "./table/layoutChoice";
 import { LayoutWatch, type WindowLayout } from "./table/layoutWatch";
 import { TableScene } from "./table/renderer";
 import { TooSmall } from "./table/tooSmall";
@@ -53,6 +55,7 @@ import "./table/styles/tray.css";
 import "./table/styles/strip.css";
 import "./table/styles/touch.css";
 import "./table/styles/scaled.css";
+import "./table/styles/compact.css";
 import "./sheets/styles/sheet.css";
 import "./lobby/styles/lobby.css";
 import "./sheets/styles/scaled.css";
@@ -78,7 +81,7 @@ retryWhenOnline();
 
 const frame = el("div", { class: "window" });
 document.getElementById("app")?.append(frame);
-// The menu bar is 46 pixels of the window, and the table takes the rest.
+// The menu bar is 46 pixels of the window where there is one, and the table takes the rest.
 frame.style.setProperty("--band", "46px");
 
 const view = new TableView(frame);
@@ -154,7 +157,7 @@ const memory: Memory = {
 };
 
 const notices = new Notices(() => sheets.layer.takeKeyboardBack());
-const bannerRoom = new BannerRoom(frame, notices.element);
+const bannerRoom = new BannerRoom(frame, notices.element, () => scene.placeHint());
 // Whether the page has been told yet that it is at a table or at none: until then it shows neither.
 let synced = false;
 let wasConnected = false;
@@ -332,30 +335,61 @@ scene.onLastTrick(() => flow.openMenu("last-trick"));
 scene.onMenu(() => flow.escape());
 scene.onScores(() => flow.openMenu("scores"));
 
-// Which table the window gets: the desktop's with its menu bar, or on a small touch screen the scaled table,
-// which has the whole window and controls of its own, or a page that asks for more room.
+// Which table the window gets: the desktop's with its menu bar, the compact table of a tablet or a narrow window, or on
+// a small touch screen the scaled table. The last two have the whole window and controls of their own, with no menu
+// bar. Or a page that asks for more room.
 const tooSmall = new TooSmall();
 document.body.append(tooSmall.element);
-// Whether the scaled table is drawn, which places the sheets as its own side, bottom and page sheets.
-let scaledNow = false;
+// Whether the table has no menu bar, which makes the pause menu and the offer to leave a list.
+let barlessNow = false;
+// The window as the layout watch last saw it, and the choice it was drawn as: the compact table is asked about, and the
+// table answers, so the choice is settled again when the table changes.
+let windowNow: WindowLayout | null = null;
+let chosenNow: LayoutChoice | null = null;
 
-function drawLayout({ choice, size }: WindowLayout): void {
-  const desktop = choice.kind === "desktop";
-  frame.style.setProperty("--band", desktop ? "46px" : "0px");
+// Draws what the choice says: the menu bar and the table together.
+function applyChoice(choice: LayoutChoice, size: WindowLayout["size"]): void {
+  const drawing = drawingFor(choice, size);
+  chosenNow = choice;
+  frame.style.setProperty("--band", `${drawing.band}px`);
   frame.dataset.layout = choice.kind;
-  frame.style.setProperty("--scale", String(choice.kind === "scaled" ? choice.scale : 1));
-  menuBar.element.hidden = !desktop;
-  menuBar.setUnder(choice.kind === "desktop" && choice.under);
+  frame.style.setProperty("--scale", String(drawing.scale));
+  menuBar.element.hidden = drawing.band === 0;
+  menuBar.setUnder(drawing.under);
   // The page under the notice takes no touch and no key, and is given back as it was.
   covered.tooSmall = choice.kind === "tooSmall";
   coverPage();
   tooSmall.show(choice.kind === "tooSmall", size);
-  scaledNow = choice.kind === "scaled";
-  sheets.setScaled(scaledNow);
-  scene.setLayout(choice.kind === "scaled" ? { kind: "scaled", size, scale: choice.scale } : { kind: "desktop", fit: choice.kind === "desktop" ? choice.fit : "whole" });
+  barlessNow = drawing.barless;
+  if (drawing.compact) {
+    frame.dataset.compact = "";
+  } else {
+    delete frame.dataset.compact;
+  }
+  sheets.setScaledPlacement(drawing.scaledSheets);
+  scene.setTurnHint(drawing.turnHint);
+  scene.setLayout(drawing.view);
+}
+
+function drawLayout(window: WindowLayout): void {
+  windowNow = window;
+  applyChoice(choiceFor(window, (size) => scene.compactFits(size)), window.size);
   void redraw();
   render();
 }
+
+// What the table says of the compact table has changed, with its players, their names, the language or its faces: the
+// choice is settled again, and drawn if it is another. The table is being drawn, and goes on with what is chosen.
+scene.onFitChange(() => {
+  if (windowNow === null) {
+    return;
+  }
+  const choice = choiceFor(windowNow, (size) => scene.compactFits(size));
+  if (chosenNow === null || !sameChoice(choice, chosenNow)) {
+    applyChoice(choice, windowNow.size);
+    render();
+  }
+});
 
 // The address follows the table: an online table's is /t/<code>, and the page at no table is at the
 // root, unless it was asked to join the table the address names.
@@ -426,7 +460,7 @@ function render(): void {
   const link = state.table === null ? "" : linkFor(state.table.code, window.location.origin);
   const versions = versionsOf(serverInfo);
   menuPage.setSource(versions);
-  sheets.render(shown, state, { versions, continued: flow.continuedHold(), joinCode: flow.ui.joinCode, address: link, waiting, asking: flow.asking(), scaled: scaledNow, leaving: flow.leaveAsked(), returnedFrom: flow.returnedFrom() });
+  sheets.render(shown, state, { versions, continued: flow.continuedHold(), joinCode: flow.ui.joinCode, address: link, waiting, asking: flow.asking(), withoutBar: barlessNow, leaving: flow.leaveAsked(), returnedFrom: flow.returnedFrom() });
   menuBar.update(menuStateFor(state, true));
   menuPage.show(noTable);
   // The table under a sheet or the menu page takes neither clicks nor the keyboard, but for a round

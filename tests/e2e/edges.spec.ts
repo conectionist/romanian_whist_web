@@ -89,7 +89,7 @@ test.describe("with a mouse", () => {
     await atTable(page);
     await tab(page, "left").click();
     await tab(page, "right").click();
-    await page.setViewportSize({ width: 1100, height: 700 });
+    await page.setViewportSize({ width: 940, height: 700 });
     await expect(page.locator(".trickpanel")).toBeHidden();
     expect(await columns(page)).toBe(3);
 

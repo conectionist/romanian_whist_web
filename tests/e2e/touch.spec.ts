@@ -410,8 +410,9 @@ test.describe("a small window under a mouse", () => {
   });
 });
 
-test.describe("a touch screen that has the desktop's table", () => {
-  test.use({ viewport: { width: 1280, height: 800 } });
+// An upright tablet where the compact table does not fit has the whole table, with the touch enlargements.
+test.describe("a touch screen that has the desktop's whole table", () => {
+  test.use({ viewport: { width: 820, height: 1180 } });
 
   test("a bid is 44 pixels from the next one under a finger, and a corner button is 44 tall", async ({ page }) => {
     await page.goto("/?solo=3&seed=7&speed=4");
@@ -444,6 +445,34 @@ test.describe("a touch screen that has the desktop's table", () => {
       return { top: at(box.top + 2), foot: at(box.top + 43), over: at(box.top + 46) };
     });
     expect(corner).toEqual({ top: "history", foot: "history", over: null });
+  });
+});
+
+// The compact table's buttons are drawn 48 tall, so that no enlargement is needed.
+test.describe("a touch screen that has the compact table", () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+
+  test("a bid is 44 pixels from the next one, and a corner button is 48 tall, which a touch 46 below its top is on and one 50 below is not", async ({ page }) => {
+    await page.goto("/?solo=3&seed=7&speed=4");
+    await expect(page.locator("body")).toHaveAttribute("data-status", "at a table");
+    await expect(page.locator(".view")).toHaveAttribute("data-fit", "compact");
+    await bids(page).first().waitFor();
+    const centres = await bids(page).evaluateAll((buttons) =>
+      buttons.map((button) => {
+        const box = button.getBoundingClientRect();
+        return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      }),
+    );
+    expect(centres.length).toBeGreaterThan(1);
+    for (let at = 1; at < centres.length; at++) {
+      expect(centres[at].x - centres[at - 1].x).toBeGreaterThanOrEqual(43.5);
+    }
+    const corner = await page.evaluate(() => {
+      const box = document.querySelector('[data-button="history"]')!.getBoundingClientRect();
+      const at = (y: number) => document.elementFromPoint(box.x + box.width / 2, y)?.closest("[data-button]")?.getAttribute("data-button") ?? null;
+      return { height: box.height, top: at(box.top + 2), foot: at(box.top + 46), under: at(box.top + 50) };
+    });
+    expect(corner).toEqual({ height: 48, top: "history", foot: "history", under: null });
   });
 });
 

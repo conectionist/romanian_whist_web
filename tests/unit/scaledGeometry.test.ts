@@ -26,7 +26,7 @@ import {
   toWindow,
   type ScaledLayout,
 } from "../../src/table/geometry/scaled";
-import { DESIGN, DESKTOP_FROM } from "../../src/table/layoutChoice";
+import { DESIGN } from "../../src/table/layoutChoice";
 import { centre, woodRadius } from "../../src/table/space";
 
 // What the Android mock-up's own layout functions returned.
@@ -116,7 +116,6 @@ describe("the constants", () => {
   it("are the mock-up's", () => {
     const c = fixture.constants;
     expect([DESIGN.w, DESIGN.h]).toEqual([c.design.w, c.design.h]);
-    expect([DESKTOP_FROM.w, DESKTOP_FROM.h]).toEqual([c.desktop.w, c.desktop.h]);
     expect([NATIVE.plate.w, NATIVE.plate.h]).toEqual(c.native.plate);
     expect([NATIVE.mine.w, NATIVE.mine.h]).toEqual(c.native.mine);
     expect(SEAT_CLEARANCE).toBe(c.seatClearance);

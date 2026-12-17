@@ -137,10 +137,22 @@ export class Scoreboard {
   // How large the panel is open or folded, in its own units: the layout counts on both, whichever it is now.
   sizeWhen(folded: boolean): Size {
     const was = this.folded;
+    // A closed panel in the compact form is not drawn at all, and has no size until it is.
+    const hidden = this.element.hidden;
+    this.element.hidden = false;
     this.setFolded(folded);
     const size = { w: this.element.offsetWidth, h: this.element.offsetHeight };
     this.setFolded(was);
+    this.element.hidden = hidden;
     return size;
+  }
+
+  // Gives back the names' column a measure fixed, for a panel that is drawn open: its columns then follow its names.
+  forgetNames(): void {
+    if (!this.folded) {
+      this.measuredFor = "";
+      this.element.style.removeProperty("--name-col");
+    }
   }
 
   // The names' column as the open panel lays it out, which the folded one is given. Measured open, so the

@@ -350,15 +350,15 @@ describe("the Romanian of the strings for full screen, the small table, the onli
 });
 
 describe("the menu list's Leave table", () => {
-  const facts = { scaled: true, gameOn: true, leaving: false };
+  const facts = { withoutBar: true, gameOn: true, leaving: false };
 
   it("is the list for a solo game's pause and an online game's offer to leave, until the offer is asked for itself", () => {
     expect(listFor("pause", facts)).toBe("solo");
     expect(listFor("leave", facts)).toBe("online");
     expect(listFor("leave", { ...facts, leaving: true })).toBeNull();
     // The desktop's table has no list, and a lobby's offer to leave is no game's.
-    expect(listFor("pause", { ...facts, scaled: false })).toBeNull();
-    expect(listFor("leave", { ...facts, scaled: false })).toBeNull();
+    expect(listFor("pause", { ...facts, withoutBar: false })).toBeNull();
+    expect(listFor("leave", { ...facts, withoutBar: false })).toBeNull();
     expect(listFor("leave", { ...facts, gameOn: false })).toBeNull();
     expect(listFor("rules", facts)).toBeNull();
   });

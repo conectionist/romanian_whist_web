@@ -17,7 +17,9 @@ import { Notices, restartingText } from "../lobby/notices";
 import { defaults, type Setup } from "../lobby/setup";
 import { seededRandom } from "../lobby/catalogue";
 import { loadFonts } from "../table/fonts";
-import { LayoutWatch } from "../table/layoutWatch";
+import { choiceFor, drawingFor, MENU_BAR } from "../table/drawing";
+import { sameChoice, type LayoutChoice } from "../table/layoutChoice";
+import { LayoutWatch, type WindowLayout } from "../table/layoutWatch";
 import { TableScene } from "../table/renderer";
 import { rotateHint } from "../table/rotateHint";
 import { TABLE_PICTURES } from "../table/tableTop";
@@ -33,6 +35,7 @@ import "../table/styles/tray.css";
 import "../table/styles/strip.css";
 import "../table/styles/touch.css";
 import "../table/styles/scaled.css";
+import "../table/styles/compact.css";
 import "../sheets/styles/sheet.css";
 import "../lobby/styles/lobby.css";
 import "../sheets/styles/scaled.css";
@@ -80,9 +83,6 @@ const VERSIONS: Versions = {
 
 // The time the restart banner counts from, which the config's UTC makes the same on any machine.
 const BANNER_NOW = new Date(Date.UTC(2026, 10, 17, 18, 30));
-
-// The menu bar is 46 px high in the desktop's window.
-const MENU_BAR = 46;
 
 // A hand in the order the desktop's tool lays it out, which is not the order a game deals: the page
 // sorts a hand by the trump and the suits.
@@ -135,33 +135,53 @@ async function main(): Promise<void> {
   const menuPage = new MenuPage({ newGame: () => undefined, playOnline: () => undefined, language: () => undefined, settings: () => undefined, rules: () => undefined, about: () => undefined });
   menuPage.setSource(VERSIONS);
   const notices = new Notices();
-  const bannerRoom = new BannerRoom(frame, notices.element);
+  const bannerRoom = new BannerRoom(frame, notices.element, () => scene.placeHint());
   frame.append(menuPage.element, sheets.layer.element, notices.element, rotateHint());
   let ui: UiState = NOTHING_ASKED;
   let order: readonly string[] | undefined;
-  let scaledNow = false;
+  let barlessNow = false;
   // What is open over the table, drawn again where the layout changes.
-  const drawSheet = () => sheets.render(sheetFor(store.state, ui), store.state, { continued: false, joinCode: null, address: "", waiting: "", asking: false, scaled: scaledNow, versions: VERSIONS });
+  const drawSheet = () => sheets.render(sheetFor(store.state, ui), store.state, { continued: false, joinCode: null, address: "", waiting: "", asking: false, withoutBar: barlessNow, versions: VERSIONS });
 
   const draw = (change: Parameters<typeof scene.relayout>[1]) => {
     const model = modelOf(store.state);
     return scene.relayout(model !== null && order !== undefined ? inGivenOrder(model, order) : model, change, false);
   };
 
-  // The table the window gets, as the live page chooses it: on a touch screen smaller than the desktop's,
-  // the scaled table, which has the whole window and no menu bar.
-  new LayoutWatch(frame, ({ choice, size }) => {
-    const desktop = choice.kind === "desktop";
+  // The table the window gets, as the live page chooses it: on a touch screen smaller than the desktop's, the scaled
+  // table, and in a window at least 950 by 600 the compact one, which have the whole window and no menu bar.
+  let windowNow: WindowLayout | null = null;
+  let chosenNow: LayoutChoice | null = null;
+  const applyChoice = (choice: LayoutChoice, size: WindowLayout["size"]) => {
+    const drawing = drawingFor(choice, size);
+    chosenNow = choice;
     frame.dataset.layout = choice.kind;
-    frame.style.setProperty("--scale", String(choice.kind === "scaled" ? choice.scale : 1));
-    frame.style.setProperty("--band", bar !== null && desktop ? `${MENU_BAR}px` : "0px");
+    frame.style.setProperty("--scale", String(drawing.scale));
+    frame.style.setProperty("--band", bar !== null ? `${drawing.band}px` : "0px");
     if (bar !== null) {
-      bar.element.hidden = !desktop;
-      bar.setUnder(choice.kind === "desktop" && choice.under);
+      bar.element.hidden = drawing.band === 0;
+      bar.setUnder(drawing.under);
     }
-    scene.setLayout(choice.kind === "scaled" ? { kind: "scaled", size, scale: choice.scale } : { kind: "desktop", fit: choice.kind === "desktop" ? choice.fit : "whole" });
-    scaledNow = choice.kind === "scaled";
-    sheets.setScaled(scaledNow);
+    if (drawing.compact) {
+      frame.dataset.compact = "";
+    } else {
+      delete frame.dataset.compact;
+    }
+    scene.setTurnHint(drawing.turnHint);
+    scene.setLayout(drawing.view);
+    barlessNow = drawing.barless;
+    sheets.setScaledPlacement(drawing.scaledSheets);
+  };
+  scene.onFitChange(() => {
+    const choice = windowNow === null ? null : choiceFor(windowNow, (size) => scene.compactFits(size));
+    if (windowNow !== null && choice !== null && (chosenNow === null || !sameChoice(choice, chosenNow))) {
+      applyChoice(choice, windowNow.size);
+      drawSheet();
+    }
+  });
+  new LayoutWatch(frame, (window) => {
+    windowNow = window;
+    applyChoice(choiceFor(window, (size) => scene.compactFits(size)), window.size);
     if (store.state.snapshot !== null) {
       void draw(NO_CHANGE);
     }

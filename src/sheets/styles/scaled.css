@@ -537,8 +537,8 @@
   color: var(--muted);
 }
 
-/* The menu's list is for the scaled table only. */
-.window:not([data-layout="scaled"]) .menu-sheet {
+/* The menu's list is for the tables that have no menu bar: the scaled one and the compact one. */
+.window:not([data-layout="scaled"]):not([data-compact]) .menu-sheet {
   display: none;
 }
 

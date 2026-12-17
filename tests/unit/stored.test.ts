@@ -81,7 +81,7 @@ describe("what the page keeps in the browser", () => {
     expect(keysToForget("local", LANGUAGES).sort()).toEqual(
       ["whist.token", "whist.profile", "whist.pace", "whist.language", "whist.setup", "whist.setup.en", "whist.setup.ro", "whist.forget"].sort(),
     );
-    expect(keysToForget("session", LANGUAGES).sort()).toEqual(["whist.fullscreenNoticeDismissed", "whist.reloaded"]);
+    expect(keysToForget("session", LANGUAGES).sort()).toEqual(["whist.fullscreenNoticeDismissed", "whist.reloaded", "whist.turnHintDismissed"]);
   });
 });
 

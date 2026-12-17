@@ -61,7 +61,7 @@ export class SheetLayer {
   private tookKeyboard = false;
   private readonly beside: HTMLElement[] = [];
   private besideAsks = false;
-  private scaled = false;
+  private scaledPlacement = false;
   private readonly watcher: ResizeObserver;
 
   // `back` is what the Back button of a page does, on the scaled table.
@@ -98,11 +98,11 @@ export class SheetLayer {
 
   // Draws the sheets as the scaled table's side, bottom and page sheets, or as the desktop's centred dialog. The
   // stylesheet places the first by the attribute, and the dialog is placed here.
-  setScaled(scaled: boolean): void {
-    if (scaled === this.scaled) {
+  setScaledPlacement(scaled: boolean): void {
+    if (scaled === this.scaledPlacement) {
       return;
     }
-    this.scaled = scaled;
+    this.scaledPlacement = scaled;
     const focused = document.activeElement;
     const held = focused instanceof HTMLElement && this.open?.element.contains(focused) === true ? focused : null;
     const ringed = held?.matches(":focus-visible") === true;
@@ -134,14 +134,14 @@ export class SheetLayer {
 
   private placeAll(): void {
     for (const sheet of this.sheets) {
-      sheet.element.dataset.placement = placementFor(nameOf(sheet), this.scaled);
+      sheet.element.dataset.placement = placementFor(nameOf(sheet), this.scaledPlacement);
     }
   }
 
   // The open sheet in the middle, on whole pixels, as Qt places it: a half pixel would be drawn blurred.
   private place(): void {
     const node = this.open?.element;
-    if (node === undefined || this.scaled) {
+    if (node === undefined || this.scaledPlacement) {
       return;
     }
     // The sheet is as wide as its table, which is measured once the sheet is shown.

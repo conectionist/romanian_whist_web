@@ -117,8 +117,10 @@ describe("telling the layouts apart", () => {
     const at = (w: number, h: number, coarse = true) => ({ choice: layoutChoiceFor({ w, h }, coarse), size: { w, h } });
     expect(sameWindowLayout(at(832, 384), at(832, 384))).toBe(true);
     expect(sameWindowLayout(at(832, 384), at(900, 384))).toBe(false);
-    // The desktop's table follows the view by itself, in the fit it has.
-    expect(sameWindowLayout(at(1280, 800), at(1300, 900))).toBe(true);
+    // The desktop's table laid out follows the view by itself, in the fit it has; the compact table is asked whether it
+    // fits, which is the window's size.
+    expect(sameWindowLayout(at(1280, 800), at(1280, 800))).toBe(true);
+    expect(sameWindowLayout(at(1280, 800), at(1300, 900))).toBe(false);
     expect(sameWindowLayout(at(1400, 900), at(1500, 1000))).toBe(true);
     expect(sameWindowLayout(at(1280, 800), at(1400, 900))).toBe(false);
     expect(sameWindowLayout(at(1280, 800), at(832, 384))).toBe(false);

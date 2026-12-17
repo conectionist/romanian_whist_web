@@ -335,10 +335,10 @@ for (const [width, height] of SIZES) {
 // Fixtures of sheets and pages with the banner up, which must start below it.
 const BANNER_SHEETS = ["sheet-new-game-restarting", "sheet-about-restarting", "sheet-lobby-restarting", "sheet-rules-restarting"];
 
-// The server's restart is told in a slim banner over the table and the main menu, in the words of both languages: inside
-// the window, with the time of day, and clear of every control a finger has to reach. A touch window of 1024 by 600 is
-// scaled too, and wider than the two phone sizes, where a rule for the desktop layout would show.
-for (const [width, height] of [...SIZES, [1024, 600]] as const) {
+// The server's restart is told in a slim banner over the table and the main menu, in both languages: inside the window,
+// with the time of day, and clear of every control a finger has to reach. A touch window of 940 by 599 is scaled too, and
+// wider than the two phone sizes, where a rule for the desktop layout would show.
+for (const [width, height] of [...SIZES, [940, 599]] as const) {
   test.describe(`the restart banner at ${width} by ${height} under a finger`, () => {
     test.use({ viewport: { width, height }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
 

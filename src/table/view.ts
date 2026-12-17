@@ -62,6 +62,8 @@ export function woodTransform(wood: Wood): string {
 // the stage holds the window's own units instead, scaled up whole.
 export class TableView {
   readonly root: HTMLElement;
+  // The window the view is in, which the notices over it stand in.
+  readonly frame: HTMLElement;
   // Table units, scaled to the view.
   readonly space: HTMLElement;
   // The bid strip, in the same space but over the corner panels.
@@ -84,6 +86,7 @@ export class TableView {
     this.stage = el("div", { class: "stage" });
     this.stage.hidden = true;
     this.root = el("div", { class: "view" }, this.space, this.hud, this.top, this.stage);
+    this.frame = parent;
     parent.append(this.root);
 
     this.observer = new ResizeObserver(() => this.refit());
@@ -152,7 +155,7 @@ export class TableView {
       return;
     }
     const size = { w: this.root.clientWidth, h: this.root.clientHeight };
-    const next = (this.layout.fit === "laid" ? this.fitter(size) : null) ?? fitFor(size);
+    const next = (this.layout.fit !== "whole" ? this.fitter(size) : null) ?? fitFor(size);
     if (next === null) {
       return;
     }

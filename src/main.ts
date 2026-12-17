@@ -24,7 +24,8 @@ import { MenuBar, menuStateFor } from "./menu/menuBar";
 import { MenuPage } from "./lobby/menuPage";
 import { addressMove, pathFor, linkFor, tableCodeFrom, type Entered } from "./lobby/address";
 import { BannerRoom } from "./lobby/bannerRoom";
-import { Notices, connectionText, errorText, presenceNews, restartingText, stillHereText, waitingText, type Shown } from "./lobby/notices";
+import { Notices, connectionText, errorText, presenceNews, stillHereText, waitingText, type Shown } from "./lobby/notices";
+import { RestartNotice } from "./lobby/restartNotice";
 import { defaults, loadSetup, saveSetup, type Setup } from "./lobby/setup";
 import { LanguageDialog, askLanguage } from "./lobby/languageDialog";
 import { loadProfile, saveProfile } from "./lobby/profile";
@@ -104,8 +105,7 @@ const connection: Connection = new Connection({
     wasConnected = wasConnected || value === "open";
     if (value !== "open") {
       // A restart is told again, right after the welcome, to a page that comes back during it.
-      notices.clear("restart");
-      bannerRoom.update();
+      restartNotice.drop();
     }
     // The server counts a new connection as the person here, whatever it asked the last one.
     stillHere.answered();
@@ -157,7 +157,7 @@ const memory: Memory = {
 };
 
 const notices = new Notices(() => sheets.layer.takeKeyboardBack());
-const bannerRoom = new BannerRoom(frame, notices.element, () => scene.placeHint());
+const restartNotice = new RestartNotice(notices, new BannerRoom(frame, notices.element, () => scene.placeHint()));
 // Whether the page has been told yet that it is at a table or at none: until then it shows neither.
 let synced = false;
 let wasConnected = false;
@@ -602,8 +602,7 @@ function handle(message: ServerMessage): void {
   }
   if (message.type === "restarting") {
     // Not the table's news, so it goes round the queue, which a sync would empty.
-    notices.set("restart", restartingText(message.deadline, new Date(), currentLanguage()), { kind: "restart" });
-    bannerRoom.update();
+    restartNotice.told(message.deadline);
     return;
   }
   // Making a solo table is answered with its state, and a closed table is the last word from it.

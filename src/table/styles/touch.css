@@ -111,6 +111,12 @@ body,
   .menu-lang {
     min-height: 44px;
   }
+
+  /* The X of a notice is made up to 44 each way: towards the words, not past the notice's right edge, where a control may
+     be, and further down than up, since the window's edge or the menu bar is close above. */
+  .notice .notice-close::after {
+    inset: -10px 0 -14px calc(var(--close-w) - 44px);
+  }
 }
 
 /* A phone held upright: a hint over the window, where the table, which is fitted to the width, leaves

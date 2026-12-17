@@ -1,7 +1,7 @@
 import type { Versions } from "../about/links";
 import { el } from "../dom/el";
 import { startIn } from "../i18n/document";
-import { currentLanguage, languageFromCode } from "../i18n/language";
+import { languageFromCode } from "../i18n/language";
 import { decode } from "../net/decode";
 import type { Card, ServerMessage } from "../net/protocol";
 import { modelOf, type TableModel } from "../play/model";
@@ -13,7 +13,8 @@ import { NO_ACTIONS, Sheets } from "../sheets/host";
 import { LanguageDialog } from "../lobby/languageDialog";
 import { MenuPage } from "../lobby/menuPage";
 import { BannerRoom } from "../lobby/bannerRoom";
-import { Notices, restartingText } from "../lobby/notices";
+import { Notices } from "../lobby/notices";
+import { RestartNotice } from "../lobby/restartNotice";
 import { defaults, type Setup } from "../lobby/setup";
 import { seededRandom } from "../lobby/catalogue";
 import { loadFonts } from "../table/fonts";
@@ -135,7 +136,7 @@ async function main(): Promise<void> {
   const menuPage = new MenuPage({ newGame: () => undefined, playOnline: () => undefined, language: () => undefined, settings: () => undefined, rules: () => undefined, about: () => undefined });
   menuPage.setSource(VERSIONS);
   const notices = new Notices();
-  const bannerRoom = new BannerRoom(frame, notices.element, () => scene.placeHint());
+  const restartNotice = new RestartNotice(notices, new BannerRoom(frame, notices.element, () => scene.placeHint()));
   frame.append(menuPage.element, sheets.layer.element, notices.element, rotateHint());
   let ui: UiState = NOTHING_ASKED;
   let order: readonly string[] | undefined;
@@ -205,8 +206,12 @@ async function main(): Promise<void> {
     if (fixture.rulesView !== undefined) {
       sheets.layer.element.querySelector<HTMLElement>(`.switch-tab[data-view="${fixture.rulesView}"]`)?.click();
     }
-    notices.set("restart", fixture.restarting === undefined ? null : restartingText(fixture.restarting, BANNER_NOW, currentLanguage()), { kind: "restart" });
-    bannerRoom.update();
+    // The capture may leave the banner out, to hold a closed one to.
+    if (fixture.restarting === undefined || params.get("restarting") === "off") {
+      restartNotice.drop();
+    } else {
+      restartNotice.told(fixture.restarting, BANNER_NOW);
+    }
     menuPage.show(fixture.page === "menu");
     bar?.update(menuStateFor(store.state, true));
   };

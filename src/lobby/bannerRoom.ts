@@ -1,5 +1,5 @@
-// The restart banner stays up for as long as the connection does, so what opens under it starts below it: the sheet
-// layer takes its top from --banner-room, which is how far the banner reaches below the menu bar.
+// The restart banner stays up until the connection goes or the person closes it, so what opens under it starts below it:
+// the sheet layer takes its top from --banner-room, which is how far the banner reaches below the menu bar.
 export class BannerRoom {
   private readonly watcher: ResizeObserver;
 

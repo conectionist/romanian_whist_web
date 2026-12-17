@@ -714,13 +714,55 @@ select.field option {
   border-color: var(--warn);
 }
 
-/* A banner that stays up for minutes is slim and sits high, clear of the top player's plate. */
+/* A banner that stays up for minutes is slim and sits high, clear of the top player's plate. Its X stands in the padding
+   at the right, so that the words have the room they would have without it. */
 .notice[data-kind="restart"] {
   margin-top: -6px;
-  padding: 3px 14px;
+  padding: 3px 24px 3px 14px;
   font-size: 15px;
   line-height: 21px;
   text-align: center;
+}
+
+/* The X of a notice that can be put away: 24 each way for a mouse, with the icon in the middle, as wide as the padding it
+   stands in. */
+.notice-close {
+  --close-w: 24px;
+  position: absolute;
+  top: calc(50% - 12px);
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: var(--close-w);
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--gold-bright);
+  cursor: pointer;
+}
+
+.notice-close svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 2.2;
+}
+
+.notice-close::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 calc(var(--close-w) - 24px);
+}
+
+.notice-close:hover,
+.notice-close:focus-visible {
+  color: var(--cream);
+}
+
+.notice-close:focus-visible {
+  outline: 2px solid var(--gold-bright);
+  outline-offset: -3px;
 }
 
 /* On the desktop layout the banner keeps clear of the language flag at the page's top right corner, which is 76

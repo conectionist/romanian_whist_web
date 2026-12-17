@@ -368,8 +368,12 @@ sets the rules. The page's share:
   so the page takes it before the playback queue and shows it in the strip of notices, as a slim
   banner over the table and the main menu, with the time of day the games can go on until and that
   no new game can start. The strip is a live region, so a screen reader says it. It stays until
-  the connection goes. `busy` and each limit of `rateLimited` have words of their own, and a
-  refusal for too many connections waits 30 seconds before the page tries again.
+  the connection goes or the person closes it with the X at its right end, which is an icon in the
+  banner's padding, so that the banner gets no taller. A restart that was closed stays closed when
+  the connection comes back and is told again, for an end within a minute of the closed one's; a
+  reload or another restart shows it. Nothing is stored. `busy` and each limit of `rateLimited` have
+  words of their own, and a refusal for too many connections waits 30 seconds before the page tries
+  again.
 - **A player the game has waited on too long** is sent `stillHere` with the time left to answer.
   It is about the person, not the table, so it also goes before the playback queue. The strip shows
   "Are you still there?" with an "I'm here" button, and the seconds left beside it. The seconds are

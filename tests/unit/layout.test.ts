@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { FREE, ICON_BUTTON, LEAST_VIEW, ROW_PANEL, SLIM_PANEL, WIDEST_FAN, layOut, layOutUnruled, scalesFor, wantedFor, type Layout, type Sizes, type Wanted } from "../../src/table/geometry/layout";
 import { extent } from "../../src/table/geometry/rack";
 import { isTop, stepsFromBottom } from "../../src/table/geometry/seats";
@@ -8,6 +8,9 @@ import { grownSizes } from "../../src/table/renderer";
 import { fitFor, type Fit } from "../../src/table/view";
 import { bottomPanel, centre, fitBox, handCardHeight, panelSize, rackRadius, trumpTraySize, woodRadius, type Rect, type Size } from "../../src/table/space";
 import { differences, startOf } from "./support/halfRule";
+
+// The tests go through thousands of tables, which takes a slow machine more than the usual five seconds.
+vi.setConfig({ testTimeout: 60_000 });
 
 // The desktop's own layouts, made by tools/desktop_layouts.cpp from its solver, for the panels' sizes below.
 interface Case {

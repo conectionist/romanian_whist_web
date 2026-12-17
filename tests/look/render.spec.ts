@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { WIDEST_FAN } from "../../src/table/geometry/layout";
 import { place, rackOrigin } from "../../src/table/geometry/seats";
 import { flightStart } from "./flight";
 import { expectScoreboardAligned } from "./scoreboard";
@@ -537,7 +538,11 @@ for (const [touch, pointer] of [
             const panel = page.locator(`.seat[data-seat="${seat}"]`);
             const own = place(seatCount, 0, seat)!;
             const at = await panel.evaluate((node) => ({ x: parseFloat(node.style.left), y: parseFloat(node.style.top), scale: getComputedStyle(node).scale }));
-            expect(at, `seat ${seat}`).toEqual({ x: own.panel.x, y: own.panel.y, scale: "none" });
+            // Yours stands under your hand in an upright window, 12 units from the widest one.
+            const lowered = seat === 0 && height > width;
+            const hand = await page.locator(".hand").evaluate((node) => parseFloat(getComputedStyle(node).scale) || 1);
+            expect(at.y, `seat ${seat}`).toBeCloseTo(lowered ? 1024 + (WIDEST_FAN.y + WIDEST_FAN.h - 1024) * hand + 12 : own.panel.y, 2);
+            expect({ x: at.x, scale: at.scale }, `seat ${seat}`).toEqual({ x: own.panel.x, scale: "none" });
             if (own.angle !== null) {
               const rack = await page.locator(".rack").nth(seat).evaluate((node) => ({ x: parseFloat(node.style.left), y: parseFloat(node.style.top) }));
               const origin = rackOrigin(own.angle);

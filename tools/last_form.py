@@ -10,7 +10,8 @@ from it so that each checks the other. Where a rule changes on purpose, change i
 fixtures again: copying the web app's own answers into them would check nothing.
 
 A row is [players, window width, window height, long names, watched, kind, the table's scale, scores open and trick
-panel shown, the table centre's y, your card's y]. The kind is D where the desktop's rules fit, U or B for the last
+panel shown, the table centre's y, your card's y], and for the compact table, the size of the side players' names and of
+yours, in pixels. The kind is D where the desktop's rules fit, U or B for the last
 form with and without the bid strip's question, W for a watched game's last form, C or N for the compact table with and
 without the question, and X where nothing fits.
 
@@ -60,6 +61,10 @@ OPEN_SHARE = 0.8
 # Its corner buttons, three of them, in the window's pixels.
 SQUARE = 48.0
 SQUARE_GAP = 6.0
+# With the table solved, the players' names grow to this many pixels where there is room, and your card moves down.
+NAME_BIGGEST = 28.0
+NAME_STEP = 0.5
+DOWN_STEP = 2.0
 # The other players' corners, from the one after you clockwise, for two players and up.
 CORNERS = [
     [(628, -140)],
@@ -192,6 +197,7 @@ def scales_for(view, squeeze):
     s = {
         'top': sized(1.25 * 19 * fit, 15, 24) / 19,
         'seat': sized(1.4 * 25 * fit, 22, 34) / 25,
+        'you': sized(1.4 * 25 * fit, 22, 34) / 25,
         'edge': sized(1.25 * 17 * 1.2 * fit, 15, 24) / 17,
         'round': sized(1.25 * 14.5 * 1.2 * fit, 15, 24) / 14.5,
         'button': sized(1.25 * 21 * fit, 15, 24) / 21,
@@ -227,10 +233,11 @@ def place_cards(table, p, forms, s):
         if not apart(card, p['fan']):
             card = beside(rim, size, left, min(card[1], p['fan'][1] - GAP - size[1]))
         cards[step] = card
-    w, h = (side * s['seat'] for side in (SLIM if forms[1] else PANEL))
+    w, h = (side * s['you'] for side in (SLIM if forms[1] else PANEL))
     # Six by the desktop's rules keep the card on the hand's place, watched or not.
     outside = table.watched and (table.seats < 6 or table.rules.low)
-    cards[0] = rect(-w / 2, rim if outside else p['fan'][1] + table.rules.cover * HAND_CARD * s['hand'], w, h)
+    on_hand = p['fan'][1] + table.rules.cover * HAND_CARD * s['hand'] + s.get('down', 0)
+    cards[0] = rect(-w / 2, rim if outside else on_hand, w, h)
     p['cards'] = cards
 
 
@@ -303,7 +310,9 @@ def arrange(table, view, board, forms, s, sizes):
     top = min([-WOOD * board] + [r[1] for r in reach])
     foot = max([WOOD * board] + [r[3] for r in reach])
     p['fits'] = foot - top <= view[1] - 2 * INSET and WOOD * board <= view[0] / 2 - INSET
-    p['centre'] = (view[0] / 2, (view[1] - (top + foot)) / 2)
+    # Your card moved down may be left out of the centring, so that the table stays where it is.
+    uncounted = s.get('down', 0) * (1 - s.get('follows', 1))
+    p['centre'] = (view[0] / 2, (view[1] - (top + foot - uncounted)) / 2)
     p['cards'] = [moved(r, p['centre']) for r in p['cards']]
     fan = moved(p['fan'], p['centre'])
     p['fan'] = (fan[0], fan[1], fan[2], min(fan[3], float(view[1]))) if low and not handless else fan
@@ -396,7 +405,8 @@ def solve(table, view, sizes):
             if not chosen or found['board'] > chosen['board'] + 1e-9:
                 chosen = found
         if chosen:
-            return opened(table, view, sizes, chosen, cap, arranged)
+            chosen = opened(table, view, sizes, chosen, cap, arranged)
+            return eased(table, chosen, arranged) if rules.compact else chosen
     return None
 
 
@@ -416,6 +426,36 @@ def opened(table, view, sizes, p, cap, arranged):
     return {**p, 'open': '00'}
 
 
+def eased(table, p, arranged):
+    """A compact table's cards in the room it leaves, at the same scale and with the same edge panels open: the side
+    cards as large as fit, your card as far down as fits, to just under your hand, the table moving up for it if it can,
+    then yours and the top one too."""
+
+    def first(tries, now):
+        for change in tries:
+            q = arranged(p['board'], p['forms'], {**now['scales'], **change})
+            if q and (p['open'][0] == '0' or q['scores fit']) and (p['open'][1] == '0' or q['trick fits']):
+                return {**q, 'open': p['open']}
+        return now
+
+    def names(biggest, least):
+        size = biggest
+        while size > least + 1e-9:
+            yield size / 25
+            size -= NAME_STEP
+
+    now = first(({'seat': size} for size in names(NAME_BIGGEST, 22)), p)
+    if not table.watched:
+        under = (FAN[3] - FAN[1] - table.rules.cover * HAND_CARD) * now['scales']['hand'] + GAP
+        downs = []
+        while under > 0:
+            downs += [{'down': under, 'follows': share} for share in (1, 0.75, 0.5, 0.25, 0)]
+            under -= DOWN_STEP
+        now = first(downs, now)
+    both = names(now['scales']['seat'] * 25, now['scales']['top'] * 25)
+    return first(({'top': size, 'you': max(size, 22 / 25)} for size in both), now)
+
+
 def answer(seats, view, wide, watched):
     sizes = sizes_for(seats, wide)
     attempts = [('D', DESKTOP, sizes)]
@@ -430,7 +470,6 @@ def answer(seats, view, wide, watched):
     return ['X']
 
 
-
 def compact_answer(seats, view, wide, watched):
     """A compact table with the question, or where the window is not upright, without it."""
     sizes = {**sizes_for(seats, wide), 'round': (372, 48) if view[0] >= ROUND_ONE_LINE else (226, 56)}
@@ -440,7 +479,8 @@ def compact_answer(seats, view, wide, watched):
     for kind, with_sizes in attempts:
         p = solve(Table(seats, watched, COMPACT), view, with_sizes)
         if p:
-            return [kind, round(p['board'], 6), p['open'], round(p['centre'][1], 3), round(p['cards'][0][1], 3)]
+            sizes_of = [round(p['scales'][card] * 25, 3) for card in ('seat', 'you')]
+            return [kind, round(p['board'], 6), p['open'], round(p['centre'][1], 3), round(p['cards'][0][1], 3), *sizes_of]
     return ['X']
 
 

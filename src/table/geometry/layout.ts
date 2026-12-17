@@ -64,6 +64,20 @@ const TOUCH = 44;
 // The compact form's open edge panels may cost the table this much of the scale it has with them closed.
 const COMPACT_OPEN_SHARE = 0.8;
 
+// The compact form's names on the players' cards grow to this many pixels where there is room, this much at a time, and
+// your card moves down your hand by this many pixels at a time.
+const COMPACT_NAME_MOST = 28;
+const COMPACT_NAME_STEP = 0.5;
+const LOWER_STEP = 2;
+
+// How far your card stands below where the rules put it, in pixels, and how much of that the table is centred again for.
+interface Lower {
+  by: number;
+  centred: number;
+}
+const NOT_LOWERED: Lower = { by: 0, centred: 0 };
+const CENTRED: readonly number[] = [1, 0.75, 0.5, 0.25, 0];
+
 // The least view the layout keeps every rule in, for two to six players: the window less its menu bar.
 export const LEAST_VIEW: Size = { w: 1366, h: 640 };
 
@@ -344,9 +358,9 @@ function besideRim(rim: number, size: Size, left: boolean, upper: number): Rect 
   return { x: left ? -inner - size.w : inner, y: upper, w: size.w, h: size.h };
 }
 
-// The other players' cards round the rim, and yours on your hand or just outside the rim as the others are, about the
-// table's centre.
-function placeSeats(table: Table, p: Layout): void {
+// The other players' cards round the rim, and yours on your hand, `lower` pixels further down than the rules put it, or
+// just outside the rim as the others are, about the table's centre.
+function placeSeats(table: Table, p: Layout, lower: number): void {
   const seatCount = table.seats;
   const rim = (woodRadius + RIM_AIR) * p.board;
 
@@ -380,13 +394,13 @@ function placeSeats(table: Table, p: Layout): void {
   }
 
   const yours = times(p.forms.slimYou ? SLIM_PANEL : panelSize, p.scales.you);
-  p.seats[0] = { x: -yours.w / 2, y: belowRack(table) ? rim : p.fan.y + table.rules.cover * handCardHeight * p.scales.hand, w: yours.w, h: yours.h };
+  p.seats[0] = { x: -yours.w / 2, y: belowRack(table) ? rim : p.fan.y + table.rules.cover * handCardHeight * p.scales.hand + lower, w: yours.w, h: yours.h };
 }
 
-// Moves the table, your hand and the cards from about the table's centre into the view, centred in its height,
-// and notes whether they fit it. In the last form the hand counts neither for the height nor for the centring, and
-// for the gaps between panels it ends at the view's foot.
-function centreIn(view: Size, placed: Placed, table: Table): void {
+// Moves the table, your hand and the cards from about the table's centre into the view, centred in its height but for what
+// of `lower` is not to count, and notes whether they fit it. In the last form the hand counts neither for the height nor
+// for the centring, and for the gaps between panels it ends at the view's foot.
+function centreIn(view: Size, placed: Placed, table: Table, lower: Lower): void {
   const p = placed.layout;
 
   let top = -woodRadius * p.board;
@@ -404,7 +418,7 @@ function centreIn(view: Size, placed: Placed, table: Table): void {
   placed.tall = low - top > view.h - 2 * INSET;
   placed.wide = woodRadius * p.board > view.w / 2 - INSET;
 
-  p.centre = { x: view.w / 2, y: (view.h - (top + low)) / 2 };
+  p.centre = { x: view.w / 2, y: (view.h - (top + low - lower.by * (1 - lower.centred))) / 2 };
   p.seats = p.seats.map((rect) => moved(rect, p.centre));
   p.fan = moved(p.fan, p.centre);
   if (table.rules.low && !handless(table)) {
@@ -510,7 +524,7 @@ const NOWHERE: Rect = { x: 0, y: 0, w: 0, h: 0 };
 
 export const WIDEST_FAN = fanBounds(MOST_CARDS);
 
-function arrange(table: Table, view: Size, board: number, forms: Forms, scales: Scales, sizes: Sizes): Placed {
+function arrange(table: Table, view: Size, board: number, forms: Forms, scales: Scales, sizes: Sizes, lower: Lower): Placed {
   const p: Layout = {
     board,
     centre,
@@ -557,8 +571,8 @@ function arrange(table: Table, view: Size, board: number, forms: Forms, scales: 
     stripRoom: 0,
   };
 
-  placeSeats(table, p);
-  centreIn(view, placed, table);
+  placeSeats(table, p, lower.by);
+  centreIn(view, placed, table, lower);
   placeCorners(view, sizes, p, table.rules.compact);
   if (table.rules.low) {
     clearCorners(table.seats, p);
@@ -630,9 +644,9 @@ function check(view: Size, placed: Placed): boolean {
   return true;
 }
 
-// A layout at table scale `board` with these forms and scales, or none.
-function place(table: Table, view: Size, board: number, forms: Forms, scales: Scales, sizes: Sizes): Placed | null {
-  const placed = arrange(table, view, board, forms, scales, sizes);
+// A layout at table scale `board` with these forms and scales, and your card lower, or none.
+function place(table: Table, view: Size, board: number, forms: Forms, scales: Scales, sizes: Sizes, lower = NOT_LOWERED): Placed | null {
+  const placed = arrange(table, view, board, forms, scales, sizes, lower);
   return check(view, placed) ? placed : null;
 }
 
@@ -746,6 +760,53 @@ function opened(table: Table, view: Size, sizes: Sizes, placed: Placed, wanted: 
   return withPanels(placed, first === null ? false : first[0], first === null ? false : first[1]);
 }
 
+// The compact form's cards given the room that is left: the side players' as large as fit, then yours as far down your hand
+// as fits, until it is clear of it, then yours and the top player's up to the size of the others'. The table keeps its
+// scale, and an edge panel that had room to be open still has it.
+function roomier(table: Table, view: Size, sizes: Sizes, layout: Layout): Layout {
+  const at = (scales: Scales, lower: Lower) => place(table, view, layout.board, layout.forms, scales, sizes, lower);
+  const start = at(layout.scales, NOT_LOWERED);
+  if (start === null) {
+    return layout;
+  }
+  let best = start;
+  let lowered = NOT_LOWERED;
+
+  // Takes the first of these that fits, in their order.
+  const take = (count: number, tried: (n: number) => [Scales, Lower]): void => {
+    for (let n = 0; n < count; n++) {
+      const [scales, lower] = tried(n);
+      const next = at(scales, lower);
+      if (next !== null && (next.scoresFit || !layout.scoresOpen || !start.scoresFit) && (next.trickFits || !layout.trickShown || !start.trickFits)) {
+        best = next;
+        lowered = lower;
+        return;
+      }
+    }
+  };
+  // The steps down from one name size to another, the second left out.
+  const steps = (from: number, to: number): number => Math.max(0, Math.ceil((from - to) / COMPACT_NAME_STEP - 1e-9));
+  const { seat, you, top, hand } = layout.scales;
+
+  take(steps(COMPACT_NAME_MOST, seat * NAME_TEXT), (n) => [{ ...layout.scales, seat: (COMPACT_NAME_MOST - n * COMPACT_NAME_STEP) / NAME_TEXT }, NOT_LOWERED]);
+  const scales = best.layout.scales;
+
+  if (!handless(table)) {
+    const clear = (WIDEST_FAN.h - table.rules.cover * handCardHeight) * hand + GAP;
+    take(Math.ceil(clear / LOWER_STEP) * CENTRED.length, (n) => {
+      return [scales, { by: clear - Math.floor(n / CENTRED.length) * LOWER_STEP, centred: CENTRED[n % CENTRED.length] }];
+    });
+  }
+
+  const most = scales.seat * NAME_TEXT;
+  const low = lowered;
+  take(steps(most, top * NAME_TEXT), (n) => {
+    const size = (most - n * COMPACT_NAME_STEP) / NAME_TEXT;
+    return [{ ...scales, top: size, you: Math.max(size, you) }, low];
+  });
+  return withPanels(best, layout.scoresOpen, layout.trickShown);
+}
+
 // Each item's scale for this view. A finger's bids are 44 pixels apart at the least.
 export function scalesFor(view: Size, squeeze = 1, finger = false, compact = false): Scales {
   const fit = fitScale(view);
@@ -783,7 +844,8 @@ function solve(table: Table, view: Size, sizes: Sizes, wanted: Wanted, finger: b
   for (const squeeze of table.rules.squeezes) {
     const placed = solveAt(table, view, sizes, squeeze, finger);
     if (placed !== null) {
-      return opened(table, view, sizes, placed, wanted);
+      const layout = opened(table, view, sizes, placed, wanted);
+      return table.rules.compact ? roomier(table, view, sizes, layout) : layout;
     }
   }
   return null;

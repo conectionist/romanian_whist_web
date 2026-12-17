@@ -1,4 +1,5 @@
-import { centre, playedCardHeight, rackRadius, type Placement, type Point, type Rect } from "../space";
+import { bottomPanel, centre, fitBox, panelSize, playedCardHeight, rackRadius, stage, type Placement, type Point, type Rect } from "../space";
+import type { Fit } from "../view";
 import {
   BOX_CENTRE,
   LOGO_RADIUS,
@@ -11,7 +12,7 @@ import {
 } from "./scaled";
 import type { Look } from "../seatPanel";
 import { frameRotation } from "./rack";
-import type { Layout } from "./layout";
+import { WIDEST_FAN, type Layout } from "./layout";
 import { humanSeated, isTop, places as placesOf, stepsFromBottom } from "./seats";
 import { cardPlacement, leadMarkPlacement } from "./trick";
 
@@ -39,13 +40,28 @@ export interface Arrangement {
   playedHeight: number;
 }
 
-// The desktop's table: the panels at the corners the desktop puts them at, the racks on the rim.
-export function desktopArrangement(seatCount: number, humanSeat: number): Arrangement {
+// How far your card stands below your hand where it is clear of it, in table units.
+const HAND_AIR = 12;
+
+// The room kept under your card there, in pixels: for a finger's bids, which stand there where they do not fit on the felt.
+const BIDS_ROOM = 90;
+
+// Where the top of your card goes on the whole table, in a view this high: just under your hand where there is the room,
+// and over the foot of your cards, as on the desktop, where there is not. `hand` is how much a finger enlarges your hand,
+// about the stage's foot.
+export function yourCardTop(fit: Fit, height: number, hand: number): number {
+  const under = stage.h + (WIDEST_FAN.y + WIDEST_FAN.h - stage.h) * hand + HAND_AIR;
+  const foot = fit.y + (under + panelSize.h - fitBox.y) * fit.scale;
+  return foot + BIDS_ROOM <= height ? under : bottomPanel.y;
+}
+
+// The desktop's table: the panels at the corners the desktop puts them at, with yours at `yourTop`, the racks on the rim.
+export function desktopArrangement(seatCount: number, humanSeat: number, yourTop = bottomPanel.y): Arrangement {
   const spots = placesOf(seatCount, humanSeat).map((place): Spot | null => {
     if (place === null) {
       return null;
     }
-    const { panel } = place;
+    const panel = place.human ? { ...place.panel, y: yourTop } : place.panel;
     return {
       panel,
       look: "plaque",

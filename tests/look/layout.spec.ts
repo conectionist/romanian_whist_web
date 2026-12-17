@@ -801,6 +801,29 @@ for (const [width, height] of [
   });
 }
 
+// An upright window has room under your hand, where your panel goes: on the compact table and on the whole one.
+for (const [width, height, compact] of [
+  [1024, 1366, true],
+  [820, 1180, false],
+  [744, 1133, false],
+  [390, 844, false],
+] as const) {
+  test.describe(`your hand upright at ${width} by ${height}`, () => {
+    test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
+
+    test("is not covered by your panel, which stays in the window", async ({ page }) => {
+      await page.goto("/look.html?shot=hand-8-cards&lang=en");
+      await page.waitForSelector("body[data-ready]");
+      await expect(page.locator('.window[data-compact=""]')).toHaveCount(compact ? 1 : 0);
+      const panel = (await page.locator('.seat[data-seat="0"]').boundingBox())!;
+      const cards = await page.locator(".hand .hcard:not([hidden])").evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().bottom));
+      expect(cards.length).toBe(8);
+      expect(panel.y, "under every card").toBeGreaterThanOrEqual(Math.max(...cards));
+      expect(panel.y + panel.height, "in the window").toBeLessThanOrEqual(height - 8);
+    });
+  });
+}
+
 // Full screen, which the menu bar offers a mouse in a window just under the desktop's least size, in gold, left of
 // Exit; nowhere else in the bar.
 const FULL_SCREEN: [number, number, boolean, boolean][] = [

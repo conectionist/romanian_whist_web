@@ -114,7 +114,8 @@ export type StripForm = "question" | "bids" | "below";
 // Table units the strip must have to spare, in all, before it counts as fitting its room.
 export const STRIP_SPARE = 12;
 
-// How far under the fit box's foot the strip stands when it is below the table, in table units.
+// How far under the fit box's foot, or your card's where that is lower, the strip stands when it is below the table, in
+// table units.
 export const STRIP_BELOW_GAP = 24;
 
 // How far apart the desktop's strip has its bids, a bid and the gap after it, in table units.
@@ -139,6 +140,8 @@ export interface StripFacts {
   // How much the stylesheet draws the strip and the hand larger than the table's scale, 1 under a mouse.
   strip: number;
   hand: number;
+  // Your card's foot, in table units.
+  foot: number;
 }
 
 // The room for the strip: from the tray's foot to the top of your hand, which a finger enlarges about
@@ -162,7 +165,7 @@ export function stripFormFor(facts: StripFacts): StripForm {
 export function stripTopFor(form: StripForm, facts: StripFacts): number {
   const height = form === "question" ? facts.heights.question : facts.heights.bids;
   if (form === "below") {
-    return fitBox.y + fitBox.h + STRIP_BELOW_GAP + (height * facts.strip) / 2 - height / 2;
+    return Math.max(fitBox.y + fitBox.h, facts.foot) + STRIP_BELOW_GAP + (height * facts.strip) / 2 - height / 2;
   }
   const room = roomFor(facts.seatCount, facts.hand);
   return (room.top + room.bottom) / 2 - height / 2;
@@ -302,8 +305,8 @@ export class BidStrip {
   }
 
   // Chooses the desktop's strip's form for the room it has, and stands it there. `hand` is how much the
-  // stylesheet enlarges your hand.
-  fit(seatCount: number, hand: number): void {
+  // stylesheet enlarges your hand, and `foot` is your card's foot in table units.
+  fit(seatCount: number, hand: number, foot: number): void {
     if (this.band !== null || this.element.hidden || this.fields === null) {
       return;
     }
@@ -313,7 +316,7 @@ export class BidStrip {
     const question = this.element.offsetHeight;
     this.setForm("bids");
     const bids = this.element.offsetHeight;
-    const facts = { seatCount, heights: { question, bids }, strip: this.enlargement(), hand };
+    const facts = { seatCount, heights: { question, bids }, strip: this.enlargement(), hand, foot };
     const form = stripFormFor(facts);
     this.setForm(form);
     this.element.style.top = `${stripTopFor(form, facts)}px`;

@@ -3,9 +3,10 @@ import { describe, expect, it } from "vitest";
 import { FREE, ICON_BUTTON, LEAST_VIEW, SLIM_PANEL, WIDEST_FAN, layOut, scalesFor, wantedFor, type Layout, type Sizes, type Wanted } from "../../src/table/geometry/layout";
 import { extent } from "../../src/table/geometry/rack";
 import { isTop, stepsFromBottom } from "../../src/table/geometry/seats";
-import { desktopArrangement, laidArrangement } from "../../src/table/geometry/spots";
+import { desktopArrangement, laidArrangement, yourCardTop } from "../../src/table/geometry/spots";
 import { grownSizes } from "../../src/table/renderer";
-import { centre, panelSize, rackRadius, trumpTraySize, woodRadius, type Rect, type Size } from "../../src/table/space";
+import { fitFor, type Fit } from "../../src/table/view";
+import { bottomPanel, centre, fitBox, panelSize, rackRadius, trumpTraySize, woodRadius, type Rect, type Size } from "../../src/table/space";
 
 // The desktop's own layouts, made by tools/desktop_layouts.cpp from its solver, for the panels' sizes below.
 interface Case {
@@ -431,6 +432,38 @@ describe("the table's seats in a laid out window", () => {
     expect(arranged.spots.map((spot) => spot!.human)).toEqual([false, false, true, false]);
     expect(arranged.spots[2]!.rack).toBeNull();
     expect(layout.centre.y + (arranged.spots[2]!.panel.y - centre.y) * layout.board).toBeCloseTo(layout.seats[0].y, 6);
+  });
+});
+
+describe("your card on the whole table", () => {
+  const under = WIDEST_FAN.y + WIDEST_FAN.h;
+
+  it("stands under your hand where the view has the room, and over the foot of it where it has not", () => {
+    for (const [w, h] of [[820, 1134], [744, 1087], [701, 954], [390, 798], [320, 522]]) {
+      expect(yourCardTop(fitFor({ w, h }) as Fit, h, 1), `${w} by ${h}`).toBeGreaterThan(under);
+    }
+    // A finger's hand reaches further down, and your card with it.
+    expect(yourCardTop(fitFor({ w: 390, h: 798 }) as Fit, 798, 2) - 1024).toBeCloseTo(2 * (under - 1024) + 12, 6);
+    for (const [w, h] of [[800, 454], [1366, 640], [1920, 1034], [701, 680]]) {
+      expect(yourCardTop(fitFor({ w, h }) as Fit, h, 1), `${w} by ${h}`).toBe(bottomPanel.y);
+    }
+  });
+
+  it("leaves a finger's bids their room under it where it is under your hand", () => {
+    for (let h = 400; h <= 1400; h += 7) {
+      const fit = fitFor({ w: 820, h }) as Fit;
+      const top = yourCardTop(fit, h, 1);
+      const foot = fit.y + (top + panelSize.h - fitBox.y) * fit.scale;
+      expect(foot + (top > under ? 90 : 0), `${h} high`).toBeLessThanOrEqual(h);
+    }
+  });
+
+  it("moves no other seat, and none of a game that is watched", () => {
+    const usual = desktopArrangement(4, 0);
+    const lowered = desktopArrangement(4, 0, 1200);
+    expect(lowered.spots[0]!.panel).toEqual({ ...usual.spots[0]!.panel, y: 1200 });
+    expect(lowered.spots.slice(1)).toEqual(usual.spots.slice(1));
+    expect(desktopArrangement(4, -1, 1200)).toEqual(desktopArrangement(4, -1));
   });
 });
 

@@ -378,15 +378,18 @@ the fonts are not asked for again.
   which `tools/desktop_layouts.cpp` makes: its first lines say how to build and run it. The last form is compared
   with the same rules written apart in `tools/last_form.py`, whose answers are in `tests/unit/fixtures/lastForm.json`.
 - **Compact table.** Tablets and narrow windows: a window of at least 950 by 600 that is not upright and is too small
-  for the table above, under a mouse or a finger. The same solver lays it out, with every player's card slim, the text at
-  its least sizes and no menu bar. Three 48 pixel buttons at the top left, for pause or the menu, Round history and Last
-  trick, stand in for the bar, and the main menu has Settings and Rules at its foot, with Full screen under a finger.
-  The round panel is on one line from 1150 wide, and on two below. A closed edge panel is only its tab at the window's
-  edge. A panel opens by itself where it covers nothing and leaves the table at least 0.8 of its width; opened from its
-  tab it may lie over the table, and a tap on the tab or the panel closes it. An upright window more than 700 wide has
-  the compact table only where it fits with the bid strip's question, which depends on the number of players. Where it
-  does not, the table is drawn whole, and a tablet is told to turn sideways, in a hint that can be put away until the tab
-  is closed. `tools/last_form.py` has these rules too, with their answers in `tests/unit/fixtures/compactForm.json`.
+  for the table above, under a mouse or a finger. The same solver lays it out, with every player's card slim, the text
+  at its least sizes and no menu bar. In the room that is left, and at no cost to the table, the side players' cards
+  grow, up to names of 28 pixels, and your card moves down, until it is clear of your hand. Three 48 pixel buttons at
+  the top left, for pause or the menu, Round history and Last trick, stand in for the bar, and the main menu has
+  Settings and Rules at its foot, with Full screen under a finger. The round panel is on one line from 1150 wide, and
+  on two below. A closed edge panel is only its tab at the window's edge. A panel opens by itself where it covers
+  nothing and leaves the table at least 0.8 of its width; opened from its tab it may lie over the table, and a tap on
+  the tab or the panel closes it. An upright window more than 700 wide has the compact table only where it fits with
+  the bid strip's question, which depends on the number of players. Where it does not, the table is drawn whole, with
+  your card under your hand where there is the room, and a tablet is told to turn sideways, in a hint that can be put
+  away until the tab is closed. `tools/last_form.py` has these rules too, with their answers in
+  `tests/unit/fixtures/compactForm.json`.
 
 ## The Romanian
 

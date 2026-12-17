@@ -14,7 +14,7 @@ import { edgeMiddles, seatRects } from "./geometry/edges";
 import { FREE, WIDEST_FAN, layOut, layOutCompact, roundLinesFor, tabReach, wantedFor, type Layout, type Sizes } from "./geometry/layout";
 import { stripArea, type ScaledLayout } from "./geometry/scaled";
 import { humanSeated } from "./geometry/seats";
-import { desktopArrangement, laidArrangement, scaledArrangement, scaledFan, type Arrangement, type Spot } from "./geometry/spots";
+import { desktopArrangement, laidArrangement, scaledArrangement, scaledFan, yourCardTop, type Arrangement, type Spot } from "./geometry/spots";
 import { leadSeat } from "./geometry/trick";
 import { HandView } from "./hand";
 import { LeadMark } from "./leadMark";
@@ -459,7 +459,13 @@ export class TableScene {
     if (scaledTable !== null) {
       return scaledArrangement(scaledTable, seatCount, model.humanSeat);
     }
-    return this.laid === null ? desktopArrangement(seatCount, model.humanSeat) : laidArrangement(this.laid, seatCount, model.humanSeat);
+    if (this.laid !== null) {
+      return laidArrangement(this.laid, seatCount, model.humanSeat);
+    }
+    // Your card stands by your hand as the stylesheet scales it, not as a laid-out table did.
+    this.leaveLaid();
+    const placement = this.view.placement;
+    return desktopArrangement(seatCount, model.humanSeat, placement === null ? undefined : yourCardTop(placement.fit, placement.height, this.hand.drawnScale().scale));
   }
 
   // Keeps a bubble that is showing over its seat as the seat is drawn.
@@ -628,7 +634,7 @@ export class TableScene {
       this.trickEdge.setOpen(this.trickEdge.choice ?? true);
       this.fitStrip(model);
       this.placeEdges(model);
-      this.placeHint();
+      this.placeHint(model);
       return;
     }
     this.hint.hide();
@@ -693,10 +699,13 @@ export class TableScene {
   }
 
   // The desktop's bid strip, in the form its room allows. The room is what the tray, your hand and the
-  // window's size leave, and the stylesheet decides how much the strip and the hand are enlarged.
+  // window's size leave, and the stylesheet decides how much the strip and the hand are enlarged. Under the table it is
+  // under your card too.
   private fitStrip(model: TableModel | null): void {
     if (model !== null && this.layout.kind === "desktop") {
-      this.bidStrip.fit(model.seats.length, this.hand.drawnScale().scale);
+      const yours = this.arrangement?.spots[model.humanSeat]?.panel;
+      const foot = yours === undefined ? 0 : yours.y + yours.h;
+      this.bidStrip.fit(model.seats.length, this.hand.drawnScale().scale, foot);
     }
   }
 
@@ -750,10 +759,10 @@ export class TableScene {
   }
 
   // The hint stands in the empty band of the whole table's view, between what is above it, the corner panels and any
-  // notice, and the table's top seat; where there is no room for it, it is not drawn.
-  placeHint(): void {
+  // notice, and the table's top seat; where there is no room for it, it is not drawn. `model` is the game being drawn,
+  // which is the last one drawn only once its drawing is done.
+  placeHint(model: TableModel | null = this.last): void {
     const placement = this.view.placement;
-    const model = this.last;
     const { hud, frame } = this.view;
     if (!this.turnHint || !touched() || this.layout.kind !== "desktop" || this.layout.fit !== "whole" || hud.hidden || model === null || placement === null) {
       this.hint.hide();

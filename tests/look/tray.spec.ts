@@ -55,6 +55,7 @@ const TOUCH: [number, number, Record<string, Form>][] = [
   [1100, 740, { bidding: "question", "table-bidding-8": "question" }],
   [820, 1180, { bidding: "bids", "table-bidding-8": "bids" }],
   [744, 1133, { bidding: "bids", "table-bidding-8": "bids" }],
+  [701, 1000, { bidding: "bids", "table-bidding-8": "below" }],
   [390, 844, { bidding: "below", "table-bidding-8": "below" }],
   [1920, 1080, { bidding: "question", "table-bidding-8": "question" }],
 ];

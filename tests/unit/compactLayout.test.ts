@@ -5,6 +5,7 @@ import {
   FREE,
   ROUND_ONE_LINE_FROM,
   SLIM_PANEL,
+  WIDEST_FAN,
   layOutCompact,
   roundLinesFor,
   scalesFor,
@@ -109,10 +110,13 @@ function buttonsOf(layout: Layout): Rect {
   return { x: layout.menu.x, y: layout.menu.y, w: right(layout.lastTrick) - layout.menu.x, h: layout.menu.h };
 }
 
-// What the layout places, with a name: your card is on your hand on purpose, the strip and the hand are checked on their
-// own, and a tab stands against its own panel's edge.
+// Where your hand ends, though the window may end above it.
+const handFoot = (layout: Layout) => layout.fan.y + WIDEST_FAN.h * layout.scales.hand;
+
+// What the layout places, with a name: the strip and the hand are checked on their own, your card may lie on your hand, and
+// a tab stands against its own panel's edge.
 function panelsOf(layout: Layout): [string, Rect][] {
-  const panels: [string, Rect][] = layout.seats.slice(1).map((seat, at) => [`seat ${at + 1}`, seat]);
+  const panels: [string, Rect][] = layout.seats.map((seat, at) => [`seat ${at}`, seat]);
   panels.push(["buttons", buttonsOf(layout)], ["round panel", layout.round], ["score tab", layout.scoreTab], ["trick tab", layout.trickTab]);
   if (layout.scoresOpen) {
     panels.push(["scores", layout.scores]);
@@ -150,7 +154,7 @@ describe("the compact layout", () => {
           }
           expect(apart(rect, near, 6 - 1e-6), `${name} and ${other}, ${where}`).toBe(true);
         }
-        expect(apart(rect, layout.fan, 6 - 1e-6), `${name} and your hand, ${where}`).toBe(true);
+        expect(name === "seat 0" || apart(rect, layout.fan, 6 - 1e-6), `${name} and your hand, ${where}`).toBe(true);
         // A watched game is asked for no bid.
         expect(watched || apart(rect, layout.strip), `${name} and the bid strip, ${where}`).toBe(true);
       });
@@ -158,17 +162,48 @@ describe("the compact layout", () => {
     }
   });
 
-  it("puts your card on your hand, 0.30 of a card down, where it is played, and the other players' off the wood", () => {
+  it("puts your card between 0.30 of a card down your hand and just under it, and the other players' off the wood", () => {
     for (const { layout, watched, where } of grid().cases) {
       const wood = woodRadius * layout.board;
       if (!watched) {
-        expect(layout.seats[0].y - layout.fan.y, `your card, ${where}`).toBeCloseTo(0.3 * handCardHeight * layout.scales.hand, 6);
-        expect(apart(layout.seats[0], layout.fan), `your card, ${where}`).toBe(false);
+        expect(layout.seats[0].y - layout.fan.y, `your card, ${where}`).toBeGreaterThanOrEqual(0.3 * handCardHeight * layout.scales.hand - 1e-6);
+        expect(layout.seats[0].y, `your card, ${where}`).toBeLessThanOrEqual(handFoot(layout) + 6 + 1e-6);
       }
       layout.seats.slice(1).forEach((card, at) => {
         const near = { x: Math.min(Math.max(layout.centre.x, card.x), card.x + card.w), y: Math.min(Math.max(layout.centre.y, card.y), card.y + card.h) };
         expect(Math.hypot(near.x - layout.centre.x, near.y - layout.centre.y), `seat ${at + 1}, ${where}`).toBeGreaterThanOrEqual(wood - 1e-6);
       });
+    }
+  });
+
+  it("keeps your card clear of your hand in an upright window", () => {
+    const upright = grid().cases.filter(({ view, watched }) => view.h >= 1.2 * view.w && !watched);
+    expect(upright.length).toBeGreaterThan(100);
+    for (const { layout, where } of upright) {
+      expect(layout.seats[0].y, where).toBeCloseTo(handFoot(layout) + 6, 6);
+    }
+  });
+
+  it("covers your hand only where there is no more room under your card", () => {
+    const covering = grid().cases.filter(({ layout, watched }) => !watched && layout.seats[0].y < handFoot(layout) + 6 - 1e-6);
+    expect(covering.length).toBeGreaterThan(100);
+    for (const { view, layout, where } of covering) {
+      // The table moves up by quarters of what your card moves down, and no further than the side cards let it.
+      expect(view.h - 8 - (layout.seats[0].y + layout.seats[0].h), where).toBeLessThan(12);
+    }
+  });
+
+  it("draws the side players' cards as large as there is room for, with names from 22 to 28 pixels", () => {
+    const names = (seats: number, w: number, h: number) => (compact(seats, { w, h }) as Layout).scales.seat * 25;
+    // With six players the table leaves them the room, and with four it stands close to the panels beside it.
+    for (const [w, h] of [[1133, 660], [1180, 740], [1180, 820], [1280, 752]]) {
+      expect(names(6, w, h), `${w} by ${h}`).toBeCloseTo(28, 6);
+    }
+    for (const { layout, where } of grid().cases) {
+      expect(layout.scales.seat * 25, where).toBeGreaterThanOrEqual(22 - 1e-9);
+      expect(layout.scales.seat * 25, where).toBeLessThanOrEqual(28 + 1e-9);
+      expect(layout.scales.you, where).toBeLessThanOrEqual(layout.scales.seat + 1e-9);
+      expect(layout.scales.top, where).toBeLessThanOrEqual(layout.scales.seat + 1e-9);
     }
   });
 
@@ -186,14 +221,14 @@ describe("the compact layout", () => {
     });
   });
 
-  it("keeps the text at its least sizes: panels 15 pixels, the names 22, the top player's, the question 22", () => {
+  it("keeps the text from its least size: panels 15 pixels, the names 22, the top player's 19.5, the question 22", () => {
     for (const { layout, where } of grid().cases) {
       const s = layout.scales;
       for (const [what, pixels, least, most] of [
         ["the edge panels' text", s.trick * 17, 15, 24],
-        ["the top player's card", s.top * 19, 15, 24],
-        ["the names", s.seat * 25, 22, 34],
-        ["your name", s.you * 25, 22, 34],
+        ["the top player's name", s.top * 25, 19.5, 28],
+        ["the names", s.seat * 25, 22, 28],
+        ["your name", s.you * 25, 22, 28],
         ["the question", s.strip * 34, 22, 36],
         ["your cards", s.hand * 225, 115, 300],
       ] as const) {
@@ -206,11 +241,10 @@ describe("the compact layout", () => {
     }
   });
 
-  it("holds the text of a small window at its least", () => {
+  it("holds the panels' text of a small window at its least", () => {
     for (const { view, layout, where } of grid().cases.filter(({ view }) => view.w <= 1100 && view.h <= 700)) {
       const s = layout.scales;
       expect(s.trick * 17, where).toBeCloseTo(15, 6);
-      expect(s.seat * 25, where).toBeCloseTo(22, 6);
       expect(s.strip * 34, `${where} in ${view.w}`).toBeGreaterThanOrEqual(22 - 1e-9);
     }
   });
@@ -350,7 +384,7 @@ describe("the compact layout's edge panels", () => {
 });
 
 // The answers of tools/last_form.py, the same rules written apart in Python. Its first lines say what is in a row.
-type Row = [number, number, number, number, number, "C" | "N" | "X", number?, string?, number?, number?];
+type Row = [number, number, number, number, number, "C" | "N" | "X", number?, string?, number?, number?, number?, number?];
 const trial = (JSON.parse(readFileSync(new URL("./fixtures/compactForm.json", import.meta.url), "utf8")) as { rows: Row[] }).rows;
 
 describe("the compact layout against a trial of the same rules", () => {
@@ -364,7 +398,7 @@ describe("the compact layout against a trial of the same rules", () => {
 
   it("agrees on where it fits, with the question or without, the table's scale to a step, and which panels open", () => {
     let same = 0;
-    for (const [seats, width, height, wide, watched, kind, board, open, centreY, yours] of trial) {
+    for (const [seats, width, height, wide, watched, kind, board, open, centreY, yours, name, yourName] of trial) {
       const where = `${seats} players${wide ? " with long names" : ""}${watched ? ", watched," : ""} in ${width} by ${height}`;
       const layout = compact(seats, { w: width, h: height }, { wide: wide === 1, watched: watched === 1 });
       expect(layout === null ? "X" : layout.question ? "C" : "N", where).toBe(kind);
@@ -379,6 +413,8 @@ describe("the compact layout against a trial of the same rules", () => {
         expect(`${Number(layout.scoresOpen)}${Number(layout.trickShown)}`, where).toBe(open);
         expect(layout.centre.y, where).toBeCloseTo(centreY as number, 2);
         expect(layout.seats[0].y, where).toBeCloseTo(yours as number, 2);
+        expect(layout.scales.seat * 25, where).toBeCloseTo(name as number, 2);
+        expect(layout.scales.you * 25, where).toBeCloseTo(yourName as number, 2);
       }
     }
     expect(same, "almost every row agrees exactly").toBeGreaterThanOrEqual(trial.length - 3);

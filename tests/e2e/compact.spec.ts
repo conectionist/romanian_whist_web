@@ -325,6 +325,15 @@ test.describe("the hint to turn an upright tablet", () => {
     expect(await page.evaluate(() => window.sessionStorage.getItem("whist.turnHintDismissed"))).toBe("1");
   });
 
+  test("is there again after a reload while the game waits for a bid, its X not pressed", async ({ page }) => {
+    await page.goto("/?solo=4&seed=42&speed=4");
+    await expect(page.locator(".bidstrip")).toBeVisible();
+    await expect(page.locator(".tablet-hint")).toBeVisible();
+    await page.reload();
+    await expect(page.locator(".bidstrip")).toBeVisible();
+    await expect(page.locator(".tablet-hint")).toBeVisible();
+  });
+
   test("is not at the main menu", async ({ page }) => {
     await page.goto("/");
     await expect(page.locator("body")).toHaveAttribute("data-status", "at no table");

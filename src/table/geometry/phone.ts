@@ -1033,16 +1033,20 @@ interface Seating {
   arrangement: Arrangement;
 }
 
-// Whether `a` is worth giving `b` up for, with the plates that mirror each other or the control's words: it has room where `b`
-// has none, or larger cards.
-function betterSeating(a: Seating, b: Seating): boolean {
+// How much larger the cards have to come out for the plates to stop mirroring each other, and for the control to give up its
+// words: an icon alone still says what it does.
+const WORTH_UNEVEN = 0.05;
+const WORTH_WORDS = 0.02;
+
+// Whether `a` is worth giving `b` up for: it has room where `b` has none, or cards larger by more than `worth`.
+function betterSeating(a: Seating, b: Seating, worth: number): boolean {
   if (a.settled.clean !== b.settled.clean) {
     return a.settled.clean;
   }
   if (a.arrangement.roomy !== b.arrangement.roomy) {
     return a.arrangement.roomy;
   }
-  return a.arrangement.scale > b.arrangement.scale + 0.05;
+  return a.arrangement.scale > b.arrangement.scale + worth;
 }
 
 // The phone's table for a window of `w` by `h` units, which are at least 640 by 360.
@@ -1055,8 +1059,8 @@ export function layoutPhone(window: Size, seatCount: number, watched: boolean, m
   const buttons: Box[] = [0, 1, 2].map((i) => ({ x: EDGE + i * (BUTTON + BUTTON_GAP), y: EDGE, w: BUTTON, h: BUTTON }));
   const chip = { x: w - EDGE - measures.chip.w, y: EDGE, w: measures.chip.w, h: measures.chip.h };
 
-  // The control stands after the buttons, as wide as its words where that costs the plates, the cards and the notices over the
-  // table nothing.
+  // The control stands after the buttons, as wide as its words where that costs the plates and the notices over the table
+  // nothing, and the cards next to nothing.
   const after = buttons[2].x + BUTTON + BUTTON_GAP;
   const controls =
     measures.control === null
@@ -1121,15 +1125,15 @@ export function layoutPhone(window: Size, seatCount: number, watched: boolean, m
   };
   // The plates make room for the panels as they are, and where they cannot, for the panels at their least.
   const solve = (panels: Panels): { panels: Panels; control: Box | null; seating: Seating } => {
-    let best: { control: Box | null; seating: Seating } | null = null;
+    let best: { control: Box | null; seating: Seating; mirrored: boolean } | null = null;
     for (const mirrored of [true, false]) {
       for (const control of controls) {
         if (best !== null && best.seating.settled.clean && best.seating.arrangement.scale >= largest) {
           break;
         }
         const seating = seat(panels, control, mirrored);
-        if (best === null || betterSeating(seating, best.seating)) {
-          best = { control, seating };
+        if (best === null || betterSeating(seating, best.seating, mirrored === best.mirrored ? WORTH_WORDS : WORTH_UNEVEN)) {
+          best = { control, seating, mirrored };
         }
       }
     }
@@ -1138,14 +1142,19 @@ export function layoutPhone(window: Size, seatCount: number, watched: boolean, m
   let solved = solve(panelsFor(plan, table, blocks, false));
   if (!solved.seating.settled.clean) {
     const least = solve(panelsFor(plan, table, blocks, true));
-    solved = betterSeating(least.seating, solved.seating) ? least : solved;
+    solved = betterSeating(least.seating, solved.seating, WORTH_UNEVEN) ? least : solved;
   }
   const { panels, control } = solved;
   const { plates } = solved.seating.settled;
   const { arrangement } = solved.seating;
 
   const mid = { x: table.cx, y: arrangement.trump.y + arrangement.trump.h / 2 };
-  const plated = others(plates).flatMap((plate) => [boxCorners(plate, 1), boxCorners(faceOver(plate, face), 1)]);
+  // A card held over a plate's picture is at its left end. The marks keep clear of as much at its right end, so that seats that
+  // mirror each other have mirrored marks.
+  const plated = others(plates).flatMap((plate) => {
+    const held = faceOver(plate, face);
+    return [plate, held, { ...held, x: 2 * plate.x + plate.w - held.x - held.w }].map((box) => boxCorners(box, 1));
+  });
   const cards = arrangement.played.map(cardCorners);
   // The mark keeps clear of everything but your plate, which lies on the line to your own card's mark.
   const marks = arrangement.played.map((card, step) =>

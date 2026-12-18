@@ -415,6 +415,29 @@ describe("the phone's table", () => {
     }
   });
 
+  it("mirrors the marks of who led where the seats mirror each other", () => {
+    let pairs = 0;
+    for (const watched of [false, true]) {
+      for (const players of PLAYERS) {
+        for (const [w, h] of GRID) {
+          const layout = layoutFor(w, h, players, watched);
+          for (let step = 1; step < players - step; step++) {
+            const across = players - step;
+            const [one, other] = [layout.plates[step], layout.plates[across]];
+            if (Math.abs(one.x + other.x + one.w - layout.w) > 1e-6 || Math.abs(one.y - other.y) > 1e-6) {
+              continue;
+            }
+            pairs++;
+            const where = `${players} players${watched ? " watched" : ""}, ${w} by ${h}, marks ${step} and ${across}`;
+            expect(layout.marks[step].x + layout.marks[across].x, where).toBeCloseTo(2 * layout.table.cx, 4);
+            expect(layout.marks[step].y, where).toBeCloseTo(layout.marks[across].y, 4);
+          }
+        }
+      }
+    }
+    expect(pairs).toBeGreaterThan(GRID.length * 2);
+  });
+
   it("has the trump's tray in the middle of the felt at every window and count, a frame larger than a played card, over no rack or plate", () => {
     for (const watched of [false, true]) {
       for (const players of PLAYERS) {
@@ -748,6 +771,24 @@ describe("the control", () => {
     }
     expect(layoutFor(754, 247, 4, false, measuresOf(4, false, 100)).control!.w).toBe(100);
     expect(layoutFor(640, 360, 4, false, measuresOf(4, false, 100)).control!.w).toBe(BUTTON);
+  });
+
+  it("gives its words up before they cost the played cards their size", () => {
+    const least = (players: number) => (players <= 4 ? 36.5 : 36.5 * 0.95);
+    for (const [w, players, wide, words] of [
+      [718, 6, true, 90],
+      [738, 3, true, 100],
+      [712, 3, false, 80],
+    ] as const) {
+      const layout = layoutFor(w, 360, players, false, measuresOf(players, wide, words));
+      expect(layout.control!.w, `${players} players, ${w} by 360`).toBe(BUTTON);
+      expect(layout.played[0].w, `${players} players, ${w} by 360`).toBeGreaterThanOrEqual(least(players));
+    }
+    for (const players of PLAYERS) {
+      for (const [w, h] of GRID) {
+        expect(layoutFor(w, h, players, false, measuresOf(players, false, 100)).played[0].w, `${players} players, ${w} by ${h}`).toBeGreaterThanOrEqual(least(players));
+      }
+    }
   });
 });
 

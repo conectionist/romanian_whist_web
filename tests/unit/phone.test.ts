@@ -28,7 +28,7 @@ import {
   type PhoneMeasures,
   type PlayedBox,
 } from "../../src/table/geometry/phone";
-import { MOST_CARDS, extent, railRect } from "../../src/table/geometry/rack";
+import { MOST_CARDS, extent, frameRotation, railRect } from "../../src/table/geometry/rack";
 import type { Point } from "../../src/table/space";
 
 // The panels' sizes as the browser measures them: with short names in English, and with the longest names in Romanian, which
@@ -127,14 +127,46 @@ const panelBoxes = (layout: PhoneLayout): { name: string; box: Box }[] => {
   ];
 };
 
-// A card is placed by its centre.
-const cardBox = (card: PlayedBox): Box => ({ x: card.x - card.w / 2, y: card.y - card.h / 2, w: card.w, h: card.h });
 const cornersOf = (box: Box): Point[] => [
   { x: box.x, y: box.y },
   { x: box.x + box.w, y: box.y },
   { x: box.x + box.w, y: box.y + box.h },
   { x: box.x, y: box.y + box.h },
 ];
+
+// A card is placed by its centre and turned about it, so its corners are not those of a box: a turned card reaches past its own
+// box and leaves the corners of it bare.
+const cardCorners = (card: PlayedBox): Point[] => {
+  const [sin, cos] = [Math.sin((card.rotation * Math.PI) / 180), Math.cos((card.rotation * Math.PI) / 180)];
+  return [
+    [-1, -1],
+    [1, -1],
+    [1, 1],
+    [-1, 1],
+  ].map(([across, down]) => ({
+    x: card.x + ((across * card.w) / 2) * cos - ((down * card.h) / 2) * sin,
+    y: card.y + ((across * card.w) / 2) * sin + ((down * card.h) / 2) * cos,
+  }));
+};
+
+// How far a point is from a convex shape, zero within it.
+function distanceToShape(point: Point, shape: readonly Point[]): number {
+  const sides = shape.map((from, at) => {
+    const to = shape[(at + 1) % shape.length];
+    return (to.x - from.x) * (point.y - from.y) - (to.y - from.y) * (point.x - from.x);
+  });
+  if (sides.every((side) => side >= -1e-9) || sides.every((side) => side <= 1e-9)) {
+    return 0;
+  }
+  return Math.min(
+    ...shape.map((from, at) => {
+      const to = shape[(at + 1) % shape.length];
+      const [dx, dy] = [to.x - from.x, to.y - from.y];
+      const along = Math.max(0, Math.min(1, ((point.x - from.x) * dx + (point.y - from.y) * dy) / (dx * dx + dy * dy)));
+      return Math.hypot(point.x - from.x - along * dx, point.y - from.y - along * dy);
+    }),
+  );
+}
 
 // The shape a rack of eight cards fills on the window: its rail, and the cards behind it, which spread outward.
 function rackShape(layout: PhoneLayout, step: number): { rail: Point[]; whole: Point[] } {
@@ -234,7 +266,9 @@ describe("the phone's table", () => {
             }
           }
           for (const card of layout.played) {
-            expect(inside(cardBox(card), layout.w, layout.h), `${where}: played card inside`).toBe(true);
+            for (const corner of cardCorners(card)) {
+              expect(inside({ ...corner, w: 0, h: 0 }, layout.w, layout.h), `${where}: a corner of a played card inside`).toBe(true);
+            }
           }
           layout.faces.slice(watched ? 0 : 1).forEach((face, at) => expect(inside(face, layout.w, layout.h), `${where}: the card held by player ${at} inside`).toBe(true));
         }
@@ -307,7 +341,7 @@ describe("the phone's table", () => {
     expect(form(667, 375, true)).toBe("words");
   });
 
-  it("makes the played cards about 37 by 54 at least where the window is 360 high, clear of each other, the trump's tray, the plates and the racks", () => {
+  it("makes the played cards about 37 by 54 where the window is 360 high, or within 5% of that with five or six players, clear of each other, the trump's tray, the plates and the racks, all on the felt", () => {
     for (const watched of [false, true]) {
       for (const players of PLAYERS) {
         for (const [w, h] of GRID) {
@@ -318,26 +352,90 @@ describe("the phone's table", () => {
           const racks = layout.racks.flatMap((rack, step) => (rack === null ? [] : [rackShape(layout, step).whole]));
           expect(racks).toHaveLength(watched ? players : players - 1);
           layout.played.forEach((card, index) => {
-            expect(card.w, where).toBeGreaterThanOrEqual(36.5);
+            expect(card.w, where).toBeGreaterThanOrEqual(players <= 4 ? 36.5 : 36.5 * 0.95);
             expect(card.h / card.w, where).toBeCloseTo(54 / 37, 1);
-            const box = cardBox(card);
-            expect(overlaps(box, layout.trump), `${where}: card ${index} and the trump`).toBe(false);
-            layout.played.slice(index + 1).forEach((other, at) => expect(overlaps(box, cardBox(other)), `${where}: cards ${index} and ${index + 1 + at}`).toBe(false));
+            const shape = cardCorners(card);
+            expect(meet(shape, cornersOf(layout.trump)), `${where}: card ${index} and the trump`).toBe(false);
+            layout.played.slice(index + 1).forEach((other, at) => expect(meet(shape, cardCorners(other)), `${where}: cards ${index} and ${index + 1 + at}`).toBe(false));
             layout.plates.forEach((plate, step) => {
               if (step > 0 || watched) {
-                expect(overlaps(box, plate), `${where}: card ${index} and plate ${step}`).toBe(false);
+                expect(meet(shape, cornersOf(plate)), `${where}: card ${index} and plate ${step}`).toBe(false);
               }
             });
-            racks.forEach((rack, at) => expect(meet(cornersOf(box), rack), `${where}: card ${index} and rack ${at}`).toBe(false));
-            // On the felt.
-            expect(Math.hypot(card.x - wood.cx, card.y - wood.cy), `${where}: card ${index} on the wood`).toBeLessThan(wood.R);
+            racks.forEach((rack, at) => expect(meet(shape, rack), `${where}: card ${index} and rack ${at}`).toBe(false));
+            // On the felt: every corner of it.
+            for (const corner of shape) {
+              expect(Math.hypot(corner.x - wood.cx, corner.y - wood.cy), `${where}: card ${index} on the wood`).toBeLessThan(wood.R);
+            }
             if (layout.prompt !== null) {
-              expect(overlaps(box, layout.prompt), `${where}: card ${index} and the prompt`).toBe(false);
+              expect(meet(shape, cornersOf(layout.prompt)), `${where}: card ${index} and the prompt`).toBe(false);
             }
           });
         }
       }
     }
+  });
+
+  it("turns every played card but yours towards its player as the desktop does: by its rack's direction, or by its seat's where that makes the cards larger", () => {
+    let bySeat = 0;
+    for (const watched of [false, true]) {
+      for (const players of PLAYERS) {
+        for (const [w, h] of GRID) {
+          const layout = layoutFor(w, h, players, watched);
+          const where = `${players} players${watched ? " watched" : ""}, ${w} by ${h}`;
+          if (!watched) {
+            expect(layout.played[0].rotation, `${where}: yours`).toBe(0);
+          }
+          // One choice for the whole table, which is the racks' directions unless the seats' do better.
+          const byRack = layout.played.every((card, step) => card.rotation === frameRotation(layout.racks[step]?.angle ?? layout.angles[step]));
+          const byWay = layout.played.every((card, step) => card.rotation === frameRotation(layout.angles[step]));
+          expect(byRack || byWay, `${where}: ${layout.played.map((card) => card.rotation)}`).toBe(true);
+          bySeat += byRack ? 0 : 1;
+        }
+      }
+    }
+    // The racks' directions are the rule: the seats' are not the way most tables are drawn.
+    expect(bySeat).toBeLessThan((GRID.length * PLAYERS.length * 2) / 4);
+  });
+
+  it("mirrors the played cards of seats that mirror each other, in place and in turn", () => {
+    for (const watched of [false, true]) {
+      for (const players of PLAYERS) {
+        for (const [w, h] of GRID) {
+          const layout = layoutFor(w, h, players, watched);
+          const where = `${players} players${watched ? " watched" : ""}, ${w} by ${h}`;
+          for (let step = 1; step < players - step; step++) {
+            const [left, right] = [layout.played[step], layout.played[players - step]];
+            expect(left.x + right.x, `${where}: cards ${step} and ${players - step}`).toBeCloseTo(2 * layout.table.cx, 6);
+            expect(left.y, `${where}: cards ${step} and ${players - step}`).toBeCloseTo(right.y, 6);
+            expect(Math.cos(((left.rotation + right.rotation) * Math.PI) / 180), `${where}: the turn of cards ${step} and ${players - step}`).toBeCloseTo(1, 6);
+          }
+        }
+      }
+    }
+  });
+
+  it("mirrors the marks of who led where the seats mirror each other", () => {
+    let pairs = 0;
+    for (const watched of [false, true]) {
+      for (const players of PLAYERS) {
+        for (const [w, h] of GRID) {
+          const layout = layoutFor(w, h, players, watched);
+          for (let step = 1; step < players - step; step++) {
+            const across = players - step;
+            const [one, other] = [layout.plates[step], layout.plates[across]];
+            if (Math.abs(one.x + other.x + one.w - layout.w) > 1e-6 || Math.abs(one.y - other.y) > 1e-6) {
+              continue;
+            }
+            pairs++;
+            const where = `${players} players${watched ? " watched" : ""}, ${w} by ${h}, marks ${step} and ${across}`;
+            expect(layout.marks[step].x + layout.marks[across].x, where).toBeCloseTo(2 * layout.table.cx, 4);
+            expect(layout.marks[step].y, where).toBeCloseTo(layout.marks[across].y, 4);
+          }
+        }
+      }
+    }
+    expect(pairs).toBeGreaterThan(GRID.length * 2);
   });
 
   it("has the trump's tray in the middle of the felt at every window and count, a frame larger than a played card, over no rack or plate", () => {
@@ -442,21 +540,25 @@ describe("the phone's table", () => {
           const middle = { x: layout.table.cx, y: layout.trump.y + layout.trump.h / 2 };
           const point = toWindow(layout, toTable(layout, { x: mark.x, y: mark.y }));
           expect(point.x, where).toBeCloseTo(mark.x, 6);
-          expect(mark.rotation, where).toBe(0);
+          // Turned as its card is, and yours not at all.
+          expect(mark.rotation, where).toBe(layout.played[step].rotation);
+          if (step === 0) {
+            expect(mark.rotation, where).toBe(0);
+          }
           // At its card: no further from it than a mark's own size or so.
-          const own = cardBox(layout.played[step]);
-          const away = Math.hypot(Math.max(own.x - mark.x, 0, mark.x - own.x - own.w), Math.max(own.y - mark.y, 0, mark.y - own.y - own.h));
+          const away = distanceToShape(mark, cardCorners(layout.played[step]));
           expect(away, `${where}: away from its card`).toBeLessThanOrEqual(22);
           // Not on the trump, a card, or a plate.
           expect(Math.hypot(mark.x - middle.x, mark.y - middle.y), where).toBeGreaterThan(0);
           const [across, up] = [(MARK.w * tableScale(layout)) / 2, (MARK.h * tableScale(layout)) / 2];
+          const [sin, cos] = [Math.sin((mark.rotation * Math.PI) / 180), Math.cos((mark.rotation * Math.PI) / 180)];
           const diamond = [
-            { x: mark.x, y: mark.y - up },
-            { x: mark.x + across, y: mark.y },
-            { x: mark.x, y: mark.y + up },
-            { x: mark.x - across, y: mark.y },
-          ];
-          layout.played.forEach((card, at) => expect(meet(diamond, cornersOf(cardBox(card))), `${where}: card ${at}`).toBe(false));
+            [0, -up],
+            [across, 0],
+            [0, up],
+            [-across, 0],
+          ].map(([x, y]) => ({ x: mark.x + x * cos - y * sin, y: mark.y + x * sin + y * cos }));
+          layout.played.forEach((card, at) => expect(meet(diamond, cardCorners(card)), `${where}: card ${at}`).toBe(false));
           layout.plates.forEach((plate, at) => at > 0 && expect(meet(diamond, cornersOf(plate)), `${where}: plate ${at}`).toBe(false));
           expect(meet(diamond, cornersOf(layout.trump)), `${where}: the trump`).toBe(false);
         });
@@ -473,7 +575,19 @@ describe("the phone's table", () => {
       const at = layout.bubbles[top];
       const box = { x: at.x - BUBBLE.w / 2, y: at.y, w: BUBBLE.w, h: BUBBLE.h };
       for (const card of layout.played) {
-        expect(overlaps(box, cardBox(card)), `${players} players`).toBe(false);
+        expect(meet(cornersOf(box), cardCorners(card)), `${players} players`).toBe(false);
+      }
+    }
+  });
+
+  it("hangs a bid's pill beside its plate, and not under it, where a turned card leaves that room, which its upright box would not", () => {
+    const layout = layoutFor(888, 480, 3);
+    for (const step of [1, 2]) {
+      const [plate, at] = [layout.plates[step], layout.bubbles[step]];
+      const box = { x: at.x - BUBBLE.w / 2, y: at.y, w: BUBBLE.w, h: BUBBLE.h };
+      expect(box.y + box.h / 2, `bubble ${step}`).toBeCloseTo(plate.y + plate.h / 2, 6);
+      for (const card of layout.played) {
+        expect(meet(cornersOf(box), cardCorners(card)), `bubble ${step}`).toBe(false);
       }
     }
   });
@@ -620,7 +734,7 @@ describe("the panels", () => {
             expect(overlaps(box, block), `${where}: ${name} and ${other}`).toBe(false);
           }
           for (const card of layout.played) {
-            expect(overlaps(box, cardBox(card)), `${where}: ${name} and a played card`).toBe(false);
+            expect(meet(cornersOf(box), cardCorners(card)), `${where}: ${name} and a played card`).toBe(false);
           }
         }
         for (const panel of [layout.panels.trick, layout.panels.scores].filter(({ fits }) => fits)) {
@@ -657,6 +771,24 @@ describe("the control", () => {
     }
     expect(layoutFor(754, 247, 4, false, measuresOf(4, false, 100)).control!.w).toBe(100);
     expect(layoutFor(640, 360, 4, false, measuresOf(4, false, 100)).control!.w).toBe(BUTTON);
+  });
+
+  it("gives its words up before they cost the played cards their size", () => {
+    const least = (players: number) => (players <= 4 ? 36.5 : 36.5 * 0.95);
+    for (const [w, players, wide, words] of [
+      [718, 6, true, 90],
+      [738, 3, true, 100],
+      [712, 3, false, 80],
+    ] as const) {
+      const layout = layoutFor(w, 360, players, false, measuresOf(players, wide, words));
+      expect(layout.control!.w, `${players} players, ${w} by 360`).toBe(BUTTON);
+      expect(layout.played[0].w, `${players} players, ${w} by 360`).toBeGreaterThanOrEqual(least(players));
+    }
+    for (const players of PLAYERS) {
+      for (const [w, h] of GRID) {
+        expect(layoutFor(w, h, players, false, measuresOf(players, false, 100)).played[0].w, `${players} players, ${w} by ${h}`).toBeGreaterThanOrEqual(least(players));
+      }
+    }
   });
 });
 

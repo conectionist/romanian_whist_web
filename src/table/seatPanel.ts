@@ -121,12 +121,16 @@ export function panelScale(look: Look, panel: Rect): number {
   return panel.w / RING[look].w;
 }
 
-// How far down a plate its portrait's middle is, which a card held over it is centred on.
-const PORTRAIT_DOWN = 18;
-
 // A plate and the row have room for one short line of text, which the plaque and its slim form have no need to cut.
 function compactLook(look: Look): boolean {
   return look === "plate" || look === "mine" || look === "row";
+}
+
+// A card held face up over a plate's portrait: how large it is, and how far down the plate its middle.
+export interface HeldFace {
+  card: Card;
+  size: Size;
+  down: number;
 }
 
 // A seat's name panel: its portrait, its name and its Taken/Bid pill.
@@ -194,7 +198,7 @@ export class SeatPanel {
   }
 
   // Draws the seat at its panel. Yours is under the others, and over your hand.
-  update(seat: SeatView, panel: Rect, state: { active: boolean; biddingOpen: boolean; human: boolean; look?: Look; face?: { card: Card; size: Size } | null }): void {
+  update(seat: SeatView, panel: Rect, state: { active: boolean; biddingOpen: boolean; human: boolean; look?: Look; face?: HeldFace | null }): void {
     this.place(panel, state.look ?? "plaque", state.human);
     this.fill(seat, state);
     this.hold(seat, state.look === "plate" ? (state.face ?? null) : null);
@@ -202,7 +206,7 @@ export class SeatPanel {
 
   // Shows a card face up over the portrait, as large as a card on the felt, or puts the portrait back. The card is named
   // with whose it is, as the rack names it.
-  private hold(seat: SeatView, face: { card: Card; size: Size } | null): void {
+  private hold(seat: SeatView, face: HeldFace | null): void {
     if (face === null) {
       this.held.hide();
       this.element.classList.remove("holding");
@@ -211,8 +215,9 @@ export class SeatPanel {
     this.held.setCard(face.card);
     this.held.setBox(face.size);
     this.held.element.querySelector("img")?.setAttribute("alt", t("cardname", "%1: %2", [seat.name, cardNameFor(face.card)]));
-    this.held.placeAt({ x: PORTRAIT_MIDDLE, y: PORTRAIT_DOWN, rotation: 0 });
+    this.held.placeAt({ x: PORTRAIT_MIDDLE, y: face.down, rotation: 0 });
     this.held.show();
+    this.element.style.setProperty("--held-w", `${face.size.w}px`);
     this.element.classList.add("holding");
   }
 

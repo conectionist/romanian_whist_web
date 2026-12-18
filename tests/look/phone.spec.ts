@@ -58,12 +58,13 @@ function measure(page: Page): Promise<Found> {
     add("button", ".corner-buttons .btn");
     add("chip", ".round-chip");
     add("panel", ".edge > .panel");
-    add("tab", ".edge-tab");
+    add("tab", ".edge > .edge-tab, .columns-tab");
     add("control", ".phone-control");
     add("row", ".bidstrip");
     add("prompt", ".prompt-line");
     add("trump", ".trump-tray");
     add("card", ".trick .card");
+    add("rack", ".rack-layer .rack-card");
     const hand = Array.from(stage.querySelectorAll(".hcard .face")).filter(shown).map(rect);
     const mine = stage.querySelector(".seat.mine");
     if (mine !== null && shown(mine)) {
@@ -109,18 +110,15 @@ for (const [width, height, touch] of WINDOWS) {
 
           // Inside the window: the cards of the hand run off its foot, and nothing else does.
           for (const box of found.boxes) {
-            if (box.name.startsWith("card") || box.name.startsWith("trump")) {
-              continue;
-            }
             expect(box.x, `${where}: ${box.name} left`).toBeGreaterThanOrEqual(-0.5);
             expect(box.y, `${where}: ${box.name} top`).toBeGreaterThanOrEqual(-0.5);
             expect(box.x + box.w, `${where}: ${box.name} right`).toBeLessThanOrEqual(found.window.w + 0.5);
             expect(box.y + box.h, `${where}: ${box.name} foot`).toBeLessThanOrEqual(found.window.h + 0.5);
           }
 
-          // The pieces on the table keep 3 clear of each other: the plates, the buttons, the chip, the control, the row, the prompt
-          // and what is shown of the panels; your own plate lies over your hand, and a panel may lie over the wood, which is not here.
-          const apart = found.boxes.filter((box) => /^(plate|button|chip|control|row)/.test(box.name) || (box.name.startsWith("panel") && true));
+          // The plates, the buttons, the chip, the control, the bid row and what is shown of the panels and their tabs keep clear of
+          // each other, and of your plate, which lies over your hand.
+          const apart = found.boxes.filter((box) => /^(plate|mine|button|chip|control|row|panel|tab)/.test(box.name));
           for (let i = 0; i < apart.length; i++) {
             for (let j = i + 1; j < apart.length; j++) {
               if (apart[i].name.startsWith("button") && apart[j].name.startsWith("button")) {
@@ -132,10 +130,28 @@ for (const [width, height, touch] of WINDOWS) {
           // Nothing but the prompt (shown while playing, where the row is not) shares the row's place.
           for (const box of found.boxes) {
             if (box.name.startsWith("card")) {
-              for (const other of found.boxes.filter((each) => /^(plate|button|chip|panel|prompt)/.test(each.name))) {
+              for (const other of found.boxes.filter((each) => /^(plate|button|chip|panel|tab|prompt|trump)/.test(each.name))) {
                 expect(overlap(box, other), `${where}: ${box.name} and ${other.name}`).toBe(false);
               }
             }
+          }
+
+          // The trump's tray is there in every round, and so are the others' cards, unless they are held up to be seen.
+          expect(found.boxes.filter((box) => box.name.startsWith("trump")), `${where}: the trump's tray`).toHaveLength(1);
+          const racks = found.boxes.filter((box) => box.name.startsWith("rack"));
+          if (name === "table-forehead") {
+            expect(racks, `${where}: cards in a rack`).toHaveLength(0);
+          } else {
+            expect(racks.length, `${where}: cards in the racks`).toBeGreaterThan(0);
+          }
+
+          // The bids have their words before them where they take no more room than nine bids do.
+          const bids = await page.evaluate(() => {
+            const strip = document.querySelector<HTMLElement>(".bidstrip:not([hidden])");
+            return strip === null ? null : { row: strip.dataset.row, count: strip.querySelectorAll(".opt:not([hidden])").length, words: strip.querySelector(".bid-label")!.getClientRects().length > 0 };
+          });
+          if (bids !== null) {
+            expect(bids.words, `${where}: the words before ${bids.count} bids`).toBe(bids.row === "words" || bids.count <= 7);
           }
 
           // At least half of each card of the hand shows above your plate and the window's foot.
@@ -174,8 +190,21 @@ for (const [width, height, touch] of WINDOWS) {
   });
 }
 
-test.describe("the phone's panels, at 800 by 360 under a finger", () => {
-  test.use({ viewport: { width: 800, height: 360 }, hasTouch: true, isMobile: true });
+// A table of the fixture's players drawn again, as a message from the server draws it.
+async function draw(page: Page, fixture: string): Promise<void> {
+  const { state } = JSON.parse(readFileSync(join(ROOT, `tests/look/fixtures/${fixture}.json`), "utf8"));
+  await page.evaluate(
+    (text) => (window as unknown as { look: { apply(text: string, animate: boolean): Promise<void> } }).look.apply(text, false),
+    JSON.stringify({ type: "sync", seq: 0, ...state }),
+  );
+}
+
+test.describe("the phone's panels under a finger", () => {
+  test.use({ viewport: { width: 832, height: 384 }, hasTouch: true, isMobile: true });
+
+  const tab = (page: Page, edge: "left" | "right") => page.locator(`.edge[data-edge="${edge}"] > .edge-tab:not(.columns-tab)`);
+  const columns = (page: Page) => page.locator(".columns-tab");
+  const headings = (page: Page) => page.locator("#edge-scores .score-grid .th").evaluateAll((nodes) => nodes.filter((node) => node.getClientRects().length > 0).length);
 
   test("open by themselves where they cover nothing, and the player's choice with a tab or the chip is kept", async ({ page }) => {
     await page.goto("/look.html?shot=table-4-players");
@@ -193,7 +222,7 @@ test.describe("the phone's panels, at 800 by 360 under a finger", () => {
     await expect(chip).toHaveAttribute("aria-expanded", "false");
     await chip.tap();
     await expect(scores).toBeVisible();
-    await page.locator('.edge[data-edge="left"] .edge-tab').tap();
+    await tab(page, "left").tap();
     await expect(trick).toBeHidden();
     // A window of another size draws the choice again as it was made.
     await page.setViewportSize({ width: 844, height: 390 });
@@ -201,6 +230,145 @@ test.describe("the phone's panels, at 800 by 360 under a finger", () => {
     await expect(trick).toBeHidden();
     await expect(scores).toBeVisible();
   });
+
+  for (const [width, height, shown] of [
+    [832, 384, 4],
+    [667, 375, 3],
+  ] as const) {
+    test(`show ${shown} columns of the scores at ${width} by ${height}, and the tab at the far corner shows all five until it is tapped again`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto("/look.html?shot=table-bidding-8");
+      await page.waitForSelector(READY);
+      expect(await headings(page)).toBe(shown);
+      await expect(columns(page)).toBeVisible();
+      await expect(columns(page)).toHaveAttribute("aria-expanded", "false");
+      const places = async () => [await columns(page).boundingBox(), await tab(page, "right").boundingBox()];
+      const first = await places();
+      await columns(page).tap();
+      expect(await headings(page)).toBe(5);
+      await expect(columns(page)).toHaveAttribute("aria-expanded", "true");
+      // Over everything beside it, whole and inside the window, with both tabs where they were.
+      const found = await page.evaluate(() => {
+        const panel = document.querySelector<HTMLElement>("#edge-scores")!;
+        const box = panel.getBoundingClientRect();
+        const on = [0.02, 0.25, 0.5, 0.75, 0.98].flatMap((x) => [0.05, 0.5, 0.95].map((y) => document.elementFromPoint(box.x + box.width * x, box.y + box.height * y)));
+        const cells = Array.from(panel.querySelectorAll<HTMLElement>(".cell, .th"));
+        return { inside: box.left >= 0 && box.right <= innerWidth && box.bottom <= innerHeight, covered: on.filter((node) => node === null || (!panel.contains(node) && node.closest(".edge-tab") === null)).length, cut: cells.filter((cell) => cell.scrollWidth > cell.clientWidth + 0.5).length };
+      });
+      expect(found).toEqual({ inside: true, covered: 0, cut: 0 });
+      expect(await places()).toEqual(first);
+      // It stays as the game goes on.
+      await draw(page, "table-bidding-8");
+      expect(await headings(page)).toBe(5);
+      await columns(page).tap();
+      expect(await headings(page)).toBe(shown);
+      expect(await places()).toEqual(first);
+      // With the panel shut there are no columns to show.
+      await tab(page, "right").tap();
+      await expect(page.locator("#edge-scores")).toBeHidden();
+      await expect(columns(page)).toBeHidden();
+      await tab(page, "right").tap();
+      expect(await headings(page)).toBe(shown);
+    });
+  }
+
+  for (const [width, height] of [
+    [640, 360],
+    [667, 375],
+    [940, 599],
+  ] as const) {
+    test(`show the scores from the start at ${width} by ${height} with the longest of the game's own names, whole`, async ({ page }) => {
+      const catalogue: { name: string }[] = JSON.parse(readFileSync(join(ROOT, "libs/romanian_whist_server/protocol/catalogues/player_names.json"), "utf8"));
+      const longest = catalogue.map(({ name }) => name).sort((a, b) => b.length - a.length);
+      await page.setViewportSize({ width, height });
+      await page.goto("/look.html?shot=table-6-players");
+      await page.waitForSelector(READY);
+      const { state } = JSON.parse(readFileSync(join(ROOT, "tests/look/fixtures/table-trick-6.json"), "utf8"));
+      for (let first = 0; first < 18; first += 6) {
+        state.snapshot.seats.forEach((seat: { name: string }, at: number) => {
+          seat.name = longest[first + at];
+          state.table.seats[at].name = longest[first + at];
+        });
+        await page.evaluate(
+          (text) => (window as unknown as { look: { apply(text: string, animate: boolean): Promise<void> } }).look.apply(text, false),
+          JSON.stringify({ type: "sync", seq: 0, ...state }),
+        );
+        await expect(page.locator("#edge-scores"), longest.slice(first, first + 6).join()).toBeVisible();
+        const cut = await page.locator("#edge-scores .name-text").evaluateAll((nodes) => nodes.filter((node) => node.scrollWidth > node.clientWidth + 0.5).map((node) => node.textContent));
+        expect(cut).toEqual([]);
+      }
+    });
+  }
+
+  test("have no columns' tab where every column is there", async ({ page }) => {
+    await page.setViewportSize({ width: 754, height: 247 });
+    await page.goto("/look.html?shot=table-bidding-8");
+    await page.waitForSelector(READY);
+    expect(await headings(page)).toBe(5);
+    await expect(columns(page)).toBeHidden();
+  });
+
+  test("have a tab drawn with two arrows for the whole panel and with one for its columns, each pointing the way it goes", async ({ page }) => {
+    await page.goto("/look.html?shot=table-4-players");
+    await page.waitForSelector(READY);
+    const arrows = () =>
+      page.evaluate(() =>
+        Object.fromEntries(
+          [
+            ["trick", '.edge[data-edge="left"] > .edge-tab'],
+            ["scores", '.edge[data-edge="right"] > .edge-tab:not(.columns-tab)'],
+            ["columns", ".columns-tab"],
+          ].map(([name, selector]) => {
+            const node = document.querySelector<HTMLElement>(selector)!;
+            const shown = Array.from(node.querySelectorAll("svg")).filter((svg) => svg.getClientRects().length > 0);
+            return [name, { arrows: (shown.map((svg) => svg.innerHTML).join("").match(/[Mm]/g) ?? []).length, points: node.dataset.points }];
+          }),
+        ),
+      );
+    expect(await arrows()).toEqual({ trick: { arrows: 2, points: "left" }, scores: { arrows: 2, points: "right" }, columns: { arrows: 1, points: "left" } });
+    await columns(page).tap();
+    await tab(page, "left").tap();
+    expect(await arrows()).toEqual({ trick: { arrows: 2, points: "right" }, scores: { arrows: 2, points: "right" }, columns: { arrows: 1, points: "right" } });
+  });
+
+  for (const [width, height, shot] of [
+    [832, 384, "table-bidding-8"],
+    [667, 375, "table-bidding-8"],
+    [754, 247, "table-bidding-8"],
+    // The shortest names, on the smallest table.
+    [442, 249, "table-2-players"],
+  ] as const) {
+    test(`have tabs a finger's 44 pixels each way at ${width} by ${height} in ${shot}, over no bid, card or button`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto(`/look.html?shot=${shot}`);
+      await page.waitForSelector(READY);
+      const found = await page.evaluate(() => {
+        const tabs = Array.from(document.querySelectorAll<HTMLElement>(".edge-tab")).filter((node) => node.getClientRects().length > 0);
+        const missed: string[] = [];
+        for (const node of tabs) {
+          const box = node.getBoundingClientRect();
+          const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+          // Both tabs of the scores share what is between them, and the window's edge ends the reach.
+          for (const [dx, dy] of [[0, 0], [0, -21], [0, 21], [-21, 0], [21, 0]]) {
+            if (x + dx > 0 && x + dx < innerWidth && y + dy < innerHeight && document.elementFromPoint(x + dx, y + dy)?.closest(".edge-tab") !== node) {
+              missed.push(`${node.className} ${dx} ${dy}`);
+            }
+          }
+        }
+        const taken: string[] = [];
+        for (const node of document.querySelectorAll<HTMLElement>(".bidstrip .opt, .corner-buttons .btn, .round-chip")) {
+          const box = node.getBoundingClientRect();
+          for (const [x, y] of [[box.left + 2, box.top + 2], [box.right - 2, box.top + 2], [box.left + 2, box.bottom - 2], [box.right - 2, box.bottom - 2]]) {
+            if (document.elementFromPoint(x, y)?.closest(".edge-tab")) {
+              taken.push(node.textContent ?? "");
+            }
+          }
+        }
+        return { tabs: tabs.length, missed, taken };
+      });
+      expect(found).toEqual({ tabs: width === 754 ? 2 : 3, missed: [], taken: [] });
+    });
+  }
 });
 
 // The table is laid out once for the chip's width, so the chip has to have it from the first round on.
@@ -269,7 +437,7 @@ test.describe("the round chip, at 844 by 390 under a finger", () => {
   }
 });
 
-// The button at the bottom left is as wide as its words wherever they fit, whatever window it was in before.
+// The button beside the three is as wide as its words wherever they fit, whatever window it was in before.
 test("the Full screen button has its words again once there is room for them", async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 667, height: 300 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 });
   const page = await context.newPage();

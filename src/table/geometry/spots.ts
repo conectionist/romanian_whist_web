@@ -23,6 +23,8 @@ export interface Spot {
   centre: Point;
   // Where a bid said out loud hangs, in the window's units, on the phone's table: the top and the middle of the pill.
   bubble?: Point;
+  // A card held face up over the plate's picture, on the phone's table: how large it is, and how far down the plate its middle.
+  face?: Size & { down: number };
 }
 
 // What a table of this many seats is drawn from.
@@ -30,8 +32,6 @@ export interface Arrangement {
   spots: (Spot | null)[];
   // A played card's height, in table units.
   playedHeight: number;
-  // How large a card held face up over a plate is, in the window's units, on the phone's table.
-  faceSize?: Size;
 }
 
 // How far your card stands below your hand where it is clear of it, in table units.
@@ -93,8 +93,7 @@ export function laidArrangement(layout: Layout, seatCount: number, humanSeat: nu
   return { spots, playedHeight: whole.playedHeight };
 }
 
-// The phone's table: each seat's plate and its played card where the layout put them, and the lead mark on the line from the
-// middle to the card. The phone has no racks.
+// The phone's table: each seat's plate, rack and played card where the layout put them, and the lead mark by the card.
 export function phoneArrangement(layout: PhoneLayout, seatCount: number, humanSeat: number): Arrangement {
   const spots: (Spot | null)[] = [];
   for (let seat = 0; seat < seatCount; seat++) {
@@ -102,7 +101,8 @@ export function phoneArrangement(layout: PhoneLayout, seatCount: number, humanSe
     const plate = layout.plates[step];
     const card = layout.played[step];
     const mark = layout.marks[step];
-    if (plate === undefined || card === undefined || mark === undefined) {
+    const face = layout.faces[step];
+    if (plate === undefined || card === undefined || mark === undefined || face === undefined) {
       spots.push(null);
       continue;
     }
@@ -112,15 +112,16 @@ export function phoneArrangement(layout: PhoneLayout, seatCount: number, humanSe
       panel: { x: plate.x, y: plate.y, w: plate.w, h: plate.h },
       look: plate.kind,
       human: humanSeated(seatCount, humanSeat) && humanSeat === seat,
-      rack: null,
-      played: { x: played.x, y: played.y, rotation: card.rot },
+      rack: layout.racks[step],
+      played: { x: played.x, y: played.y, rotation: 0 },
       leadMark: { x: lead.x, y: lead.y, rotation: mark.rotation },
       centre: toTable(layout, { x: plate.x + plate.w / 2, y: plate.y + plate.h / 2 }),
       bubble: layout.bubbles[step],
+      face: { w: face.w, h: face.h, down: face.y + face.h / 2 - plate.y },
     });
   }
   const first = layout.played[0];
-  return { spots, playedHeight: first === undefined ? 0 : first.h / tableScale(layout), faceSize: layout.face };
+  return { spots, playedHeight: first === undefined ? 0 : first.h / tableScale(layout) };
 }
 
 // The fan the phone draws, and where a card of it is, in the window's own units and in the table's.

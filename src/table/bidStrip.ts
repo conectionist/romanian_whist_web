@@ -2,6 +2,7 @@ import { el, setAttr, setText, stamp } from "../dom/el";
 import { t } from "../i18n/t";
 import { translateGendered, yourGender, type Gendered } from "../i18n/person";
 import type { TableModel } from "../play/model";
+import { rowHasWords, type RowForm } from "./geometry/phone";
 import { centre, fitBox, handTop, stage, trumpTraySize, type Point, type Rect, type Size } from "./space";
 
 // The bid strip, src/table/BidStripItem.cpp: a panel while you bid, which offers every bid from 0 to the
@@ -144,7 +145,7 @@ export class BidStrip {
   private readonly label = el("div", { class: "bid-label", attrs: { "aria-hidden": "true" }, text: t("bidstrip", "Your bid") });
   private readonly row = el("div", { class: "bid-row" });
   private readonly note = el("div", { class: "bid-note" });
-  private placed: Rect | null = null;
+  private placed: (Rect & { form: RowForm }) | null = null;
   private readonly buttons: HTMLButtonElement[] = [];
   private onBid: (bet: number) => void = () => undefined;
   private onFocus: (bet: number) => void = () => undefined;
@@ -215,7 +216,7 @@ export class BidStrip {
 
   // Draws the strip as the phone's row, in the room the layout gives it, or as the desktop's on the felt, as the stylesheet
   // puts it, for none.
-  place(box: Rect | null): void {
+  place(box: (Rect & { form: RowForm }) | null): void {
     this.placed = box;
     const style = this.element.style;
     if (box === null) {
@@ -228,7 +229,8 @@ export class BidStrip {
       return;
     }
     this.setForm(null);
-    setAttr(this.element, "data-row", "");
+    setAttr(this.element, "data-row", box.form);
+    this.showWords();
     // The box is the most room the row takes, nine bids; it is as wide as the bids offered, about the middle of the box.
     style.left = `${box.x + box.w / 2}px`;
     style.top = `${box.y}px`;
@@ -236,6 +238,10 @@ export class BidStrip {
     style.height = `${box.h}px`;
     style.transform = "";
     this.note.hidden = false;
+  }
+
+  private showWords(): void {
+    this.label.hidden = this.placed !== null && this.fields !== null && !rowHasWords(this.placed.form, this.fields.highest + 1);
   }
 
   // The desktop's strip with or without its question. A question that is not drawn is still what names the
@@ -325,6 +331,7 @@ export class BidStrip {
     for (let bet = fields.highest + 1; bet < this.buttons.length; bet++) {
       this.buttons[bet].hidden = true;
     }
+    this.showWords();
     this.paintSelection();
   }
 }

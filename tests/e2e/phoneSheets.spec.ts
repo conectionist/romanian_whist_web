@@ -747,12 +747,13 @@ test.describe("a bigger table", () => {
     await expect(control(page)).toHaveAttribute("aria-expanded", "true");
     await expect(panel(page).locator(".bigger-title")).toHaveText("A bigger table");
     await expect(panel(page)).toContainText("Tap Share, then Add to Home Screen, and open the game from there.");
-    // The panel is inside the window, over the control.
+    // The panel is inside the window, under the control.
     const box = (await panel(page).boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(754);
-    expect(box.y).toBeGreaterThanOrEqual(0);
-    expect(box.y + box.height).toBeLessThanOrEqual((await control(page).boundingBox())!.y);
+    const over = (await control(page).boundingBox())!;
+    expect(box.y).toBeGreaterThanOrEqual(over.y + over.height);
+    expect(box.y + box.height).toBeLessThanOrEqual(247);
 
     // Its X closes it.
     await panel(page).locator(".bigger-close").tap();

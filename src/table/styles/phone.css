@@ -167,10 +167,23 @@
   font-size: 13px;
 }
 
-/* The edge panels: each a panel and its tab, set in the window's units where the layout puts them. */
+/* The others' racks, in the table's units as the played cards are, over the wood and under the plates. */
+.stage > .rack-layer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 10;
+  width: 1536px;
+  height: 1024px;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+
+/* The panels beside your hand, each with its tab over the corner at the window's edge, set in the window's units where the
+   layout puts them. */
 .stage .edge[data-edge] {
-  --tab-w: 24px;
-  --tab-h: 60px;
+  --tab-w: 46px;
+  --tab-h: 20px;
   position: absolute;
   inset: 0;
   z-index: 88;
@@ -185,7 +198,6 @@
   left: var(--panel-x, 0);
   top: var(--panel-y, 0);
   margin: 0;
-  cursor: pointer;
 }
 
 .stage .edge > .edge-tab {
@@ -201,38 +213,20 @@
   stroke-width: 2.4;
 }
 
-/* A touch reaches in from the tab as far as the layout found nothing in the way, and up and down to 44 pixels where it is not
-   that tall. */
+/* A touch on a tab is made up to 44 pixels each way, measured from inside its border: sideways no further than halfway to
+   the tab at the panel's other corner. */
 .stage .edge .edge-tab::after {
   content: "";
   position: absolute;
-  inset: calc(-1 * min(4px, max(0px, (44px / var(--scale, 1) - 60px) / 2))) 0;
+  inset: calc(-1 * max(1px, (44px / var(--scale, 1) - 18px) / 2)) calc(-1 * min(9px, max(1px, (44px / var(--scale, 1) - 44px) / 2)));
 }
 
-.stage .edge[data-edge="left"] .edge-tab::after {
-  left: 0;
-  right: calc(-1 * var(--reach, 0px));
-}
-
-.stage .edge[data-edge="right"] .edge-tab::after {
-  left: calc(-1 * var(--reach, 0px));
-  right: 0;
-}
-
-.stage .edge-tab {
+.stage .edge > .edge-tab {
   border-width: 1px;
+  border-style: solid;
+  border-radius: 6px;
   background: linear-gradient(180deg, var(--panel-top), var(--panel-bottom));
   box-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
-}
-
-.stage .edge[data-edge="left"] > .edge-tab {
-  border-left-width: 0;
-  border-radius: 0 7px 7px 0;
-}
-
-.stage .edge[data-edge="right"] > .edge-tab {
-  border-right-width: 0;
-  border-radius: 7px 0 0 7px;
 }
 
 /* The trick's details, as wide as the widest the players' names make them. */
@@ -260,7 +254,19 @@
   padding-top: 4px;
 }
 
-/* The scores, with the names whole. */
+.stage .trickpanel.brief .tp-prompt {
+  display: none;
+}
+
+/* The scores, with the names whole. They lie over the bids and your hand when the player asks for every column there. */
+.stage .score.no-run .score-grid {
+  grid-template-columns: minmax(0, auto) auto auto auto;
+}
+
+.stage .score.no-run .run-column {
+  display: none;
+}
+
 .stage .score {
   width: max-content;
   max-width: none;
@@ -286,6 +292,20 @@
 
 .stage .score-grid .cell.player {
   padding-left: 0;
+}
+
+/* With the fewest columns the panel is as narrow as reads, so that longer names leave it the room to be open, but never
+   narrower than its two tabs side by side, each with the most a touch on it reaches past it. */
+.stage .score.folded {
+  min-width: 110px;
+  padding-left: 8px;
+  padding-right: 8px;
+}
+
+.stage .score.folded .score-grid .number,
+.stage .score.folded .score-grid .sizer:not(.player),
+.stage .score.folded .score-grid .th:not(.player) {
+  padding-left: 9px;
 }
 
 /* The line above your hand, which says what to do. */
@@ -343,10 +363,10 @@
   line-height: 16px;
 }
 
-/* A card held face up over the picture, in a round with cards on the forehead: the name stands clear of it, and the
-   picture is under the card. */
+/* A card held face up over the picture, in a round with cards on the forehead: the picture is under the card, whose middle
+   is 18 across the plate, and the name starts 4 past the card's edge. */
 .seat.plate.holding .portrait {
-  margin-right: 6px;
+  margin-right: calc(18px + var(--held-w, 46px) / 2 + 4px - 35px);
 }
 
 .seat .held-face .face {
@@ -564,6 +584,15 @@
   font-size: 22px;
 }
 
+/* Nine bids beside which there is room for the scores on the narrowest windows. */
+.stage .bidstrip[data-row="close"] .opt {
+  width: 36px;
+}
+
+.stage .bid-label[hidden] {
+  display: none;
+}
+
 .stage .opt::after {
   content: "";
   position: absolute;
@@ -582,39 +611,32 @@
   line-height: 18px;
 }
 
-/* The trump: the card alone, with the sash across its corner, or the words where there is none. */
-.stage .trump-tray.bare {
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
-}
-
-.stage .trump-tray.bare .tray-floor {
-  display: none;
-}
-
-.stage .trump-tray.bare .tray-sash {
-  border-radius: 3px;
-}
-
-.stage .trump-tray.bare .card .face {
-  border-radius: 3px;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
-}
-
-.stage .trump-tray.bare.empty .tray-sash {
-  display: none;
-}
-
-.stage .trump-tray.bare .tray-words {
+/* The trump's tray, the desktop's made smaller: the words and the sash are larger in it, to be read. */
+.stage .trump-tray.small .tray-words {
   top: 50%;
   translate: -50% -50%;
-  font-size: 10px;
-  line-height: 1.25;
-  letter-spacing: 0.8px;
+  font-size: 35px;
+  line-height: 1.15;
+  letter-spacing: 2px;
 }
 
-/* The control at the bottom left, where the table is drawn smaller than it was designed: a gold pill, or its icon alone. */
+.stage .trump-tray.small .sash-band {
+  left: calc(100% - 47px);
+  top: calc(100% - 47px);
+  height: 38px;
+}
+
+.stage .trump-tray.small .sash-word {
+  margin-right: -1px;
+  font-size: 25px;
+  letter-spacing: 1px;
+}
+
+.stage .trump-tray.small.empty .tray-sash {
+  display: none;
+}
+
+/* The control beside the buttons, where the table is drawn smaller than it was designed: a gold pill, or its icon alone. */
 .stage .phone-control {
   z-index: 96;
   display: flex;
@@ -755,15 +777,18 @@
   margin-top: 14px;
 }
 
-/* The notices keep clear of the buttons at the left and the chip at the right, which are drawn at the scale. */
+/* The notices keep clear of the buttons and the control at the left and the chip at the right, which are drawn at the
+   scale. */
 .window[data-layout="phone"] .notices {
-  max-width: calc(100% - 2 * 194px * var(--scale, 1));
+  max-width: calc(100% - 2 * var(--corner, 194px) * var(--scale, 1));
 }
 
 /* The restart banner is two small lines here, and what shares the top with it stands below it, by the room the web app
-   measured, in the units of the phone's window, which the scale draws smaller. */
+   measured, in the units of the phone's window, which the scale draws smaller. With one line it is as high as keeps the X far
+   enough from the window's edge for a finger. */
 .window[data-layout="phone"] .notice[data-kind="restart"] {
   margin: -6px -4px 0;
+  min-height: 28px;
   padding: 2px 18px 2px 10px;
   font-size: 13px;
   line-height: 18px;

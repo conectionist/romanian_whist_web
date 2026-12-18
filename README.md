@@ -362,12 +362,15 @@ the fonts are not asked for again.
 - **Small windows.** A window that is not upright and is less than 950 wide or less than 600 high gets the
   phone's table, by a finger or a mouse, unless a mouse has it laid out (see "Laid out tables", below).
   It is drawn for 640 by 360 or more and scaled whole, down to 0.6 of that,
-  with a flat name plate for each player, the bids in one row over your hand, three icon buttons at the top
-  left in place of the menu bar, a round chip at the top right that opens the scores, and the trick's
-  details and the scores in panels at the sides, each with a tab at the window's edge. A panel is open where
-  it covers nothing, and the choice made with its tab or the chip is kept. Where the table is drawn
-  smaller than designed, a control at the bottom left offers Full screen, or, on a touch screen whose browser
-  has none, "Bigger table", which says how to add the web app to the home screen. A window of 950 by 600 or
+  with a flat name plate and a rack for each other player, the trump's tray in the middle, the bids in one row
+  over your hand, three icon buttons at the top left in place of the menu bar and a round chip at the top right
+  that opens the scores. The trick's details and the scores are in panels at the foot, at each side of your hand,
+  as much of them as covers nothing. The scores give up the run first, then the points, and then the whole panel,
+  and the trick's details their last line and then the whole panel. A tab with a double arrow over each panel
+  shows and hides it, and the choice is kept. A second tab, with a single arrow, is over the scores where a column
+  is left out: it shows them all, over whatever is beside them, until it is pressed again. Where the table is
+  drawn smaller than designed, a control beside the three buttons offers Full screen, or, on a touch screen whose
+  browser has none, "Bigger table", which says how to add the web app to the home screen. A window of 950 by 600 or
   more that is not upright has the compact table where it fits, and the phone's where it does not. Below
   0.6 of 640 by 360 the web app asks for more room. A phone held upright is told to turn it by a hint over
   the table, which stays while its bids are up. The menu bar's shortcuts, Alt and N, S, R and X, and Esc

@@ -4,7 +4,7 @@ import { t } from "../i18n/t";
 import { controlFor, enterFullscreen, fullscreenFacts, type PhoneControlKind } from "./fullscreen";
 import type { Rect } from "./space";
 
-// The control at the phone table's bottom left, where the table is drawn smaller than it was designed: Full screen, or,
+// The control beside the phone table's buttons, where the table is drawn smaller than it was designed: Full screen, or,
 // on a touch screen whose browser has none, Bigger table, which opens a small panel on how to add the web app to the home
 // screen. While the panel is open a touch anywhere else only closes it.
 
@@ -101,8 +101,8 @@ export class PhoneControl {
     return width > 0 ? width : null;
   }
 
-  // Puts the button in its box, with its words or as its icon alone, and the panel just above it.
-  place(box: Rect | null, windowHeight: number): void {
+  // Puts the button in its box, with its words or as its icon alone, and the panel just under it.
+  place(box: Rect | null): void {
     if (box === null) {
       return;
     }
@@ -113,7 +113,7 @@ export class PhoneControl {
     style.height = `${box.h}px`;
     this.button.classList.toggle("icon-only", box.w < ICON_ONLY);
     this.panel.style.left = `${box.x}px`;
-    this.panel.style.bottom = `${windowHeight - box.y + 4}px`;
+    this.panel.style.top = `${box.y + box.h + 4}px`;
   }
 
   private pressed(): void {

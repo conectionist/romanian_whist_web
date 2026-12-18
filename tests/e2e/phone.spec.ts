@@ -153,7 +153,7 @@ async function boxes(page: Page): Promise<Record<"plates" | "mine" | "controls" 
       cards: of(".stage .hcard:not([hidden]) .face", "card"),
       strip: of(".stage .bidstrip:not([hidden])", "strip"),
       panels: of(".stage .edge > .panel:not([hidden])", "panel"),
-      tabs: of(".stage .edge-tab", "tab"),
+      tabs: of(".stage .edge-tab:not([hidden])", "tab"),
     };
   });
 }
@@ -171,7 +171,7 @@ for (const [width, height] of WINDOWS) {
         const all = await boxes(page);
         expect(all.plates).toHaveLength(players - 1);
         expect(all.mine).toHaveLength(1);
-        // Three corner buttons and the chip, and the control at the foot on the left where the table is drawn small.
+        // Three corner buttons and the chip, and the control beside the buttons where the table is drawn small.
         expect(all.controls.length).toBe(scale < 1 ? 5 : 4);
 
         // Neighbours keep 4 apart in the window's own units.
@@ -180,18 +180,19 @@ for (const [width, height] of WINDOWS) {
             expect(gap(one, other), `${one.name} and ${other.name}`).toBeGreaterThanOrEqual(4 * scale - 0.6);
           }
         }
-        // The plates, and yours, keep clear of the controls, the open panels and the strip, and stand in the window.
+        // The plates, and yours, keep clear of the controls, the open panels, their tabs and the strip, and stand in the window.
         for (const plate of [...all.plates, ...all.mine]) {
-          for (const other of [...all.controls, ...all.panels, ...all.strip]) {
+          for (const other of [...all.controls, ...all.panels, ...all.tabs, ...all.strip]) {
             expect(gap(plate, other), `${plate.name} and ${other.name}`).toBeGreaterThanOrEqual(-0.6);
           }
           expect(plate.x, `${plate.name} left`).toBeGreaterThanOrEqual(-0.6);
           expect(plate.x + plate.w, `${plate.name} right`).toBeLessThanOrEqual(width + 0.6);
           expect(plate.y, `${plate.name} top`).toBeGreaterThanOrEqual(-0.6);
         }
-        // The hand keeps clear of the other plates and the controls. Your own plate is over its foot, by design.
-        for (const card of all.cards) {
-          for (const other of [...all.plates, ...all.controls]) {
+        // The hand and the strip keep clear of the other plates, the controls, the panels and their tabs. Your own plate is over
+        // the hand's foot, by design.
+        for (const card of [...all.cards, ...all.strip]) {
+          for (const other of [...all.plates, ...all.controls, ...all.panels, ...all.tabs]) {
             expect(gap(card, other), `${card.name} and ${other.name}`).toBeGreaterThanOrEqual(-0.6);
           }
         }
@@ -216,8 +217,8 @@ for (const [width, height] of WINDOWS) {
 }
 
 // The three buttons are 40 by 40 in the corner at the top left, 6 from the edges and 5 apart, the chip is at the top
-// right, the tabs of the panels are 24 by 60 at the window's sides, and the control is at the foot on the left only where
-// the table is drawn below its design size.
+// right, the tabs of the panels are 46 by 20 over their corners at the window's sides, and the control is beside the buttons
+// only where the table is drawn below its design size.
 test.describe("the corners of the phone's table", () => {
   for (const [width, height, shrunk] of [
     [754, 247, true],
@@ -247,13 +248,19 @@ test.describe("the corners of the phone's table", () => {
         expect(chip.x + chip.width).toBeCloseTo(width - 6 * scale, 0);
         expect(chip.y).toBeCloseTo(6 * scale, 0);
         for (const edge of ["left", "right"] as const) {
-          const tab = await box(`.stage .edge[data-edge="${edge}"] .edge-tab`);
-          expect(tab.width).toBeCloseTo(24 * scale, 0);
-          expect(tab.height).toBeCloseTo(60 * scale, 0);
-          if (edge === "left") {
-            expect(tab.x).toBeLessThanOrEqual(24 * scale);
-          } else {
-            expect(tab.x + tab.width).toBeGreaterThanOrEqual(width - 24 * scale);
+          const tab = await box(`.stage .edge[data-edge="${edge}"] .edge-tab:not(.columns-tab)`);
+          expect(tab.width).toBeCloseTo(46 * scale, 0);
+          expect(tab.height).toBeCloseTo(20 * scale, 0);
+          expect(edge === "left" ? tab.x : width - tab.x - tab.width).toBeCloseTo(6 * scale, 0);
+          // At the foot beside the hand, over the panel where that is open.
+          const panel = page.locator(`.stage .edge[data-edge="${edge}"] > .panel`);
+          expect(tab.y, edge).toBeGreaterThan(height / 2);
+          if (await panel.isVisible()) {
+            const under = (await panel.boundingBox())!;
+            expect(under.y - tab.y - tab.height, edge).toBeCloseTo(1 * scale, 0);
+            // The trick's details are as high as they have lines, under a tab that stays where the most of them put it.
+            expect(under.y + under.height, edge).toBeLessThan(height);
+            expect(under.y + under.height, edge).toBeGreaterThan(height - (edge === "left" ? 30 : 8) * scale);
           }
         }
         const control = page.locator(".stage .phone-control");
@@ -261,8 +268,8 @@ test.describe("the corners of the phone's table", () => {
           await expect(control).toBeVisible();
           await expect(control).toHaveAttribute("data-control", "fullscreen");
           const at = (await control.boundingBox())!;
-          expect(at.x).toBeLessThan(width / 2);
-          expect(at.y + at.height).toBeGreaterThan(height - 60 * scale);
+          expect(at.x - last.x - last.width).toBeCloseTo(5 * scale, 0);
+          expect(at.y).toBeCloseTo(6 * scale, 0);
         } else {
           await expect(control).toBeHidden();
         }
@@ -276,15 +283,15 @@ test.describe("the names of the phone's controls", () => {
   test.use({ viewport: { width: 832, height: 384 }, ...touch });
 
   for (const [language, names] of [
-    ["en", { chip: /^Round \d+ of \d+.*\. Scores$/, tabs: ["Trick details", "Scores"], trump: /^Trump: / }],
-    ["ro", { chip: /^Runda \d+ din \d+.*\. Punctaje$/, tabs: ["Detaliile mâinii", "Punctaje"], trump: /^Atu: / }],
+    ["en", { chip: /^Round \d+ of \d+.*\. Scores$/, tabs: ["Trick details", "Scores", "All columns"], trump: /^Trump: / }],
+    ["ro", { chip: /^Runda \d+ din \d+.*\. Punctaje$/, tabs: ["Detaliile mâinii", "Punctaje", "Toate coloanele"], trump: /^Atu: / }],
   ] as const) {
     test(`in ${language} each says what it opens, or what it is`, async ({ page }) => {
       await page.goto(`/?solo=3&seed=7&speed=4&lang=${language}`);
       await stripUp(page);
       await expect(page.getByRole("button", { name: names.chip })).toHaveCount(1);
       await expect(page.getByRole("button", { name: names.chip })).toHaveAttribute("aria-controls", "edge-scores");
-      await expect(page.locator(".stage .edge-tab")).toHaveCount(2);
+      await expect(page.locator(".stage .edge-tab:not([hidden])")).toHaveCount(3);
       for (const name of names.tabs) {
         await expect(page.locator(`.stage .edge-tab[aria-label="${name}"]`), name).toHaveCount(1);
       }
@@ -332,7 +339,7 @@ test.describe("the edge panels' choice", () => {
   test("is kept through a game's end, a turn of the window and a reload of the web app", async ({ page }) => {
     await page.goto("/?solo=3&seed=7&speed=4");
     await stripUp(page);
-    const tab = (edge: "left" | "right") => page.locator(`.stage .edge[data-edge="${edge}"] .edge-tab`);
+    const tab = (edge: "left" | "right") => page.locator(`.stage .edge[data-edge="${edge}"] .edge-tab:not(.columns-tab)`);
     const panel = (edge: "left" | "right") => page.locator(`.stage .edge[data-edge="${edge}"] > .panel`);
     // Both panels open on their own at this size, and the chip's tap and the tab's both put the scores away and back.
     await expect(panel("left")).toBeVisible();

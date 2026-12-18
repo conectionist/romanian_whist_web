@@ -255,11 +255,33 @@ for (const [width, height] of [
 test.describe("the phone's table", () => {
   test.use({ viewport: { width: 832, height: 384 }, hasTouch: true, isMobile: true });
 
-  test("has its trump as a bare card with a sash and no tray's floor", async ({ page }) => {
-    await open(page, "table-trick-4", "en");
-    await expect(page.locator(".window")).toHaveAttribute("data-layout", "phone");
-    await expect(page.locator(".trump-tray.bare")).toBeVisible();
-    await expect(page.locator(".trump-tray.bare .tray-floor")).toBeHidden();
-    await expect(page.locator(".trump-tray.bare .tray-sash")).toBeVisible();
-  });
+  for (const language of ["en", "ro"]) {
+    test(`has the trump in a tray of its own, with the sash, and the tray says when there is none, in ${language}`, async ({ page }) => {
+      await open(page, "table-trick-4", language);
+      await expect(page.locator(".window")).toHaveAttribute("data-layout", "phone");
+      const tray = page.locator(".trump-tray.small");
+      await expect(tray).toBeVisible();
+      await expect(tray.locator(".tray-sash")).toBeVisible();
+      await expect(tray.locator(".card")).toBeVisible();
+      await expect(tray.locator(".tray-words")).toBeHidden();
+
+      await open(page, "table-bidding-8", language);
+      await expect(tray).toBeVisible();
+      await expect(tray.locator(".tray-sash")).toBeHidden();
+      await expect(tray.locator(".tray-words")).toHaveText(language === "en" ? "No trump" : "Fără atu");
+      // The words are whole inside the tray's floor, at a size to read.
+      const found = await page.evaluate(() => {
+        const floor = document.querySelector(".tray-floor")!.getBoundingClientRect();
+        const words = document.querySelector<HTMLElement>(".tray-words")!;
+        const range = document.createRange();
+        range.selectNodeContents(words);
+        const text = Array.from(range.getClientRects());
+        const scale = words.getBoundingClientRect().width / words.offsetWidth;
+        return { inside: text.every((line) => line.left >= floor.left && line.right <= floor.right && line.top >= floor.top && line.bottom <= floor.bottom), lines: text.length, size: parseFloat(getComputedStyle(words).fontSize) * scale };
+      });
+      expect(found.inside).toBe(true);
+      expect(found.lines).toBeGreaterThan(0);
+      expect(found.size).toBeGreaterThanOrEqual(9);
+    });
+  }
 });

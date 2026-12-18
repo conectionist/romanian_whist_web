@@ -1,4 +1,5 @@
 import { el, setAttr, setText, stamp } from "../dom/el";
+import { icon } from "../dom/icons";
 import { renderRuns, renderSuited, textOf, type Line } from "../dom/runs";
 import { t } from "../i18n/t";
 import type { TableModel } from "../play/model";
@@ -116,6 +117,39 @@ export class PhoneChip {
     const style = this.element.style;
     style.left = `${box.x}px`;
     style.top = `${box.y}px`;
+  }
+}
+
+// The tab of the scores' columns there is no room for: it shows them over whatever is beside the panel, and puts them away.
+export class ColumnsTab {
+  readonly element: HTMLButtonElement;
+  private shown = false;
+
+  constructor(private readonly onChange: () => void) {
+    this.element = el("button", { class: "edge-tab columns-tab", attrs: { type: "button", "aria-label": t("scoreboard", "All columns"), "aria-controls": "edge-scores" } }, icon("chevron"));
+    this.element.hidden = true;
+    // As the panel's own tab does, a press with the mouse leaves the keyboard where it was.
+    this.element.addEventListener("mousedown", (event) => event.preventDefault());
+    this.element.addEventListener("click", () => {
+      this.shown = !this.shown;
+      this.onChange();
+    });
+  }
+
+  // Whether the player has asked for every column.
+  get showsAll(): boolean {
+    return this.shown;
+  }
+
+  // Stands the tab in its box, or takes it away where every column shows anyway or the panel is shut.
+  place(box: Rect | null): void {
+    this.element.hidden = box === null;
+    setAttr(this.element, "aria-expanded", String(this.shown));
+    this.element.dataset.points = this.shown ? "right" : "left";
+    if (box !== null) {
+      this.element.style.left = `${box.x}px`;
+      this.element.style.top = `${box.y}px`;
+    }
   }
 }
 

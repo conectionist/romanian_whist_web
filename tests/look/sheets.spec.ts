@@ -309,7 +309,9 @@ for (const [width, height] of [...SIZES, [940, 599]] as const) {
           // the 8 that its X takes past the notices.
           const room = await page.evaluate(() => {
             const scale = parseFloat(getComputedStyle(document.querySelector(".window")!).getPropertyValue("--scale"));
-            return { allowed: window.innerWidth - 2 * 190 * scale, width: document.querySelector('.notice[data-kind="restart"]')!.getBoundingClientRect().width };
+            // As wide as the wider of the two corners says, and where no table is drawn as wide as the widest there can be.
+            const corner = parseFloat(getComputedStyle(document.querySelector(".window")!).getPropertyValue("--corner")) || 194;
+            return { allowed: window.innerWidth - 2 * corner * scale, width: document.querySelector('.notice[data-kind="restart"]')!.getBoundingClientRect().width };
           });
           expect(room.width, "the banner's width").toBeLessThanOrEqual(room.allowed + 8 + 1);
           // Nor does a sheet start under it: its title and its bar are what the banner would hide.

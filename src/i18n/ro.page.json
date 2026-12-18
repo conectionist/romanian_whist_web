@@ -804,6 +804,17 @@
       "translation": "Ieși de pe tot ecranul"
     },
     {
+      "context": "trumptray",
+      "source": "No trump",
+      "comment": "In the phone's trump tray when there is no trump.",
+      "translation": "Fără atu"
+    },
+    {
+      "context": "scoreboard",
+      "source": "All columns",
+      "translation": "Toate coloanele"
+    },
+    {
       "context": "fullscreen",
       "source": "Bigger table",
       "translation": "Masă mai mare"

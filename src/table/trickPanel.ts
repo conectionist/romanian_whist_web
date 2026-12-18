@@ -212,6 +212,11 @@ export class TrickPanel {
     this.show(fieldsFor(model));
   }
 
+  // Leaves out the last line, which says whose turn it is or what to do.
+  setBrief(brief: boolean): void {
+    this.element.classList.toggle("brief", brief);
+  }
+
   // The panel as large as it gets in a game, in its own units: a title, two rows and a prompt. It is drawn in
   // `parent` unseen and taken away again.
   static largest(parent: HTMLElement): Size {
@@ -227,14 +232,16 @@ export class TrickPanel {
 
   // The panel as large as it gets in a game with these players, in its own units: the widest of everything it can say of
   // each of them, in the language it is in, and the tallest of its lines. It is drawn in `parent` unseen and taken away.
-  static widest(parent: HTMLElement, seats: readonly { name: string; gender: Gender }[]): Size {
+  static widest(parent: HTMLElement, seats: readonly { name: string; gender: Gender }[], brief = false): Size {
     const probe = new TrickPanel();
+    probe.setBrief(brief);
     probe.element.style.visibility = "hidden";
     parent.append(probe.element);
     const size = { w: 0, h: 0 };
     for (const fields of widestFields(seats)) {
       probe.show(fields);
-      size.w = Math.max(size.w, probe.element.offsetWidth);
+      // The width is told in whole pixels, and a fraction too few would cut a name.
+      size.w = Math.max(size.w, probe.element.offsetWidth + 1);
       size.h = Math.max(size.h, probe.element.offsetHeight);
     }
     probe.element.remove();

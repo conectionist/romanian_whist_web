@@ -76,7 +76,7 @@ function layoutFor(w: number, h: number, players: number, watched = false, measu
   return layout;
 }
 
-// Every window the phone's table is drawn in, on a grid, with the windows the brief names.
+// Every window the phone's table is drawn in, on a grid, with the windows above.
 const GRID: (readonly [number, number])[] = [...SIDEWAYS];
 for (let w = 640; w <= 949; w += 31) {
   for (let h = 360; h <= 599; h += 40) {
@@ -269,28 +269,26 @@ describe("the phone's table", () => {
     }
   });
 
-  it("puts the bid row over the hand, clear of the plates, the buttons, the control, and the panels and their tabs", () => {
-    for (const players of PLAYERS) {
-      for (const wide of [false, true]) {
-        for (const [w, h] of GRID) {
-          const layout = layoutFor(w, h, players, false, measuresOf(players, wide, 100));
-          const row = layout.row!;
-          const where = `${players} players${wide ? ", wide" : ""}, ${w} by ${h}`;
-          expect([row.w, row.h], where).toEqual([ROW_WIDTH[row.form], ROW_HEIGHT]);
-          expect(inside(row, layout.w, layout.h), `${where}: row inside`).toBe(true);
-          expect(row.y + row.h, where).toBeLessThanOrEqual(layout.hand!.top - 2 + 1e-6);
-          for (const { name, box } of [...boxes(layout), ...panelBoxes(layout)]) {
-            // Your plate lies over your hand, and the prompt stands where the row does while the other is not shown.
-            if (name === "row" || name === "plate 0" || name === "prompt") {
-              continue;
-            }
-            expect(overlaps(row, box), `${where}: row and ${name}`).toBe(false);
+  it.each(PLAYERS)("puts the bid row over the hand, clear of the plates, the buttons, the control, and the panels and their tabs, with %i players", (players) => {
+    for (const wide of [false, true]) {
+      for (const [w, h] of GRID) {
+        const layout = layoutFor(w, h, players, false, measuresOf(players, wide, 100));
+        const row = layout.row!;
+        const where = `${players} players${wide ? ", wide" : ""}, ${w} by ${h}`;
+        expect([row.w, row.h], where).toEqual([ROW_WIDTH[row.form], ROW_HEIGHT]);
+        expect(inside(row, layout.w, layout.h), `${where}: row inside`).toBe(true);
+        expect(row.y + row.h, where).toBeLessThanOrEqual(layout.hand!.top - 2 + 1e-6);
+        for (const { name, box } of [...boxes(layout), ...panelBoxes(layout)]) {
+          // Your plate lies over your hand, and the prompt stands where the row does while the other is not shown.
+          if (name === "row" || name === "plate 0" || name === "prompt") {
+            continue;
           }
-          const prompt = layout.prompt!;
-          expect(prompt.w).toBeLessThanOrEqual(PROMPT.w);
-          // The prompt stands just above the hand, over the card that is lifted, in the room the row has while bidding.
-          expect(prompt.y + prompt.h, where).toBeLessThanOrEqual(layout.hand!.top - layout.hand!.liftSel + 1e-6);
+          expect(overlaps(row, box), `${where}: row and ${name}`).toBe(false);
         }
+        const prompt = layout.prompt!;
+        expect(prompt.w).toBeLessThanOrEqual(PROMPT.w);
+        // The prompt stands just above the hand, over the card that is lifted, in the room the row has while bidding.
+        expect(prompt.y + prompt.h, where).toBeLessThanOrEqual(layout.hand!.top - layout.hand!.liftSel + 1e-6);
       }
     }
   });
@@ -548,28 +546,26 @@ describe("the panels", () => {
     }
   });
 
-  it("stand at the window's foot in its two corners, each with its tab over the corner, which does not move as it opens", () => {
+  it.each(PLAYERS)("stand at the window's foot in its two corners, each with its tab over the corner, which does not move as it opens, with %i players", (players) => {
     for (const watched of [false, true]) {
       for (const wide of [false, true]) {
-        for (const players of PLAYERS) {
-          for (const [w, h] of GRID) {
-            const measures = measuresOf(players, wide);
-            const layout = layoutFor(w, h, players, watched, measures);
-            const where = `${players} players${wide ? ", wide" : ""}${watched ? ", watched" : ""}, ${w} by ${h}`;
-            const { trick, scores } = layout.panels;
-            expect([trick.box.w, trick.box.h], where).toEqual([measures.trick[trick.form].w, measures.trick[trick.form].h]);
-            expect([scores.box.w, scores.box.h], where).toEqual([measures.scores[scores.form].w, measures.scores[scores.form].h]);
-            expect(trick.box.x, where).toBe(EDGE);
-            expect(scores.box.x + scores.box.w, where).toBeCloseTo(layout.w - EDGE, 6);
-            for (const { box, tab } of [trick, scores]) {
-              expect(box.y + box.h, where).toBeCloseTo(layout.h - PANEL_FOOT, 6);
-              expect([tab.w, tab.h], where).toEqual([TAB.w, TAB.h]);
-              expect(tab.y + tab.h, where).toBeLessThanOrEqual(box.y);
-              expect(box.y - tab.y - tab.h, where).toBeLessThanOrEqual(2);
-            }
-            expect(trick.tab.x, where).toBe(EDGE);
-            expect(scores.tab.x + TAB.w, where).toBeCloseTo(layout.w - EDGE, 6);
+        for (const [w, h] of GRID) {
+          const measures = measuresOf(players, wide);
+          const layout = layoutFor(w, h, players, watched, measures);
+          const where = `${players} players${wide ? ", wide" : ""}${watched ? ", watched" : ""}, ${w} by ${h}`;
+          const { trick, scores } = layout.panels;
+          expect([trick.box.w, trick.box.h], where).toEqual([measures.trick[trick.form].w, measures.trick[trick.form].h]);
+          expect([scores.box.w, scores.box.h], where).toEqual([measures.scores[scores.form].w, measures.scores[scores.form].h]);
+          expect(trick.box.x, where).toBe(EDGE);
+          expect(scores.box.x + scores.box.w, where).toBeCloseTo(layout.w - EDGE, 6);
+          for (const { box, tab } of [trick, scores]) {
+            expect(box.y + box.h, where).toBeCloseTo(layout.h - PANEL_FOOT, 6);
+            expect([tab.w, tab.h], where).toEqual([TAB.w, TAB.h]);
+            expect(tab.y + tab.h, where).toBeLessThanOrEqual(box.y);
+            expect(box.y - tab.y - tab.h, where).toBeLessThanOrEqual(2);
           }
+          expect(trick.tab.x, where).toBe(EDGE);
+          expect(scores.tab.x + TAB.w, where).toBeCloseTo(layout.w - EDGE, 6);
         }
       }
     }

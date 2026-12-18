@@ -455,6 +455,127 @@ test("the Full screen button has its words again once there is room for them", a
   await context.close();
 });
 
+// The controls at the window's top, and the X of the panel on how to get a bigger table, where the table is drawn small.
+test.describe("the phone's controls under a finger", () => {
+  test.use({ hasTouch: true, isMobile: true });
+
+  for (const [width, height, shot] of [
+    [667, 375, "table-bidding-8"],
+    [600, 340, "table-6-players"],
+    [568, 320, "table-4-players"],
+    [754, 247, "table-bidding-8"],
+    [754, 247, "table-6-players"],
+  ] as const) {
+    test(`take a touch 44 pixels high at ${width} by ${height} in ${shot}, and take none from each other`, async ({ page }) => {
+      await page.addInitScript(() => Object.defineProperty(Document.prototype, "fullscreenEnabled", { get: () => false }));
+      await page.setViewportSize({ width, height });
+      await page.goto(`/look.html?shot=${shot}`);
+      await page.waitForSelector(READY);
+      // How far a touch on a control reaches each way from its middle, and whether its whole drawing takes it.
+      const reach = (selector: string) =>
+        page.locator(selector).evaluateAll((nodes) =>
+          nodes
+            .filter((node) => node.getClientRects().length > 0)
+            .map((node) => {
+              const box = node.getBoundingClientRect();
+              const hit = (x: number, y: number) => document.elementFromPoint(x, y)?.closest("button") === node;
+              const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+              const run = (dx: number, dy: number) => {
+                let far = 0;
+                while (hit(x + dx * (far + 0.5), y + dy * (far + 0.5))) {
+                  far += 0.5;
+                }
+                return far;
+              };
+              const whole = [box.left + 3, box.right - 3].every((at) => [box.top + 3, box.bottom - 3].every((down) => hit(at, down)));
+              return { name: node.className, high: run(0, -1) + run(0, 1), wide: run(-1, 0) + run(1, 0), whole };
+            }),
+        );
+      const controls = await reach(".corner-buttons .btn, .round-chip, .phone-control");
+      expect(controls.length).toBe(height >= 360 ? 4 : 5);
+      for (const control of controls) {
+        expect(control.high, control.name).toBeGreaterThanOrEqual(43);
+        expect(control.whole, control.name).toBe(true);
+        // Three buttons side by side share the room they have.
+        expect(control.wide, control.name).toBeGreaterThanOrEqual(control.name.includes("btn") ? 30 : 43);
+      }
+      if (height < 360) {
+        await page.locator(".phone-control").tap();
+        const [close] = await reach(".bigger-close");
+        expect(close.high).toBeGreaterThanOrEqual(43);
+        expect(close.wide).toBeGreaterThanOrEqual(43);
+      }
+    });
+  }
+});
+
+// One press of the mouse plays a card, so the card it would play has to show.
+test("a card that can be played is marked under a mouse, and the rest of your hand stays as it is", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 1 });
+  const page = await context.newPage();
+  await page.goto("/look.html?shot=table-6-players");
+  await page.waitForSelector(READY);
+  const looks = () =>
+    page.locator(".hand .hcard").evaluateAll((nodes) =>
+      nodes.map((node) => {
+        const { transform, boxShadow } = getComputedStyle(node.querySelector(".face")!);
+        return `${transform} ${boxShadow}`;
+      }),
+    );
+  const rest = await looks();
+  const at = await page.locator(".hand .hcard").evaluateAll((nodes) => nodes.findIndex((node) => node.classList.contains("playable")));
+  await page.locator(".hand .hcard").nth(at).hover();
+  const under = await looks();
+  expect(under[at]).not.toBe(rest[at]);
+  expect(under.filter((_, card) => card !== at)).toEqual(rest.filter((_, card) => card !== at));
+  await page.mouse.move(5, 200);
+  expect(await looks()).toEqual(rest);
+  await context.close();
+});
+
+// The faces can arrive after the table was drawn, and what a panel measures in them can change which table it is.
+test("the faces' arrival that changes the table draws all of the new one", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 1100, height: 620 }, deviceScaleFactor: 1 });
+  const page = await context.newPage();
+  let arrive: () => void = () => undefined;
+  const arrived = new Promise<void>((resolve) => (arrive = resolve));
+  await page.route("**/*.woff2", async (route) => {
+    await arrived;
+    await route.continue();
+  });
+  await page.goto("/look.html?shot=table-6-players", { waitUntil: "commit" });
+  await page.waitForSelector("body[data-stamps]");
+  const { state } = JSON.parse(readFileSync(join(ROOT, "tests/look/fixtures/table-trick-6.json"), "utf8"));
+  // Another name has the table measured again.
+  state.snapshot.seats[1].name = "Costel";
+  state.table.seats[1].name = "Costel";
+  const draw = () =>
+    page.evaluate(
+      (text) => (window as unknown as { look: { apply(text: string, animate: boolean): Promise<void> } }).look.apply(text, false),
+      JSON.stringify({ type: "sync", seq: 0, ...state }),
+    );
+  const drawn = () =>
+    page.evaluate(() => ({
+      layout: document.querySelector<HTMLElement>(".window")!.dataset.layout,
+      pieces: Array.from(document.querySelectorAll(".hand .hcard, .trick .card, .seat, .trump-tray"), (node) => {
+        const { x, y, width, height } = node.getBoundingClientRect();
+        return [x, y, width, height].map(Math.round).join(" ");
+      }),
+    }));
+  // Nothing in the game is large enough for it, so the round panel asks for more than the compact table has until they arrive.
+  const wider = await page.addStyleTag({ content: ".roundpanel { min-width: 1400px; }" });
+  await draw();
+  expect((await drawn()).layout).toBe("phone");
+  await wider.evaluate((node) => (node as HTMLStyleElement).remove());
+  arrive();
+  await page.waitForSelector(READY);
+  const after = await drawn();
+  expect(after.layout).toBe("desktop");
+  await draw();
+  expect(await drawn()).toEqual(after);
+  await context.close();
+});
+
 // What a panel needs may change the table in the middle of a draw, and each table has its own corner and no other's.
 test("a draw that changes the table leaves the corner of the table it draws", async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 1100, height: 620 }, deviceScaleFactor: 1 });

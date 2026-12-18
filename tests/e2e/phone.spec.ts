@@ -323,11 +323,14 @@ test.describe("the controls under a finger, on the phone's table", () => {
           expect(each.w).toBeCloseTo(40 * scale, 1);
           expect(each.h).toBeCloseTo(40 * scale, 1);
         }
-        // A touch up to 3 units outside a bid still lands on it: its reach is more than its drawing.
+        // A touch up to 3 units outside a bid still lands on it: its reach is more than its drawing. No bid takes one at first.
+        await expect(page.locator(".bidstrip")).toHaveCSS("pointer-events", "auto");
         const lands = (x: number, y: number) =>
           page.evaluate(([px, py]) => document.elementFromPoint(px, py)?.closest(".opt, [data-button]") !== null, [x, y]);
         expect(await lands(sizes.bid.x - 2 * scale, sizes.bid.y + sizes.bid.h / 2)).toBe(true);
         expect(await lands(sizes.bid.x + sizes.bid.w / 2, sizes.bid.y + sizes.bid.h + 2 * scale)).toBe(true);
+        // And one 21 pixels from a corner button's middle, however small the button is drawn.
+        expect(await lands(sizes.menu.x + sizes.menu.w / 2, sizes.menu.y + sizes.menu.h / 2 + 21)).toBe(true);
       });
     });
   }

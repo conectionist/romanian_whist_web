@@ -87,10 +87,28 @@
   height: 22px;
 }
 
-.stage .corner-buttons .btn::after {
+/* A touch on what stands at the window's top is made up to 44 pixels high, evenly as far up as the window's edge and the rest
+   downward, over nothing that takes one. Sideways the buttons share the gaps between them. */
+.stage .corner-buttons .btn::after,
+.stage .round-chip::after,
+.stage .phone-control::after {
   content: "";
   position: absolute;
-  inset: calc(-1 * min(2.5px, max(0px, (44px / var(--scale, 1) - 40px) / 2)));
+  top: max(-7px, min(0px, (100% - 44px / var(--scale, 1)) / 2));
+  left: 0;
+  width: 100%;
+  height: max(100%, 44px / var(--scale, 1));
+}
+
+.stage .corner-buttons .btn::after {
+  left: -3.5px;
+  width: calc(100% + 7px);
+}
+
+/* The last in the row has the room to its right. */
+.stage .phone-control.icon-only::after {
+  left: -3.5px;
+  width: max(100%, 44px / var(--scale, 1));
 }
 
 .stage .btn:hover,
@@ -514,6 +532,18 @@
     0 8px 14px var(--raised-shadow);
 }
 
+/* Under a mouse one press plays the card, so the one under it is marked. Not for a finger, whose hover stays on the card
+   after it lifts. */
+@media (hover: hover) {
+  .stage .hcard.playable:not(.selected):hover .face {
+    transform: translateY(calc(-1 * var(--lift-sel, 0px)));
+    box-shadow:
+      0 0 0 2px var(--gold-bright),
+      0 0 16px var(--raised-glow),
+      0 8px 14px var(--raised-shadow);
+  }
+}
+
 .stage .hcard:focus-visible:not(.selected) {
   outline: none;
 }
@@ -541,8 +571,14 @@
   scale: none;
 }
 
+/* A bid cannot be taken back, so a touch or a click meant for what was there before must not place one. */
 .stage .bidstrip[data-row] {
   animation: strip-settles 400ms step-end;
+}
+
+/* Every button here takes a touch, but a bid only while the row does. */
+.stage .bidstrip .opt {
+  pointer-events: inherit;
 }
 
 .stage .bidstrip .bid-question,
@@ -712,6 +748,16 @@
   background: none;
   color: var(--gold-bright);
   cursor: pointer;
+}
+
+/* Made up to 44 pixels each way for a touch, into the panel: a touch outside it only closes it too. */
+.stage .bigger-close::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: max(100%, 44px / var(--scale, 1));
+  height: max(100%, 44px / var(--scale, 1));
 }
 
 .stage .bigger-close svg {

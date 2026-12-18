@@ -896,7 +896,7 @@ export class TableScene {
     this.hint.place({ top: Math.max(...bottoms) + HINT_AIR, bottom: Math.min(...seats.map((seat) => seat.y)) - HINT_AIR, width: origin.width });
   }
 
-  // The browser's full screen changed, or the pointer did: the control at the bottom left is drawn again, and the table with
+  // The browser's full screen changed, or the pointer did: the control beside the buttons is drawn again, and the table with
   // it where the control takes room from the hand.
   refreshControl(): void {
     this.placeHint();
@@ -948,6 +948,7 @@ export class TableScene {
 
   // The table's own measurements again, once its faces have loaded.
   refit(): void {
+    const layout = this.layout;
     this.roundPanel.measure();
     this.scoreboard.measure();
     // Also while another table is drawn: the window may become a phone's later.
@@ -957,8 +958,8 @@ export class TableScene {
     this.phoneSizes = null;
     this.fitChanged();
     this.view.refit();
-    // The phone's table is solved for what its panels measure, which follows the faces.
-    if (this.layout.kind === "phone" && this.last !== null) {
+    // The phone's table is solved for what its panels measure, which follows the faces, and these may have changed the table.
+    if ((this.layout.kind === "phone" || this.layout !== layout) && this.last !== null) {
       void this.relayout(this.last, NO_CHANGE, false);
     }
   }

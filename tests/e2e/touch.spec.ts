@@ -481,6 +481,7 @@ test.describe("a touch screen that has the compact table", () => {
 for (const [width, height] of [
   [390, 844],
   [1180, 820],
+  [832, 384],
 ] as const) {
   test.describe(`a touch screen of ${width} by ${height} between two rounds`, () => {
     test.use({ viewport: { width, height } });

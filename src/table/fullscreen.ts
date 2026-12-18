@@ -51,7 +51,7 @@ export function fullscreenFacts(): FullscreenFacts {
   };
 }
 
-// What the control at the phone table's bottom left offers when the table is drawn smaller than designed: full screen where
+// What the control beside the phone table's buttons offers when the table is drawn smaller than designed: full screen where
 // the browser has it, or, on a touch screen whose browser has none, how to get a bigger table by adding the web app to the
 // home screen. Nothing once the web app has the whole screen or was opened from the home screen.
 export type PhoneControlKind = "fullscreen" | "bigger" | null;

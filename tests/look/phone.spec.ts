@@ -2,6 +2,7 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
+import { centre } from "../../src/table/space";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../..");
 // The phone's table, one folder for each size and language.
@@ -28,10 +29,22 @@ const SHOTS = ["table-2-players", "table-3-players", "table-4-players", "table-5
 const LANGUAGES = ["en", "ro"] as const;
 const READY = "body[data-ready]";
 
+interface Spot {
+  x: number;
+  y: number;
+}
+
 interface Found {
   scale: number;
   window: { w: number; h: number };
   boxes: { name: string; x: number; y: number; w: number; h: number }[];
+  // The corners of what is turned, as drawn, from the top left clockwise in the element's own frame: each played card and the lead
+  // mark. Their boxes in the browser's rects would be those of their bounds, which reach past them.
+  cards: Spot[][];
+  marks: Spot[][];
+  // Each rack the table shows: where it stands, and the turn it is drawn with in degrees.
+  racks: { x: number; y: number; turn: number }[];
+  middle: Spot;
   hand: { x: number; y: number; w: number; h: number }[];
   cut: string[];
   sizes: Record<string, number>;
@@ -39,13 +52,41 @@ interface Found {
 
 // Where everything the phone draws is, in the window's own units, and the sizes of its text.
 function measure(page: Page): Promise<Found> {
-  return page.evaluate(() => {
+  return page.evaluate((middle) => {
     const stage = document.querySelector<HTMLElement>(".stage")!;
     const origin = stage.getBoundingClientRect();
     const scale = origin.width / stage.offsetWidth;
     const rect = (node: Element) => {
       const box = node.getBoundingClientRect();
       return { x: (box.x - origin.x) / scale, y: (box.y - origin.y) / scale, w: box.width / scale, h: box.height / scale };
+    };
+    // What takes a point of an element's own frame to the window's units: at each element from it up to the stage, the place it is
+    // set at, then its transform about its own origin.
+    const drawn = (node: HTMLElement) => {
+      let matrix = new DOMMatrix();
+      for (let at: HTMLElement | null = node; at !== null && at !== stage; at = at.parentElement) {
+        const style = getComputedStyle(at);
+        const [ox, oy] = style.transformOrigin.split(" ").map(parseFloat);
+        const turn = new DOMMatrix(style.transform === "none" ? undefined : style.transform);
+        const place = new DOMMatrix().translate((parseFloat(style.left) || 0) + (parseFloat(style.marginLeft) || 0), (parseFloat(style.top) || 0) + (parseFloat(style.marginTop) || 0));
+        matrix = place.translate(ox, oy).multiply(turn).translate(-ox, -oy).multiply(matrix);
+      }
+      return matrix;
+    };
+    const through = (matrix: DOMMatrix, x: number, y: number): Spot => {
+      const point = matrix.transformPoint(new DOMPoint(x, y));
+      return { x: point.x, y: point.y };
+    };
+    // The corners of the element's own width and height, with the turn it is drawn with.
+    const corners = (node: HTMLElement): Spot[] => {
+      const [matrix, style] = [drawn(node), getComputedStyle(node)];
+      const [w, h] = [parseFloat(style.width), parseFloat(style.height)];
+      return [
+        [0, 0],
+        [w, 0],
+        [w, h],
+        [0, h],
+      ].map(([x, y]) => through(matrix, x, y));
     };
     const shown = (node: Element) => node.getClientRects().length > 0 && node.closest("[hidden]") === null;
     const boxes: Found["boxes"] = [];
@@ -63,8 +104,15 @@ function measure(page: Page): Promise<Found> {
     add("row", ".bidstrip");
     add("prompt", ".prompt-line");
     add("trump", ".trump-tray");
-    add("card", ".trick .card");
     add("rack", ".rack-layer .rack-card");
+    const cards = Array.from(stage.querySelectorAll<HTMLElement>(".trick .card")).filter(shown).map(corners);
+    const marks = Array.from(stage.querySelectorAll<HTMLElement>(".trick .lead-mark")).filter(shown).map(corners);
+    const racks = Array.from(stage.querySelectorAll<HTMLElement>(".rack-layer .rack"))
+      .filter(shown)
+      .map((node) => {
+        const matrix = drawn(node);
+        return { ...through(matrix, 0, 0), turn: (Math.atan2(matrix.b, matrix.a) * 180) / Math.PI };
+      });
     const hand = Array.from(stage.querySelectorAll(".hcard .face")).filter(shown).map(rect);
     const mine = stage.querySelector(".seat.mine");
     if (mine !== null && shown(mine)) {
@@ -78,19 +126,107 @@ function measure(page: Page): Promise<Found> {
       const node = Array.from(stage.querySelectorAll(selector)).find(shown);
       return node === undefined ? 0 : parseFloat(getComputedStyle(node).fontSize);
     };
+    const layer = stage.querySelector<HTMLElement>(".rack-layer")!;
     return {
       scale,
       window: { w: stage.offsetWidth, h: stage.offsetHeight },
       boxes,
+      cards,
+      marks,
+      racks,
+      middle: through(drawn(layer), middle.x, middle.y),
       hand,
       cut,
       sizes: { name: size(".seat.plate .name-text"), pill: size(".seat.plate .pill"), scores: size(".score-grid .cell"), trick: size(".tp-prompt"), chip: size(".chip-first"), prompt: size(".prompt-line") },
     };
-  });
+  }, centre);
 }
 
 const overlap = (a: { x: number; y: number; w: number; h: number }, b: { x: number; y: number; w: number; h: number }, gap = 0) =>
   a.x < b.x + b.w + gap && b.x < a.x + a.w + gap && a.y < b.y + b.h + gap && b.y < a.y + a.h + gap;
+
+const cornersOf = (box: { x: number; y: number; w: number; h: number }): Spot[] => [
+  { x: box.x, y: box.y },
+  { x: box.x + box.w, y: box.y },
+  { x: box.x + box.w, y: box.y + box.h },
+  { x: box.x, y: box.y + box.h },
+];
+
+// Whether two convex shapes share any room: they do not where some side of one has the other wholly past it.
+function meet(a: readonly Spot[], b: readonly Spot[]): boolean {
+  const parted = (one: readonly Spot[], other: readonly Spot[]) =>
+    one.some((from, at) => {
+      const to = one[(at + 1) % one.length];
+      const side = (point: Spot) => (to.x - from.x) * (point.y - from.y) - (to.y - from.y) * (point.x - from.x);
+      const own = Math.sign(one.reduce((sum, point) => sum + side(point), 0));
+      return other.every((point) => side(point) * own <= 0.01);
+    });
+  return !parted(a, b) && !parted(b, a);
+}
+
+const centreOf = (shape: readonly Spot[]): Spot => ({ x: shape.reduce((sum, point) => sum + point.x, 0) / shape.length, y: shape.reduce((sum, point) => sum + point.y, 0) / shape.length });
+
+// How far apart two turns are, in degrees, the other way round as well.
+const turnsApart = (a: number, b: number): number => {
+  const gap = Math.abs(a - b) % 360;
+  return Math.min(gap, 360 - gap);
+};
+
+// The played cards as the table draws them: whole inside the window, clear of what stands beside them and of each other, each but
+// yours turned as its rack is, or as its seat is where that makes the cards larger, which is never more than 20 degrees off its
+// rack, and yours straight. How many of them have no rack, which is yours.
+function checkCards(found: Found, where: string): number {
+  found.cards.forEach((card, index) => {
+    for (const corner of card) {
+      expect(corner.x, `${where}: card ${index} left`).toBeGreaterThanOrEqual(-0.5);
+      expect(corner.y, `${where}: card ${index} top`).toBeGreaterThanOrEqual(-0.5);
+      expect(corner.x, `${where}: card ${index} right`).toBeLessThanOrEqual(found.window.w + 0.5);
+      expect(corner.y, `${where}: card ${index} foot`).toBeLessThanOrEqual(found.window.h + 0.5);
+    }
+    for (const other of found.boxes.filter((each) => /^(plate|button|chip|panel|tab|prompt|trump)/.test(each.name))) {
+      expect(meet(card, cornersOf(other)), `${where}: card ${index} and ${other.name}`).toBe(false);
+    }
+    found.cards.slice(index + 1).forEach((next, at) => expect(meet(card, next), `${where}: cards ${index} and ${index + 1 + at}`).toBe(false));
+  });
+
+  const trump = found.boxes.find((box) => box.name.startsWith("trump"))!;
+  const trumpMiddle = { x: trump.x + trump.w / 2, y: trump.y + trump.h / 2 };
+  const bearing = (from: Spot, to: Spot) => (Math.atan2(to.y - from.y, to.x - from.x) * 180) / Math.PI;
+  const turnOf = (shape: readonly Spot[]) => bearing(shape[0], shape[1]);
+  let yours = 0;
+  found.cards.forEach((card, index) => {
+    const [along, out] = [bearing(card[0], card[3]), bearing(trumpMiddle, centreOf(card))];
+    // Its long side lies along the line from the trump through it, whichever way the card is turned.
+    expect(Math.min(turnsApart(along, out), turnsApart(along, out + 180)), `${where}: card ${index} along its line from the trump`).toBeLessThanOrEqual(0.5);
+    // Its rack is the one in its direction from the trump, within 30 degrees of it.
+    const rack = found.racks
+      .map((each) => ({ each, off: turnsApart(bearing(found.middle, each), out) }))
+      .filter(({ off }) => off <= 30)
+      .sort((a, b) => a.off - b.off)[0];
+    if (rack === undefined) {
+      yours += 1;
+      expect(turnsApart(turnOf(card), 0), `${where}: card ${index}, which has no rack, straight`).toBeLessThanOrEqual(0.5);
+    } else {
+      expect(turnsApart(turnOf(card), rack.each.turn), `${where}: card ${index} and its rack's turn`).toBeLessThanOrEqual(20);
+    }
+  });
+
+  // The lead mark's long diagonal lies along its card's long side.
+  for (const mark of found.marks) {
+    const long = [
+      [0, 2],
+      [1, 3],
+    ]
+      .map(([one, two]) => ({ length: Math.hypot(mark[two].x - mark[one].x, mark[two].y - mark[one].y), along: bearing(mark[one], mark[two]) }))
+      .sort((a, b) => b.length - a.length)[0];
+    const [own] = found.cards
+      .map((card) => ({ card, away: Math.hypot(centreOf(card).x - centreOf(mark).x, centreOf(card).y - centreOf(mark).y) }))
+      .sort((a, b) => a.away - b.away);
+    const side = bearing(own.card[0], own.card[3]);
+    expect(Math.min(turnsApart(long.along, side), turnsApart(long.along, side + 180)), `${where}: the lead mark turned with its card`).toBeLessThanOrEqual(0.5);
+  }
+  return yours;
+}
 
 for (const [width, height, touch] of WINDOWS) {
   test.describe(`the phone's table at ${width} by ${height} under ${touch ? "a finger" : "a mouse"}`, () => {
@@ -127,14 +263,7 @@ for (const [width, height, touch] of WINDOWS) {
               expect(overlap(apart[i], apart[j], -0.01), `${where}: ${apart[i].name} and ${apart[j].name}`).toBe(false);
             }
           }
-          // Nothing but the prompt (shown while playing, where the row is not) shares the row's place.
-          for (const box of found.boxes) {
-            if (box.name.startsWith("card")) {
-              for (const other of found.boxes.filter((each) => /^(plate|button|chip|panel|tab|prompt|trump)/.test(each.name))) {
-                expect(overlap(box, other), `${where}: ${box.name} and ${other.name}`).toBe(false);
-              }
-            }
-          }
+          checkCards(found, where);
 
           // The trump's tray is there in every round, and so are the others' cards, unless they are held up to be seen.
           expect(found.boxes.filter((box) => box.name.startsWith("trump")), `${where}: the trump's tray`).toHaveLength(1);
@@ -186,6 +315,31 @@ for (const [width, height, touch] of WINDOWS) {
           expect(problems).toEqual([]);
         });
       }
+    }
+  });
+}
+
+// With yours among the played cards, as in a trick of every player: the others turned to their racks, and yours straight.
+for (const [width, height, touch] of WINDOWS) {
+  test.describe(`the phone's table with a trick of every player at ${width} by ${height} under ${touch ? "a finger" : "a mouse"}`, () => {
+    test.use({ viewport: { width, height }, hasTouch: touch, isMobile: touch });
+
+    for (const [shot, fixture, players] of [
+      ["table-4-players", "table-trick-4", 4],
+      ["table-6-players", "table-trick-6", 6],
+    ] as const) {
+      test(`draws ${players} cards, yours the only one straight, none over another or what stands beside it`, async ({ page }) => {
+        await page.goto(`/look.html?shot=${shot}`);
+        await page.waitForSelector(READY);
+        await expect(page.locator(".window")).toHaveAttribute("data-layout", "phone");
+        await draw(page, fixture);
+        const found = await measure(page);
+        const where = `${players} players at ${width} by ${height}`;
+        expect(found.cards, `${where}: the played cards`).toHaveLength(players);
+        expect(found.racks, `${where}: the racks`).toHaveLength(players - 1);
+        expect(found.marks, `${where}: the lead mark`).toHaveLength(1);
+        expect(checkCards(found, where), `${where}: cards without a rack`).toBe(1);
+      });
     }
   });
 }

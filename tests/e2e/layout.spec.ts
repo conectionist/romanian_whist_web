@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { ASK, dealByKeys } from "./keyboard";
+import { ASK, dealByKeys, sheet } from "./keyboard";
 
 // The desktop's table laid out for a window that holds it, as a game is played: a window resized mid-game, the tabs'
 // choices through it, and a panel a drag closed coming back.
@@ -13,6 +13,10 @@ test.use({ viewport: { width: 1920, height: 1080 } });
 
 const tab = (page: Page, edge: "left" | "right") => page.locator(`.edge[data-edge="${edge}"] .edge-tab`);
 const fit = (page: Page) => page.locator(".view");
+
+// The first round deals one card, and the fastest computer players end it and deal the next before a test can look at
+// the card it played. A round that waits for you when it is over leaves its last trick on the table.
+const HELD = "/?solo=3&seed=7&speed=4&wait=1";
 
 async function atTable(page: Page, path = "/?solo=3&seed=7&speed=4"): Promise<void> {
   await page.goto(path);
@@ -57,7 +61,7 @@ const state = (page: Page) =>
 test("a game goes on through a window dragged from a laid out table to a compact and a whole one and back, with nothing dealt again, across the lines", async ({ page }) => {
   const problems: string[] = [];
   page.on("pageerror", (error) => problems.push(error.message));
-  await atTable(page);
+  await atTable(page, HELD);
   await expect(fit(page)).toHaveAttribute("data-fit", "laid");
   const before = await state(page);
   expect(before.seats.length).toBe(3);
@@ -87,13 +91,17 @@ test("a game goes on through a window dragged from a laid out table to a compact
     }
   }
 
-  // The game is played on, from the laid out table after all that: a bid, and then a card.
+  // The game is played on, from the laid out table after all that: a bid, and then a card, which lies on the table
+  // while the round it ended waits for you. Continue deals the next round.
   await page.keyboard.press("0");
   await expect(page.locator(".bidstrip:not([hidden])")).toBeHidden();
   const card = page.locator(".hand .hcard.playable").first();
   await card.waitFor();
+  const played = await card.getAttribute("data-card");
   await card.click();
-  await expect(page.locator(".trick .card:not([hidden])").first()).toBeVisible();
+  await expect(page.locator(`.trick .card[data-card="${played}"]`)).toBeVisible();
+  await sheet(page, "round").locator('[data-action="continue"]').click();
+  await expect(page.locator(".rp-round")).toHaveText("Round 2 of 23");
   expect(problems).toEqual([]);
 });
 
@@ -195,7 +203,7 @@ for (const [width, height] of [
     const problems: string[] = [];
     page.on("pageerror", (error) => problems.push(error.message));
     await page.setViewportSize({ width, height });
-    await atTable(page);
+    await atTable(page, HELD);
     await expect(fit(page)).toHaveAttribute("data-fit", "laid");
     await page.keyboard.press("0");
     await expect(page.locator(".bidstrip:not([hidden])")).toBeHidden();

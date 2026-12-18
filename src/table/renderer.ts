@@ -210,6 +210,8 @@ export class TableScene {
       }
     }
     this.layout = layout;
+    // Also in the middle of a draw, whose sizes may be what changed the layout.
+    this.showHud();
     this.phoneLayouts.clear();
     // The phone's panels hide behind their tabs, as the compact form's do.
     const compact = layout.kind === "phone" || (layout.kind === "desktop" && layout.fit === "compact");
@@ -406,11 +408,21 @@ export class TableScene {
     };
   }
 
+  // The corner panels and buttons are drawn with a game only. The desktop's are in a layer of their own, which the phone's
+  // table has no use for.
+  private showHud(): void {
+    const none = this.seatCount === 0;
+    this.view.hud.hidden = none || this.layout.kind === "phone";
+    for (const node of [this.buttons.element, this.chip.element, this.trickEdge.element, this.scoreEdge.element]) {
+      node.hidden = none;
+    }
+  }
+
   // Draws the model at once and resolves when the motion it started has ended. No model draws the
   // table alone, with no seats and no corner panels.
   async relayout(model: TableModel | null, change: Change, animate: boolean): Promise<void> {
-    this.view.hud.hidden = model === null || this.layout.kind === "phone";
     this.seatCount = model === null ? 0 : model.seats.length;
+    this.showHud();
     this.watched = model !== null && !humanSeated(model.seats.length, model.humanSeat);
     if (model === null) {
       const empty = this.phoneFor(4, false, null);

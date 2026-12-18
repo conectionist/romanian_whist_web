@@ -268,3 +268,52 @@ test.describe("the round chip, at 844 by 390 under a finger", () => {
     });
   }
 });
+
+// The button at the bottom left is as wide as its words wherever they fit, whatever window it was in before.
+test("the Full screen button has its words again once there is room for them", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 667, height: 300 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 });
+  const page = await context.newPage();
+  await page.goto("/look.html?shot=table-4-players");
+  await page.waitForSelector(READY);
+  const button = page.locator(".phone-control");
+  const width = () => button.evaluate((node) => node.getBoundingClientRect().width);
+  await expect(button.locator(".control-label")).toBeVisible();
+  const wide = await width();
+  await page.setViewportSize({ width: 600, height: 340 });
+  await expect(button.locator(".control-label")).toBeHidden();
+  await page.setViewportSize({ width: 667, height: 300 });
+  await expect(button.locator(".control-label")).toBeVisible();
+  expect(await width()).toBeCloseTo(wide, 1);
+  await context.close();
+});
+
+// What a panel needs may change the table in the middle of a draw, and each table has its own corner and no other's.
+test("a draw that changes the table leaves the corner of the table it draws", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 1100, height: 620 }, deviceScaleFactor: 1 });
+  const page = await context.newPage();
+  await page.goto("/look.html?shot=table-6-players");
+  await page.waitForSelector(READY);
+  const { state } = JSON.parse(readFileSync(join(ROOT, "tests/look/fixtures/table-trick-6.json"), "utf8"));
+  const draw = async (name: string) => {
+    state.snapshot.seats[1].name = name;
+    state.table.seats[1].name = name;
+    await page.evaluate(
+      (text) => (window as unknown as { look: { apply(text: string, animate: boolean): Promise<void> } }).look.apply(text, false),
+      JSON.stringify({ type: "sync", seq: 0, ...state }),
+    );
+  };
+  const corner = () =>
+    page.evaluate(() => {
+      const shown = (selector: string) => Array.from(document.querySelectorAll(selector)).some((node) => node.getClientRects().length > 0);
+      return { layout: document.querySelector<HTMLElement>(".window")!.dataset.layout, round: shown(".roundpanel"), chip: shown(".round-chip"), buttons: shown(".corner-buttons .btn") };
+    });
+  expect(await corner()).toEqual({ layout: "desktop", round: true, chip: false, buttons: true });
+  // Nothing in the game is large enough for it, so the round panel is made to ask for more than the compact table has.
+  const wider = await page.addStyleTag({ content: ".roundpanel { min-width: 1400px; }" });
+  await draw("Costel");
+  expect(await corner()).toEqual({ layout: "phone", round: false, chip: true, buttons: true });
+  await wider.evaluate((node) => (node as HTMLStyleElement).remove());
+  await draw("Radu");
+  expect(await corner()).toEqual({ layout: "desktop", round: true, chip: false, buttons: true });
+  await context.close();
+});

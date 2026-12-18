@@ -540,3 +540,18 @@ test.describe("the phone's buttons", () => {
     await expect(open(page, "menu")).toHaveCount(0);
   });
 });
+
+test.describe("a phone that waits for its table", () => {
+  test.use({ viewport: { width: 800, height: 360 }, hasTouch: true, isMobile: true });
+
+  test("shows no empty panel, round chip or button until the game arrives", async ({ page }) => {
+    // The server takes the connection and says nothing.
+    await page.routeWebSocket(/./, () => undefined);
+    await page.goto("/?solo=3&seed=7");
+    await expect(page.locator(".window")).toHaveAttribute("data-layout", "phone");
+    await page.waitForTimeout(500);
+    for (const selector of [".round-chip", ".stage .panel.score", ".stage .trickpanel", ".edge-tab", ".corner-buttons .btn"]) {
+      expect(await page.locator(selector).filter({ visible: true }).count(), selector).toBe(0);
+    }
+  });
+});

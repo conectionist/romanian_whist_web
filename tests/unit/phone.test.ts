@@ -461,43 +461,46 @@ describe("the panels", () => {
     }
   });
 
-  it("lie over nothing where they are shown from the start: not the wood, a plate, a card, the row, the prompt or the control", () => {
+  it.each([
+    ["short names", false, false],
+    ["long names", true, false],
+    ["short names, watched", false, true],
+    ["long names, watched", true, true],
+  ])("lie over nothing where they are shown from the start, with %s: not the wood, a plate, a card, the row, the prompt or the control", (_, wide, watched) => {
     for (const players of PLAYERS) {
-      for (const wide of [false, true]) {
-        for (const [w, h] of GRID) {
-          const layout = layoutFor(w, h, players, false, measuresOf(players, wide, 100));
-          const where = `${players} players${wide ? ", wide" : ""}, ${w} by ${h}`;
-          for (const name of ["trick", "scores"] as const) {
-            const place = layout.panels[name];
-            const box = place.box;
-            expect(inside(box, layout.w, layout.h), `${where}: the ${name} inside`).toBe(true);
-            expect(box.w).toBeCloseTo(name === "trick" ? measuresOf(players, wide).trick.w : measuresOf(players, wide).scores.w, 6);
-            expect(inside(place.tab, layout.w, layout.h), `${where}: the ${name}'s tab inside`).toBe(true);
-            expect([place.tab.w, place.tab.h]).toEqual([TAB.w, TAB.h]);
-            if (!place.fits) {
+      for (const [w, h] of GRID) {
+        const layout = layoutFor(w, h, players, watched, measuresOf(players, wide, 100));
+        const where = `${players} players${wide ? ", wide" : ""}${watched ? ", watched" : ""}, ${w} by ${h}`;
+        for (const name of ["trick", "scores"] as const) {
+          const place = layout.panels[name];
+          const box = place.box;
+          expect(inside(box, layout.w, layout.h), `${where}: the ${name} inside`).toBe(true);
+          expect(box.w).toBeCloseTo(name === "trick" ? measuresOf(players, wide).trick.w : measuresOf(players, wide).scores.w, 6);
+          expect(inside(place.tab, layout.w, layout.h), `${where}: the ${name}'s tab inside`).toBe(true);
+          expect([place.tab.w, place.tab.h]).toEqual([TAB.w, TAB.h]);
+          if (!place.fits) {
+            continue;
+          }
+          const wood = { x: layout.table.cx - layout.table.R, y: layout.table.cy - layout.table.R, w: 2 * layout.table.R, h: 2 * layout.table.R };
+          const nearest = Math.hypot(
+            Math.max(box.x - layout.table.cx, 0, layout.table.cx - (box.x + box.w)),
+            Math.max(box.y - layout.table.cy, 0, layout.table.cy - (box.y + box.h)),
+          );
+          expect(nearest, `${where}: the ${name} and the wood`).toBeGreaterThanOrEqual(layout.table.R);
+          expect(wood.w).toBeGreaterThan(0);
+          for (const { name: other, box: block } of boxes(layout)) {
+            if (other === "plate 0" && !watched) {
               continue;
             }
-            const wood = { x: layout.table.cx - layout.table.R, y: layout.table.cy - layout.table.R, w: 2 * layout.table.R, h: 2 * layout.table.R };
-            const nearest = Math.hypot(
-              Math.max(box.x - layout.table.cx, 0, layout.table.cx - (box.x + box.w)),
-              Math.max(box.y - layout.table.cy, 0, layout.table.cy - (box.y + box.h)),
-            );
-            expect(nearest, `${where}: the ${name} and the wood`).toBeGreaterThanOrEqual(layout.table.R);
-            expect(wood.w).toBeGreaterThan(0);
-            for (const { name: other, box: block } of boxes(layout)) {
-              if (other === "plate 0") {
-                continue;
-              }
-              expect(overlaps(box, block), `${where}: the ${name} and ${other}`).toBe(false);
-            }
-            for (const card of layout.played) {
-              expect(overlaps(box, turned(card)), `${where}: the ${name} and a played card`).toBe(false);
-            }
+            expect(overlaps(box, block), `${where}: the ${name} and ${other}`).toBe(false);
           }
-          // Two panels that both lie where they are shown do not meet.
-          if (layout.panels.trick.fits && layout.panels.scores.fits) {
-            expect(overlaps(layout.panels.trick.box, layout.panels.scores.box), where).toBe(false);
+          for (const card of layout.played) {
+            expect(overlaps(box, turned(card)), `${where}: the ${name} and a played card`).toBe(false);
           }
+        }
+        // Two panels that both lie where they are shown do not meet.
+        if (layout.panels.trick.fits && layout.panels.scores.fits) {
+          expect(overlaps(layout.panels.trick.box, layout.panels.scores.box), where).toBe(false);
         }
       }
     }

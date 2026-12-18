@@ -92,8 +92,11 @@ export class PhoneControl {
       return null;
     }
     const was = this.button.classList.contains("icon-only");
+    const placed = this.button.style.width;
     this.button.classList.remove("icon-only");
+    this.button.style.width = "";
     const width = this.button.offsetWidth;
+    this.button.style.width = placed;
     this.button.classList.toggle("icon-only", was);
     return width > 0 ? width : null;
   }

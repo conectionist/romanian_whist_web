@@ -784,10 +784,11 @@ function panelsFor(
   chip: Box,
   buttons: readonly Box[],
 ): Record<PanelName, PanelPlace> {
-  const { w, measures } = plan;
+  const { w, h, measures } = plan;
   const { cx, cy, R } = table;
   const others = [...blocks, chip, ...buttons];
   const free = (box: Box): boolean =>
+    inside(box, w, h) &&
     distanceFrom(box, { x: cx, y: cy }) >= R + 2 && others.every((block) => !overlaps(box, block, GAP)) && plates.every((plate) => !overlaps(box, plate, GAP));
   const place = (name: PanelName): PanelPlace => {
     const size = measures[name];

@@ -11,7 +11,7 @@ const FIELDS = 'input.field:not([readonly]):not([type="checkbox"]):not([type="ra
 
 type Opener = (page: Page) => Promise<string>;
 
-// Each page of the scaled layout that has a field to type in, and how to get to it. New Game opens with its folded sections
+// Each page of the phone layout that has a field to type in, and how to get to it. New Game opens with its folded sections
 // open, where most of its fields are, and with a seed to type over.
 const PAGES: readonly [string, Opener][] = [
   [
@@ -98,7 +98,7 @@ for (const [width, height] of [
           await page.setViewportSize({ width, height: Math.round(height * KEYBOARD) });
           await page.waitForTimeout(300);
           const up = await state(field);
-          expect(up, label).toMatchObject({ focused: true, connected: true, visible: true, layout: "scaled", tooSmall: false, inert: false, placement: "page", bar: true });
+          expect(up, label).toMatchObject({ focused: true, connected: true, visible: true, layout: "phone", tooSmall: false, inert: false, placement: "page", bar: true });
           // It is shown above the keyboard and under the page's bar, in the window that is left.
           expect(up.top, `${label} is under the bar`).toBeGreaterThanOrEqual(-0.5);
           expect(up.bottom, `${label} is above the keyboard`).toBeGreaterThanOrEqual(-0.5);
@@ -110,7 +110,7 @@ for (const [width, height] of [
           // The keyboard goes, and the page is as it was.
           await page.setViewportSize({ width, height });
           await page.waitForTimeout(200);
-          expect(await state(field), label).toMatchObject({ connected: true, layout: "scaled", tooSmall: false, inert: false, placement: "page", bar: true });
+          expect(await state(field), label).toMatchObject({ connected: true, layout: "phone", tooSmall: false, inert: false, placement: "page", bar: true });
           await field.blur();
         }
         expect(problems).toEqual([]);
@@ -184,12 +184,12 @@ test.describe("a turn of the phone while a field is typed in", () => {
     const field = sheet(page, "online").locator('input[name="profileName"]');
     await field.tap();
     await page.setViewportSize({ width: 754, height: 111 });
-    await expect(page.locator(".window")).toHaveAttribute("data-layout", "scaled");
+    await expect(page.locator(".window")).toHaveAttribute("data-layout", "phone");
     // Upright, a phone's window is taller than wide: the desktop's table with the hint to turn it.
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(page.locator(".window")).toHaveAttribute("data-layout", "desktop");
     await page.setViewportSize({ width: 754, height: 247 });
-    await expect(page.locator(".window")).toHaveAttribute("data-layout", "scaled");
+    await expect(page.locator(".window")).toHaveAttribute("data-layout", "phone");
   });
 
   test("with no field typed in, a window made shorter is a window made shorter: too small for the table, as before", async ({ page }) => {
@@ -199,7 +199,7 @@ test.describe("a turn of the phone while a field is typed in", () => {
     await expect(page.locator(".window")).toHaveAttribute("data-layout", "tooSmall");
     await expect(page.locator(".too-small")).toBeVisible();
     await page.setViewportSize({ width: 754, height: 247 });
-    await expect(page.locator(".window")).toHaveAttribute("data-layout", "scaled");
+    await expect(page.locator(".window")).toHaveAttribute("data-layout", "phone");
   });
 
   test("a field that loses its focus while the window is still short does not bring the too-small page as the window grows back in steps", async ({ page }) => {
@@ -227,7 +227,7 @@ test.describe("a turn of the phone while a field is typed in", () => {
     await page.waitForTimeout(700);
     const seen = await page.evaluate(() => (window as unknown as { seen: string[] }).seen);
     expect(seen.length).toBeGreaterThan(60);
-    expect(new Set(seen)).toEqual(new Set(["scaled false page"]));
+    expect(new Set(seen)).toEqual(new Set(["phone false page"]));
     await expect(page.locator(".too-small")).toBeHidden();
   });
 

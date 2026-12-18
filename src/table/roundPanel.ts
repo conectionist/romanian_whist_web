@@ -6,7 +6,7 @@ import type { Size } from "./space";
 import { cardsText, isCalledOut, roundText, roundTypeText } from "./roundText";
 
 // The round panel, src/table/RoundPanelItem.cpp: the round, the cards dealt and the round type, and how
-// the bids stand. The scaled table's scores sheet shows the bid line alone, above its rows.
+// the bids stand.
 
 export interface Header {
   round: string;
@@ -126,7 +126,7 @@ let context: CanvasRenderingContext2D | null | undefined;
 
 // The widest of the ten digits in a face, which the tension's proportional figures are measured in:
 // a 0 and a 4 are wider than an 8 in Alegreya Sans.
-function widestDigit(font: string): string {
+export function widestDigit(font: string): string {
   if (context === undefined) {
     context = document.createElement("canvas").getContext("2d");
   }

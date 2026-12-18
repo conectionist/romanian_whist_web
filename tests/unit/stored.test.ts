@@ -81,7 +81,7 @@ describe("what the page keeps in the browser", () => {
     expect(keysToForget("local", LANGUAGES).sort()).toEqual(
       ["whist.token", "whist.profile", "whist.pace", "whist.language", "whist.setup", "whist.setup.en", "whist.setup.ro", "whist.forget"].sort(),
     );
-    expect(keysToForget("session", LANGUAGES).sort()).toEqual(["whist.fullscreenNoticeDismissed", "whist.reloaded", "whist.turnHintDismissed"]);
+    expect(keysToForget("session", LANGUAGES).sort()).toEqual(["whist.reloaded", "whist.turnHintDismissed"]);
   });
 });
 
@@ -90,7 +90,7 @@ describe("forgetting the browser", () => {
 
   it("removes what the page keeps, in both storages, and nothing that is another's", () => {
     const local = memory({ ...ours, "other.key": "kept", "whist": "kept", "whist.setup.fr": "kept", token: "kept" });
-    const session = memory({ "whist.reloaded": "1", "whist.fullscreenNoticeDismissed": "1", "other.session": "kept" });
+    const session = memory({ "whist.reloaded": "1", "whist.turnHintDismissed": "1", "other.session": "kept" });
     forgetBrowser({ local, session }, LANGUAGES);
     expect([...local.values.keys()].sort()).toEqual(["other.key", "token", "whist", "whist.setup.fr"].sort());
     expect([...session.values.keys()]).toEqual(["other.session"]);

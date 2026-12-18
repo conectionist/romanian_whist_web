@@ -732,11 +732,6 @@
       "translation": "Licitația ta"
     },
     {
-      "context": "bidstrip",
-      "source": "Not %1: the bids would add up to %2.",
-      "translation": "N-ai voie să zici %1."
-    },
-    {
       "context": "scoreboard",
       "source": "Scores",
       "translation": "Punctaje"
@@ -799,11 +794,6 @@
       "translation": "Runda %1 din %2. Jocul așteaptă până te întorci."
     },
     {
-      "context": "scoresheet",
-      "source": "History",
-      "translation": "Istoric"
-    },
-    {
       "context": "fullscreen",
       "source": "Full screen",
       "translation": "Pe tot ecranul"
@@ -815,13 +805,18 @@
     },
     {
       "context": "fullscreen",
-      "source": "The table is small here.",
-      "translation": "Masa e cam mică așa."
+      "source": "Bigger table",
+      "translation": "Masă mai mare"
     },
     {
       "context": "fullscreen",
-      "source": "Add the page to the home screen for a bigger table.",
-      "translation": "Pentru o masă mai mare, adaugă pagina pe ecranul principal."
+      "source": "A bigger table",
+      "translation": "O masă mai mare"
+    },
+    {
+      "context": "fullscreen",
+      "source": "Tap Share, then Add to Home Screen, and open the game from there.",
+      "translation": "Atinge Distribuie, apoi Adaugă pe ecranul principal și deschide jocul de acolo."
     },
     {
       "context": "errors",
@@ -902,11 +897,6 @@
       "context": "about",
       "source": "That the page reloaded for a new version, until the tab is closed.",
       "translation": "Faptul că pagina s-a reîncărcat pentru o versiune nouă, până se închide fila."
-    },
-    {
-      "context": "about",
-      "source": "That you put away the note about a small table, until the tab is closed.",
-      "translation": "Faptul că ai închis nota despre masa mică, până se închide fila."
     },
     {
       "context": "about",
@@ -1124,16 +1114,6 @@
       "context": "trickpanel",
       "source": "Trick details",
       "translation": "Detaliile mâinii"
-    },
-    {
-      "context": "scoreboard",
-      "source": "Trump",
-      "translation": "Atu"
-    },
-    {
-      "context": "scoreboard",
-      "source": "None this round",
-      "translation": "Niciunul în această rundă"
     },
     {
       "context": "SeatItem",

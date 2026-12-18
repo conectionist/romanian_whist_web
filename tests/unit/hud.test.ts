@@ -5,7 +5,6 @@ import { describe, expect, it } from "vitest";
 import { decode } from "../../src/net/decode";
 import { modelOf, type TableModel } from "../../src/play/model";
 import { Store } from "../../src/play/store";
-import { trumpFor } from "../../src/table/scaledChrome";
 import { headerFor, tensionFor, tensionText, widestTensions } from "../../src/table/roundPanel";
 import { rowsFor } from "../../src/table/scoreboard";
 import { fieldsFor, plainFields, yourTurn } from "../../src/table/trickPanel";
@@ -128,16 +127,6 @@ describe("the scoreboard's rows", () => {
       }),
     );
     expect(order[order.length - 1].name).toBe("Player");
-  });
-});
-
-describe("the trump", () => {
-  it("is the card, with no words", () => {
-    expect(trumpFor(modelFor("table-6-players"))).toEqual({ card: "JH", name: "" });
-  });
-
-  it("is named when the eight-card round has none", () => {
-    expect(trumpFor(modelFor("hand-8-cards"))).toEqual({ card: null, name: "None this round" });
   });
 });
 

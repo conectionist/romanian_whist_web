@@ -35,15 +35,15 @@ export function spaceTransform(fit: Fit): string {
   return `translate(${fit.x}px, ${fit.y}px) scale(${fit.scale}) translate(${-fitBox.x}px, ${-fitBox.y}px)`;
 }
 
-// What the view draws: the desktop's table, laid out or whole, fitted to it, or the scaled table, drawn for a
+// What the view draws: the desktop's table, laid out or whole, fitted to it, or the phone's table, drawn for a
 // window `size` of its own units and scaled up by `scale` to the view.
-export type ViewLayout = { kind: "desktop"; fit: FitKind } | { kind: "scaled"; size: Size; scale: number };
+export type ViewLayout = { kind: "desktop"; fit: FitKind } | { kind: "phone"; size: Size; scale: number };
 
 // Where the table stands in a view, when the scene knows better than the one scale that fits it whole. Null where
 // it does not.
 export type Fitter = (view: Size) => Fit | null;
 
-// Where the scaled table's wood is, in the window's own units: its centre and radius.
+// Where the phone's wood is, in the window's own units: its centre and radius.
 export interface Wood {
   cx: number;
   cy: number;
@@ -58,7 +58,7 @@ export function woodTransform(wood: Wood): string {
 }
 
 // The room and the layers over it: the fitted table space, the panels pinned to the view, and the
-// bid strip over those. On the scaled table the panels and the bid strip are not used;
+// bid strip over those. On the phone's table the panels and the bid strip are not used;
 // the stage holds the window's own units instead, scaled up whole.
 export class TableView {
   readonly root: HTMLElement;
@@ -70,7 +70,7 @@ export class TableView {
   readonly top: HTMLElement;
   // The corner and edge panels: the view's own pixels, each scaled by --s.
   readonly hud: HTMLElement;
-  // The scaled table's layer: the window's own units, from 640 by 360 up, scaled by --scale.
+  // The phone's layer: the window's own units, from 640 by 360 up, scaled by --scale.
   readonly stage: HTMLElement;
 
   private fit: Fit | null = null;
@@ -104,12 +104,12 @@ export class TableView {
     return this.fit === null ? null : { fit: this.fit, height: this.root.clientHeight };
   }
 
-  // Draws the desktop's table, or the scaled one for a window of this size and scale. The table's own
+  // Draws the desktop's table, or the phone's for a window of this size and scale. The table's own
   // elements are placed by the scene, which says where the wood is with placeWood().
   setLayout(layout: ViewLayout): void {
     this.layout = layout;
     this.stage.hidden = layout.kind === "desktop";
-    this.root.classList.toggle("scaled", layout.kind === "scaled");
+    this.root.classList.toggle("phone", layout.kind === "phone");
     setAttr(this.root, "data-fit", layout.kind === "desktop" ? layout.fit : null);
     if (layout.kind === "desktop") {
       this.stage.style.width = "";
@@ -126,11 +126,11 @@ export class TableView {
     style.setProperty("--scale", String(layout.scale));
   }
 
-  // Puts the scaled table's wood where the layout has it. The table space is drawn at the window's own
+  // Puts the phone's wood where the layout has it. The table space is drawn at the window's own
   // units, scaled with the stage, and the played cards, which are in the stage, carry the same transform.
   placeWood(wood: Wood): string {
     const into = woodTransform(wood);
-    if (this.layout.kind === "scaled") {
+    if (this.layout.kind === "phone") {
       this.space.style.transform = `scale(${this.layout.scale}) ${into}`;
       this.root.style.setProperty("--s", String(this.layout.scale));
     }
@@ -151,7 +151,7 @@ export class TableView {
   // Fits the table to the view as it is now, and says so unless `notify` is false: a draw that places the
   // table's elements itself fits it first.
   refit(notify = true): void {
-    if (this.layout.kind === "scaled") {
+    if (this.layout.kind === "phone") {
       return;
     }
     const size = { w: this.root.clientWidth, h: this.root.clientHeight };

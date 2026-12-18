@@ -64,6 +64,8 @@ export interface Hang {
   scale: number;
   leastTop: number;
   upward?: boolean;
+  // Where the pill hangs, where its place is not simply over the panel: the top and the middle of its width.
+  at?: { x: number; y: number };
 }
 
 export class BidBubble {
@@ -109,8 +111,8 @@ export class BidBubble {
 
   // The pill hangs from the panel's top, centred, and is scaled about its top middle; or stands on its foot, scaled about
   // its bottom middle.
-  private stand({ panel, scale, leastTop, upward = false }: Hang): void {
-    const at = anchorOver(panel, scale);
+  private stand({ panel, scale, leastTop, upward = false, at: given }: Hang): void {
+    const at = given ?? anchorOver(panel, scale);
     const style = this.element.style;
     this.element.classList.toggle("upward", upward);
     style.left = `${at.x}px`;

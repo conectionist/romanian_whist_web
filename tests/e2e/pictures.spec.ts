@@ -59,7 +59,7 @@ test("a card whose request stalls is let go of when its time is up, asked for ag
   }
 });
 
-test.describe("on the scaled table", () => {
+test.describe("on the phone table", () => {
   test.use({ viewport: { width: 832, height: 384 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
 
   test("a picture whose request fails while its sheet is closed is drawn when the sheet opens again", async ({ page }) => {
@@ -105,7 +105,7 @@ test.describe("on the scaled table", () => {
     await bids.first().waitFor();
 
     // The last trick's sheet has pictures of its own, asked for while it is open and failing after it has closed.
-    await page.locator('.stage [data-round-button="last-trick"]').tap();
+    await page.locator('.stage [data-button="last-trick"]').tap();
     await expect(sheet(page, "last-trick")).toBeVisible();
     await expect(sheet(page, "last-trick").locator(".mini-face")).toHaveCount(3);
     await expect(sheet(page, "last-trick").locator(".mini-face").first()).toHaveAttribute("src", CARD);
@@ -116,9 +116,9 @@ test.describe("on the scaled table", () => {
     holding = false;
     await Promise.all(held.map((route) => route.abort("connectionreset")));
     // The table's own trump card is asked for again, and so are the cards the closed sheet keeps.
-    await expect.poll(() => drawn(".stage .trump-card"), { timeout: 10_000 }).toBe(true);
+    await expect.poll(() => drawn(".stage .trump-tray .face img"), { timeout: 10_000 }).toBe(true);
 
-    await page.locator('.stage [data-round-button="last-trick"]').tap();
+    await page.locator('.stage [data-button="last-trick"]').tap();
     await expect(sheet(page, "last-trick")).toBeVisible();
     await expect.poll(() => drawn(".sheet:not([hidden]) .mini-face"), { timeout: 5000 }).toBe(true);
   });

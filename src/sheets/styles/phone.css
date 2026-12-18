@@ -1,7 +1,7 @@
-/* The sheets and the main menu on the scaled table. The layer, like the table, is the window in its own units, from 640 by
+/* The sheets and the main menu on the phone's table. The layer, like the table, is the window in its own units, from 640 by
    360 up, scaled by --scale, so a sheet is drawn at the sizes it has and grows with the window. */
 
-.window[data-layout="scaled"] .sheet-layer {
+.window[data-layout="phone"] .sheet-layer {
   left: 0;
   top: var(--banner-room, 0px);
   right: auto;
@@ -12,12 +12,12 @@
   transform-origin: 0 0;
 }
 
-.window[data-layout="scaled"] .sheet-layer::before {
+.window[data-layout="phone"] .sheet-layer::before {
   height: calc(var(--banner-room, 0px) / var(--scale, 1));
 }
 
-/* What every scaled sheet is: a column that scrolls, its actions pinned to its foot. */
-.window[data-layout="scaled"] .sheet[data-placement] {
+/* What every sheet is here: a column that scrolls, its actions pinned to its foot. */
+.window[data-layout="phone"] .sheet[data-placement] {
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
@@ -27,25 +27,25 @@
   background: linear-gradient(180deg, rgb(40, 29, 19), rgb(19, 13, 8));
 }
 
-.window[data-layout="scaled"] .sheet[data-placement] > * {
+.window[data-layout="phone"] .sheet[data-placement] > * {
   flex: none;
   margin-left: 18px;
   margin-right: 18px;
 }
 
-.window[data-layout="scaled"] .sheet[data-placement] > .sheet-title {
+.window[data-layout="phone"] .sheet[data-placement] > .sheet-title {
   margin-top: 14px;
   font-size: 26px;
   line-height: 1.2;
   text-wrap: balance;
 }
 
-.window[data-layout="scaled"] .sheet[data-placement] > .sheet-meta {
+.window[data-layout="phone"] .sheet[data-placement] > .sheet-meta {
   font-size: 15.5px;
   line-height: 1.4;
 }
 
-.window[data-layout="scaled"] .sheet[data-placement] > .sheet-actions {
+.window[data-layout="phone"] .sheet[data-placement] > .sheet-actions {
   position: sticky;
   bottom: 0;
   z-index: 3;
@@ -57,45 +57,45 @@
   background: rgb(19, 13, 8);
 }
 
-.window[data-layout="scaled"] .sheet[data-placement] > .sheet-actions .sheet-btn {
+.window[data-layout="phone"] .sheet[data-placement] > .sheet-actions .sheet-btn {
   flex: 1 1 0;
   min-height: 44px;
 }
 
-.window[data-layout="scaled"] .sheet[data-placement] > .sheet-actions:not(:has(*)) {
+.window[data-layout="phone"] .sheet[data-placement] > .sheet-actions:not(:has(*)) {
   display: none;
 }
 
 /* The foot of a sheet with nothing above it that scrolls keeps its place under the content. */
-.window[data-layout="scaled"] .sheet[data-placement]::after {
+.window[data-layout="phone"] .sheet[data-placement]::after {
   content: none;
 }
 
 /* A control the finger has to hit is 44 across in the window's units, which are 44 pixels or more where the table is
    drawn at full size. A key that scrolls a control into view leaves it clear of what is pinned. */
-.window[data-layout="scaled"] .sheet[data-placement] .field,
-.window[data-layout="scaled"] .sheet[data-placement] .sheet-btn.small {
+.window[data-layout="phone"] .sheet[data-placement] .field,
+.window[data-layout="phone"] .sheet[data-placement] .sheet-btn.small {
   height: 44px;
 }
 
-.window[data-layout="scaled"] .sheet[data-placement] .check {
+.window[data-layout="phone"] .sheet[data-placement] .check {
   height: auto;
   min-height: 44px;
 }
 
-.window[data-layout="scaled"] .sheet[data-placement] {
+.window[data-layout="phone"] .sheet[data-placement] {
   scroll-padding-bottom: 76px;
 }
 
 /* A page's actions are not pinned, so only its bar is clear of what scrolls to the top. */
-.window[data-layout="scaled"] .sheet[data-placement="page"] {
+.window[data-layout="phone"] .sheet[data-placement="page"] {
   scroll-padding-top: 76px;
   scroll-padding-bottom: 12px;
 }
 
 /* A bottom sheet rises from the foot of the window, wide enough for its table and no wider than a phone's
    thumbs reach. */
-.window[data-layout="scaled"] .sheet[data-placement="bottom"] {
+.window[data-layout="phone"] .sheet[data-placement="bottom"] {
   left: 50%;
   top: auto;
   bottom: 0;
@@ -107,7 +107,7 @@
   transform: translateX(-50%);
 }
 
-.window[data-layout="scaled"] .sheet[data-placement="bottom"]::before {
+.window[data-layout="phone"] .sheet[data-placement="bottom"]::before {
   content: "";
   flex: none;
   align-self: center;
@@ -119,7 +119,7 @@
 }
 
 /* A side sheet at the right, the table in view beside it. */
-.window[data-layout="scaled"] .sheet[data-placement="side"] {
+.window[data-layout="phone"] .sheet[data-placement="side"] {
   left: auto;
   right: 0;
   top: 0;
@@ -131,36 +131,36 @@
   border-right: 0;
 }
 
-.window[data-layout="scaled"] .sheet[data-placement="side"] .sheet-table {
+.window[data-layout="phone"] .sheet[data-placement="side"] .sheet-table {
   max-width: 100%;
   overflow-x: auto;
 }
 
 /* A column is as wide as its words, and the table scrolls sideways where they do not fit. */
-.window[data-layout="scaled"] .sheet[data-placement="side"] .sheet-table .th,
-.window[data-layout="scaled"] .sheet[data-placement="side"] .sheet-table .td {
+.window[data-layout="phone"] .sheet[data-placement="side"] .sheet-table .th,
+.window[data-layout="phone"] .sheet[data-placement="side"] .sheet-table .td {
   min-width: auto;
   padding-left: 10px;
   padding-right: 10px;
 }
 
-.window[data-layout="scaled"] .sheet[data-placement="side"] .mini-row {
+.window[data-layout="phone"] .sheet[data-placement="side"] .mini-row {
   flex-wrap: wrap;
   gap: 10px;
 }
 
-.window[data-layout="scaled"] .sheet[data-placement="side"] .mini,
-.window[data-layout="scaled"] .sheet[data-placement="side"] .mini-face {
+.window[data-layout="phone"] .sheet[data-placement="side"] .mini,
+.window[data-layout="phone"] .sheet[data-placement="side"] .mini-face {
   width: 72px;
 }
 
-.window[data-layout="scaled"] .sheet[data-placement="side"] .mini-face {
+.window[data-layout="phone"] .sheet[data-placement="side"] .mini-face {
   height: auto !important;
 }
 
 /* A page fills the window: a bar with Back, the title and the page's one action, always in reach, and the content
    scrolling under it. */
-.window[data-layout="scaled"] .sheet[data-placement="page"] {
+.window[data-layout="phone"] .sheet[data-placement="page"] {
   left: 0;
   top: 0;
   width: auto;
@@ -175,7 +175,7 @@
   background: radial-gradient(ellipse at 50% 0%, #2a190d 0%, #150d07 55%, #0b0704 100%);
 }
 
-.window[data-layout="scaled"] .sheet[data-placement="page"] > .page-bar {
+.window[data-layout="phone"] .sheet[data-placement="page"] > .page-bar {
   position: sticky;
   top: 0;
   z-index: 5;
@@ -190,7 +190,7 @@
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
 }
 
-.window[data-layout="scaled"] .sheet[data-placement="page"] .page-bar > .sheet-title {
+.window[data-layout="phone"] .sheet[data-placement="page"] .page-bar > .sheet-title {
   flex: 1;
   min-width: 0;
   margin: 0 4px;
@@ -201,13 +201,13 @@
   white-space: nowrap;
 }
 
-.window[data-layout="scaled"] .sheet[data-placement="page"] .page-bar > .sheet-btn {
+.window[data-layout="phone"] .sheet[data-placement="page"] .page-bar > .sheet-btn {
   flex: none;
 }
 
 /* What keeps the page from going ahead is said in the bar, between the title and the button it explains, wherever the
    page is scrolled. The title keeps its width, and the bar grows by the line that does not fit. */
-.window[data-layout="scaled"] .sheet[data-placement="page"] .page-bar > :is(.ng-error, .lobby-note) {
+.window[data-layout="phone"] .sheet[data-placement="page"] .page-bar > :is(.ng-error, .lobby-note) {
   flex: 1 1 0;
   min-width: 0;
   min-height: 0;
@@ -220,24 +220,24 @@
 }
 
 /* Empty it takes no room: its margin gives back the gap the bar leaves beside an item without width. */
-.window[data-layout="scaled"] .sheet[data-placement="page"] .page-bar > :is(.ng-error, .lobby-note):empty {
+.window[data-layout="phone"] .sheet[data-placement="page"] .page-bar > :is(.ng-error, .lobby-note):empty {
   flex: none;
   margin: 0 0 0 -4px;
   padding: 0;
 }
 
-.window[data-layout="scaled"] .sheet[data-placement="page"] .page-bar:has(> :is(.ng-error, .lobby-note):not(:empty)) > .sheet-title {
+.window[data-layout="phone"] .sheet[data-placement="page"] .page-bar:has(> :is(.ng-error, .lobby-note):not(:empty)) > .sheet-title {
   flex: 0 1 auto;
 }
 
 /* A host's bar says why Start is grey, so the line under the title, which says nearly the same, is left out: also with every
    seat taken, so that the seats do not move as the last one is filled. */
-.window[data-layout="scaled"] .sheet[data-sheet="lobby"][data-placement="page"][data-host] > .sheet-meta {
+.window[data-layout="phone"] .sheet[data-sheet="lobby"][data-placement="page"][data-host] > .sheet-meta {
   display: none;
 }
 
 /* The page's actions that are not its one: a button of its own in the content, and Cancel is the Back button. */
-.window[data-layout="scaled"] .sheet[data-placement="page"] > .sheet-actions {
+.window[data-layout="phone"] .sheet[data-placement="page"] > .sheet-actions {
   position: static;
   margin: 14px 18px 18px;
   padding: 0;
@@ -245,16 +245,16 @@
   background: none;
 }
 
-.window[data-layout="scaled"] .sheet[data-placement="page"] [data-action="cancel"] {
+.window[data-layout="phone"] .sheet[data-placement="page"] [data-action="cancel"] {
   display: none;
 }
 
-.window[data-layout="scaled"] .sheet[data-placement="page"] > :nth-child(2) {
+.window[data-layout="phone"] .sheet[data-placement="page"] > :nth-child(2) {
   margin-top: 16px;
 }
 
 /* New Game's form is a column in the middle of the window, whose whole width is too much for a name. */
-.window[data-layout="scaled"] .sheet[data-sheet="new-game"] > .ng-body {
+.window[data-layout="phone"] .sheet[data-sheet="new-game"] > .ng-body {
   width: calc(100% - 36px);
   max-width: 640px;
   margin-left: auto;
@@ -264,31 +264,31 @@
 /* The round history: a page whose table the whole window shows, scrolling both ways where it must under the bar, with
    its headings and its first column held in view. A column is as wide as its words, and wider where the window has the
    room. */
-.window[data-layout="scaled"] .sheet[data-sheet="history"][data-placement="page"] {
+.window[data-layout="phone"] .sheet[data-sheet="history"][data-placement="page"] {
   overflow: auto;
 }
 
-.window[data-layout="scaled"] .sheet[data-sheet="history"][data-placement="page"] > .page-bar {
+.window[data-layout="phone"] .sheet[data-sheet="history"][data-placement="page"] > .page-bar {
   left: 0;
   width: 100%;
 }
 
-.window[data-layout="scaled"] .sheet[data-sheet="history"][data-placement="page"] > .sheet-actions {
+.window[data-layout="phone"] .sheet[data-sheet="history"][data-placement="page"] > .sheet-actions {
   display: none;
 }
 
-.window[data-layout="scaled"] .sheet[data-sheet="history"][data-placement="page"] > .sheet-meta {
+.window[data-layout="phone"] .sheet[data-sheet="history"][data-placement="page"] > .sheet-meta {
   position: sticky;
   left: 18px;
   width: max-content;
 }
 
-.window[data-layout="scaled"] .sheet[data-sheet="history"] .sheet-table {
+.window[data-layout="phone"] .sheet[data-sheet="history"] .sheet-table {
   grid-template-columns: repeat(var(--columns, 2), minmax(max-content, 1fr));
   margin-bottom: 18px;
 }
 
-.window[data-layout="scaled"] .sheet[data-sheet="history"] .sheet-table .th {
+.window[data-layout="phone"] .sheet[data-sheet="history"] .sheet-table .th {
   position: sticky;
   top: 63px;
   z-index: 2;
@@ -297,18 +297,18 @@
   background: #17100a;
 }
 
-.window[data-layout="scaled"] .sheet[data-sheet="history"] .sheet-table .first {
+.window[data-layout="phone"] .sheet[data-sheet="history"] .sheet-table .first {
   position: sticky;
   left: 0;
   z-index: 1;
   background: #17100a;
 }
 
-.window[data-layout="scaled"] .sheet[data-sheet="history"] .sheet-table .th.first {
+.window[data-layout="phone"] .sheet[data-sheet="history"] .sheet-table .th.first {
   z-index: 3;
 }
 
-.window[data-layout="scaled"] .sheet[data-sheet="history"] .sheet-table .span {
+.window[data-layout="phone"] .sheet[data-sheet="history"] .sheet-table .span {
   position: sticky;
   left: 0;
   width: max-content;
@@ -316,11 +316,11 @@
 
 /* The rules: a page with the switch over the right of its bar and no Close, whose views scroll and not the page. The words are
    a column in the middle of the window, whose whole width is too long a line to read. */
-.window[data-layout="scaled"] .sheet[data-sheet="rules"][data-placement="page"] > .sheet-actions {
+.window[data-layout="phone"] .sheet[data-sheet="rules"][data-placement="page"] > .sheet-actions {
   display: none;
 }
 
-.window[data-layout="scaled"] .sheet[data-sheet="rules"][data-placement="page"] > .sheet-switch {
+.window[data-layout="phone"] .sheet[data-sheet="rules"][data-placement="page"] > .sheet-switch {
   position: absolute;
   top: 9.5px;
   right: 10px;
@@ -328,44 +328,44 @@
   margin: 0;
 }
 
-.window[data-layout="scaled"] .sheet[data-sheet="rules"][data-placement="page"] > .rules-views {
+.window[data-layout="phone"] .sheet[data-sheet="rules"][data-placement="page"] > .rules-views {
   flex: 1 1 0;
   min-height: 0;
   margin: 0;
 }
 
-.window[data-layout="scaled"] .sheet[data-sheet="rules"] .rules-views::before {
+.window[data-layout="phone"] .sheet[data-sheet="rules"] .rules-views::before {
   content: none;
 }
 
-.window[data-layout="scaled"] .sheet[data-sheet="rules"] .rules-view {
+.window[data-layout="phone"] .sheet[data-sheet="rules"] .rules-view {
   padding: 14px 18px 18px;
 }
 
-.window[data-layout="scaled"] .sheet[data-sheet="rules"] .rules-view:focus-visible {
+.window[data-layout="phone"] .sheet[data-sheet="rules"] .rules-view:focus-visible {
   outline-offset: -3px;
 }
 
-.window[data-layout="scaled"] .sheet[data-sheet="rules"] .rules-view > * {
+.window[data-layout="phone"] .sheet[data-sheet="rules"] .rules-view > * {
   max-width: 58ch;
   margin: 0 auto;
   line-height: 24px;
 }
 
-.window[data-layout="scaled"] .sheet[data-sheet="rules"] .rules {
+.window[data-layout="phone"] .sheet[data-sheet="rules"] .rules {
   padding-left: 18px;
 }
 
-.window[data-layout="scaled"] .sheet[data-sheet="rules"] .full-rules h3 {
+.window[data-layout="phone"] .sheet[data-sheet="rules"] .full-rules h3 {
   font-size: 22px;
   line-height: 26px;
 }
 
-.window[data-layout="scaled"] .sheet[data-sheet="rules"] .rules li {
+.window[data-layout="phone"] .sheet[data-sheet="rules"] .rules li {
   margin-bottom: 4px;
 }
 
-.window[data-layout="scaled"] .sheet[data-sheet="rules"] .rules li::before {
+.window[data-layout="phone"] .sheet[data-sheet="rules"] .rules li::before {
   top: 9px;
 }
 
@@ -373,7 +373,7 @@
   display: none;
 }
 
-.window[data-layout="scaled"] .page-back {
+.window[data-layout="phone"] .page-back {
   display: grid;
   flex: none;
   place-items: center;
@@ -387,102 +387,15 @@
   cursor: pointer;
 }
 
-.window[data-layout="scaled"] .page-back svg {
+.window[data-layout="phone"] .page-back svg {
   width: 24px;
   height: 24px;
 }
 
-.window[data-layout="scaled"] .page-back:active,
-.window[data-layout="scaled"] .page-back:focus-visible {
+.window[data-layout="phone"] .page-back:active,
+.window[data-layout="phone"] .page-back:focus-visible {
   background: rgba(242, 211, 140, 0.12);
   outline: none;
-}
-
-/* The scoreboard: the trick's details over three tabs. */
-.sheet.scores .trickpanel.in-sheet,
-.sheet.scores .score.in-sheet {
-  position: static;
-  width: auto;
-  max-width: none;
-  padding: 9px 12px;
-  background: rgba(0, 0, 0, 0.2);
-  box-shadow: none;
-  border-radius: 8px;
-  transform: none;
-  text-align: left;
-}
-
-.sheet.scores .trickpanel.in-sheet {
-  margin-top: 12px;
-  font-size: 14.5px;
-  line-height: 1.4;
-}
-
-.sheet.scores .trickpanel.in-sheet .tp-title {
-  font-size: 18px;
-}
-
-.sheet.scores .trickpanel.in-sheet .tp-prompt:empty {
-  display: none;
-}
-
-.sheet.scores .score.in-sheet {
-  margin-top: 6px;
-}
-
-/* The rows stand under the bids, which the scoreboard has no line of its own for. */
-.sheet.scores .score.in-sheet .score-grid {
-  margin-top: 8px;
-}
-
-.sheet-tabs {
-  display: flex;
-  margin-top: 14px;
-  border-bottom: 1px solid var(--hud-rule);
-}
-
-/* The tablist is the two tabs, and the button for the history stands between them. */
-.sheet-tablist {
-  display: contents;
-}
-
-.sheet-tab[data-tab="scores"] {
-  order: 1;
-}
-
-.sheet-tab[data-tab="history"] {
-  order: 2;
-}
-
-.sheet-tab[data-tab="last-trick"] {
-  order: 3;
-}
-
-.sheet-tab {
-  flex: 1 1 0;
-  min-height: 44px;
-  padding: 0 8px;
-  border: 0;
-  border-bottom: 3px solid transparent;
-  background: none;
-  font-family: var(--f-head);
-  font-size: 17px;
-  color: var(--muted);
-  cursor: pointer;
-}
-
-.sheet-tab[aria-selected="true"] {
-  border-bottom-color: var(--gold-bright);
-  color: var(--gold-bright);
-}
-
-.sheet-tab:focus-visible {
-  outline: 2px solid var(--gold-bright);
-  outline-offset: -3px;
-}
-
-.sheet-panel {
-  margin-top: 12px;
 }
 
 /* The menu as a list. */
@@ -537,8 +450,8 @@
   color: var(--muted);
 }
 
-/* The menu's list is for the tables that have no menu bar: the scaled one and the compact one. */
-.window:not([data-layout="scaled"]):not([data-compact]) .menu-sheet {
+/* The menu's list is for the tables that have no menu bar: the phone's and the compact one. */
+.window:not([data-layout="phone"]):not([data-compact]) .menu-sheet {
   display: none;
 }
 
@@ -551,7 +464,7 @@
   display: none;
 }
 
-.window[data-layout="scaled"] .menu-page {
+.window[data-layout="phone"] .menu-page {
   left: 0;
   top: 0;
   right: auto;
@@ -562,19 +475,19 @@
   transform-origin: 0 0;
 }
 
-.window[data-layout="scaled"] .menu-column {
+.window[data-layout="phone"] .menu-column {
   flex-direction: row;
   gap: 40px;
   zoom: 1;
 }
 
-.window[data-layout="scaled"] .menu-logo {
+.window[data-layout="phone"] .menu-logo {
   --plaque-scale: 1.1;
   width: 297px;
   height: 156.2px;
 }
 
-.window[data-layout="scaled"] .menu-actions {
+.window[data-layout="phone"] .menu-actions {
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -582,23 +495,23 @@
   width: 280px;
 }
 
-.window[data-layout="scaled"] .menu-buttons {
+.window[data-layout="phone"] .menu-buttons {
   margin-top: 0;
   gap: 10px;
 }
 
-.window[data-layout="scaled"] .menu-btn {
+.window[data-layout="phone"] .menu-btn {
   height: 60px;
 }
 
-.window[data-layout="scaled"] .menu-foot {
+.window[data-layout="phone"] .menu-foot {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   gap: 6px;
 }
 
-.window[data-layout="scaled"] .menu-source {
+.window[data-layout="phone"] .menu-source {
   margin-top: 0;
   font-size: 14px;
 }

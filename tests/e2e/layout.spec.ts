@@ -21,17 +21,26 @@ async function atTable(page: Page, path = "/?solo=3&seed=7&speed=4"): Promise<vo
 }
 
 // A window the table is laid out for, under a mouse, is 0.85 of 1366 by 686 or more both ways. A smaller one that is at
-// least 950 by 600 and not taller than wide has the compact table, and any other the whole table.
+// least 950 by 600 and not taller than wide has the compact table, any other that is not taller than wide the phone's, and an
+// upright one the whole table.
 const laidFor = (width: number, height: number) => {
   if (Math.min(width / 1366, height / 686) >= 0.85) {
     return "laid";
   }
-  return width >= 950 && height >= 600 && height <= width ? "compact" : "whole";
+  if (height > width) {
+    return "whole";
+  }
+  return width >= 950 && height >= 600 ? "compact" : "phone";
 };
 
 async function resize(page: Page, width: number, height: number): Promise<void> {
   await page.setViewportSize({ width, height });
-  await expect(fit(page)).toHaveAttribute("data-fit", laidFor(width, height));
+  const wanted = laidFor(width, height);
+  if (wanted === "phone") {
+    await expect(page.locator(".window")).toHaveAttribute("data-layout", "phone");
+  } else {
+    await expect(fit(page)).toHaveAttribute("data-fit", wanted);
+  }
   // The window has been still for longer than a drag, and the table has settled in it.
   await page.waitForTimeout(400);
 }
@@ -68,7 +77,8 @@ test("a game goes on through a window dragged from a laid out table to a compact
     await resize(page, width, height);
     expect(await state(page), `${width} by ${height}`).toEqual(before);
     // The panels and the bid strip are on the table, inside the window.
-    for (const selector of [".roundpanel", ".bidstrip:not([hidden])", ".seat[data-seat='0']"]) {
+    const parts = laidFor(width, height) === "phone" ? [".round-chip", ".bidstrip:not([hidden])", ".seat.mine"] : [".roundpanel", ".bidstrip:not([hidden])", ".seat[data-seat='0']"];
+    for (const selector of parts) {
       const box = (await page.locator(selector).boundingBox())!;
       expect(box.x, `${selector} at ${width} by ${height}`).toBeGreaterThanOrEqual(-0.5);
       expect(box.y, `${selector} at ${width} by ${height}`).toBeGreaterThanOrEqual(-0.5);

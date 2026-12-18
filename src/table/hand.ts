@@ -5,8 +5,8 @@ import { CardView } from "./card";
 import { handLabelFor } from "./names";
 import { sizeForHeight } from "./cards";
 import { cardPlacement, scaledAbout } from "./geometry/hand";
-import { cardSize } from "./geometry/scaled";
-import type { ScaledFan } from "./geometry/spots";
+import { cardSize } from "./geometry/phone";
+import type { PhoneFan } from "./geometry/spots";
 import { touched } from "./pointer";
 import { handCardHeight, type Placement, type Point } from "./space";
 
@@ -63,9 +63,9 @@ export class HandView {
   private onPress: (slot: number, pointer: Pointer) => void = () => undefined;
   private onFocus: (slot: number) => void = () => undefined;
   private count = 0;
-  // The scaled table's fan, which sets the cards' size and places them in the window's units; none on the
+  // The phone's fan, which sets the cards' size and places them in the window's units; none on the
   // desktop's, whose cards are in the table's.
-  private fan: ScaledFan | null = null;
+  private fan: PhoneFan | null = null;
   // The slot picked, which rises as the one under the cursor does.
   private selected: number | null = null;
   private shown: HandModel = { entries: [], backs: 0, positions: [], playable: false };
@@ -84,8 +84,8 @@ export class HandView {
     this.onFocus = onFocus;
   }
 
-  // The fan to draw the cards in: the scaled table's, or none for the desktop's.
-  setFan(fan: ScaledFan | null): void {
+  // The fan to draw the cards in: the phone's, or none for the desktop's.
+  setFan(fan: PhoneFan | null): void {
     this.fan = fan;
   }
 

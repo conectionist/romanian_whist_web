@@ -212,15 +212,9 @@
   border-radius: 50%;
 }
 
-/* The round logo, drawn in a frame 215 / 0.9 across at 0.9, as the desktop draws it. */
+/* The logo, a panel on the main menu and the language dialog, which give it its size and its place. */
 .medal {
   position: absolute;
-  left: 768px;
-  top: 512px;
-  width: calc(215px / 0.9);
-  height: calc(215px / 0.9);
-  transform: translate(-50%, -50%) scale(calc(0.9 * var(--logo-k, 1)));
-  border-radius: 50%;
   border: 2px solid var(--logo-border);
   background: radial-gradient(ellipse at 50% 40%, var(--logo-centre) 0%, var(--logo-middle) 70%, var(--logo-edge) 100%);
   box-shadow:
@@ -236,14 +230,12 @@
   position: absolute;
   inset: 6px;
   border: 1px solid var(--logo-inner-line);
-  border-radius: 50%;
 }
 
 .medal-stack {
   display: flex;
   flex-direction: column;
   align-items: center;
-  transform: scale(var(--fit, 1));
   color: var(--logo-ornament);
 }
 

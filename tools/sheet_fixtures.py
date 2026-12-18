@@ -258,7 +258,6 @@ def main():
     write('sheet-history-long', fixture('sheet-history-long.png', fewer(state(history=history()), 6, [
         'Alexandrina-Maria', 'Constantin-Mihai', 'Gheorghița Elena', 'Bogdănescu Radu', 'Ecaterina Ioana', 'Mălina-Ioana Ana']), sheet='history'))
     write('sheet-last-trick', fixture('sheet-last-trick.png', state(lastTrick=last_trick()), sheet='last-trick'))
-    write('sheet-scores', fixture('sheet-scores.png', state(history=history(), lastTrick=last_trick()), sheet='scores'))
     write('sheet-menu-online', fixture('sheet-menu-online.png', state(table=online_table()), sheet='pause'))
     write('sheet-new-game', fixture('sheet-new-game.png', state(), sheet='new-game'))
     write('sheet-new-game-more', fixture('sheet-new-game-more.png', state(), sheet='new-game', open=['more']))

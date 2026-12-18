@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fitFor, spaceTransform } from "../../src/table/view";
-import { LOGO_SIDE, letteringScale, logoLinesFrom } from "../../src/table/tableTop";
+import { logoLinesFrom } from "../../src/table/tableTop";
 import { fitBox, marginBottom, marginTop, marginX } from "../../src/table/space";
 
 describe("fitting the table to the view", () => {
@@ -32,25 +32,9 @@ describe("fitting the table to the view", () => {
 });
 
 describe("the logo", () => {
-  it("is a frame 215 over 0.9 across", () => {
-    expect(LOGO_SIDE).toBeCloseTo(238.889, 3);
-  });
-
   it("splits the phrase at line breaks and drops empty lines", () => {
     expect(logoLinesFrom("Romanian\nWhist")).toEqual(["Romanian", "Whist"]);
     expect(logoLinesFrom("  One line  ")).toEqual(["One line"]);
     expect(logoLinesFrom("A\n\n B \n")).toEqual(["A", "B"]);
-  });
-
-  it("leaves words that fit at their size, and scales down the ones that do not", () => {
-    expect(letteringScale(LOGO_SIDE, 60, 2)).toBe(1);
-    const wide = letteringScale(LOGO_SIDE, 400, 2);
-    expect(wide).toBeLessThan(1);
-    expect(wide).toBeGreaterThan(0);
-  });
-
-  it("keeps the ornaments inside too, however short the words", () => {
-    expect(letteringScale(LOGO_SIDE, 10, 2)).toBeLessThanOrEqual(1);
-    expect(letteringScale(60, 10, 2)).toBeLessThan(1);
   });
 });

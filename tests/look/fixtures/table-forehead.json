@@ -1,0 +1,178 @@
+{
+  "shot": {
+    "file": "table-forehead.png",
+    "height": 1080,
+    "view": "window",
+    "width": 1920
+  },
+  "state": {
+    "game": 1,
+    "held": null,
+    "history": [],
+    "lastTrick": null,
+    "prompt": {
+      "deadline": null,
+      "first": false,
+      "forbidden": 0,
+      "handSize": 1,
+      "id": 1,
+      "kind": "bet",
+      "max": 1,
+      "roundType": "forehead"
+    },
+    "snapshot": {
+      "active": 0,
+      "bets": {
+        "placed": 3,
+        "sum": 1
+      },
+      "forbiddenBet": 0,
+      "phase": "betting",
+      "round": {
+        "count": 24,
+        "index": 13,
+        "leader": 1,
+        "trick": 0,
+        "tricks": 1,
+        "trump": "QD",
+        "type": "forehead"
+      },
+      "seats": [
+        {
+          "bet": null,
+          "bidOrder": 4,
+          "cards": 1,
+          "losses": 0,
+          "name": "You",
+          "roundScore": 0,
+          "total": 0,
+          "wins": 0,
+          "won": 0
+        },
+        {
+          "bet": 1,
+          "bidOrder": 1,
+          "cards": 1,
+          "losses": 0,
+          "name": "Bogdan",
+          "roundScore": 0,
+          "total": 0,
+          "wins": 0,
+          "won": 0,
+          "hand": [
+            "KH"
+          ]
+        },
+        {
+          "bet": 0,
+          "bidOrder": 2,
+          "cards": 1,
+          "losses": 0,
+          "name": "Ana",
+          "roundScore": 0,
+          "total": 0,
+          "wins": 0,
+          "won": 0,
+          "hand": [
+            "JC"
+          ]
+        },
+        {
+          "bet": 0,
+          "bidOrder": 3,
+          "cards": 1,
+          "losses": 0,
+          "name": "Costel",
+          "roundScore": 0,
+          "total": 0,
+          "wins": 0,
+          "won": 0,
+          "hand": [
+            "9S"
+          ]
+        }
+      ],
+      "status": "inProgress",
+      "table": {
+        "cards": [],
+        "leadSuit": null,
+        "ledBy": 1
+      },
+      "you": 0
+    },
+    "table": {
+      "code": "HAND01",
+      "host": 0,
+      "mode": "solo",
+      "paused": false,
+      "seats": [
+        {
+          "avatar": "man-dark-hair-beard",
+          "gender": "male",
+          "kind": "human",
+          "name": "You",
+          "presence": "here",
+          "you": true
+        },
+        {
+          "avatar": "man-hat-mustache",
+          "gender": "male",
+          "kind": "computer",
+          "level": "low-risk",
+          "name": "Bogdan"
+        },
+        {
+          "avatar": "woman-long-brown-hair",
+          "gender": "female",
+          "kind": "computer",
+          "level": "ducking",
+          "name": "Ana"
+        },
+        {
+          "avatar": "man-white-hair-hat",
+          "gender": "male",
+          "kind": "computer",
+          "level": "low-risk",
+          "name": "Costel"
+        }
+      ],
+      "settings": {
+        "allOneCardForehead": false,
+        "botSpeed": 4,
+        "foreheadAndHidden": false,
+        "seats": [
+          {
+            "avatar": "man-dark-hair-beard",
+            "gender": "male",
+            "kind": "human",
+            "name": "You"
+          },
+          {
+            "avatar": "man-hat-mustache",
+            "gender": "male",
+            "kind": "computer",
+            "level": "low-risk",
+            "name": "Bogdan"
+          },
+          {
+            "avatar": "woman-long-brown-hair",
+            "gender": "female",
+            "kind": "computer",
+            "level": "ducking",
+            "name": "Ana"
+          },
+          {
+            "avatar": "man-white-hair-hat",
+            "gender": "male",
+            "kind": "computer",
+            "level": "low-risk",
+            "name": "Costel"
+          }
+        ],
+        "structure": "1-8-1",
+        "waitAfterRound": false
+      },
+      "state": "playing"
+    }
+  }
+}

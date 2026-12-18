@@ -10,7 +10,6 @@ import { rulesOf, type Setup } from "../lobby/setup";
 import type { Profile } from "../net/protocol";
 import type { MenuSheet, SheetName } from "../play/sheets";
 import { holdAwaitsYou, isOnline, inLobby, gameOn, scoredRound } from "../play/sheets";
-import { modelOf } from "../play/model";
 import type { StoreState } from "../play/store";
 import { storedItems } from "../storage/stored";
 import { AboutSheet, fieldsFor as aboutFields } from "./aboutSheet";
@@ -18,7 +17,6 @@ import { SettingsSheet, type SettingsValues } from "./settingsSheet";
 import { GameOverSheet, failureFields, fieldsFor as gameOverFields, resultFor } from "./gameOverSheet";
 import { HistorySheet, fieldsFor as historyFields } from "./historySheet";
 import { MenuListSheet, fieldsFor as menuFields, listFor, type MenuKind } from "./menuListSheet";
-import { ScoresSheet, fieldsFor as scoresFields } from "./scoresSheet";
 import { LastTrickSheet, fieldsFor as lastTrickFields } from "./lastTrickSheet";
 import { SheetLayer } from "./layer";
 import { LeaveSheet } from "./leaveSheet";
@@ -43,7 +41,7 @@ export interface SheetActions extends LobbyActions {
   cancelJoin(): void;
   // The row of the menu list that leaves an online table: it asks first.
   askLeave(): void;
-  // The Back button of a page, on the scaled table: what Esc does.
+  // The Back button of a page, on the phone's table: what Esc does.
   back(): void;
   // About's Forget: the page's own storage is cleared and the page loaded anew.
   forgetBrowser(): void;
@@ -97,13 +95,11 @@ export interface RenderContext {
   waiting: string;
   // Whether the sheet that asked for a table still waits for the server's word on it.
   asking: boolean;
-  // Whether the table has no menu bar, as the scaled and the compact tables have none: its pause menu and its offer to
+  // Whether the table has no menu bar, as the phone's and the compact tables have none: its pause menu and its offer to
   // leave are a list.
   withoutBar?: boolean;
   // Whether the offer to leave is asked for itself and not as the list.
   leaving?: boolean;
-  // The sheet that was closed to come back to this one.
-  returnedFrom?: MenuSheet | null;
   // What About says of the page and the server it is talking to.
   versions?: Versions;
 }
@@ -124,7 +120,6 @@ export class Sheets {
   private readonly online: OnlineSheet;
   private readonly createTable: CreateTableSheet;
   private readonly lobby: LobbySheet;
-  private readonly scores: ScoresSheet;
   private readonly menu: MenuListSheet;
   // Which list is up, if one is: an online table's Leave table asks first, and a solo game's Main menu does not.
   private listed: MenuKind | null = null;
@@ -158,10 +153,8 @@ export class Sheets {
     });
     this.createTable = new CreateTableSheet({ create: (setup) => actions.createTable(setup), cancel: () => actions.closeMenu() }, random);
     this.lobby = new LobbySheet(actions);
-    this.scores = new ScoresSheet({ close: () => actions.closeMenu(), history: () => actions.openMenu("history") });
     this.menu = new MenuListSheet({ open: (sheet) => actions.openMenu(sheet), resume: () => actions.resume(), leave: () => (this.listed === "online" ? actions.askLeave() : actions.mainMenu()) });
     this.byName = {
-      scores: this.scores,
       round: this.round,
       history: this.history,
       "last-trick": this.lastTrick,
@@ -179,16 +172,13 @@ export class Sheets {
     this.layer = new SheetLayer([...Object.values(this.byName), this.menu], () => actions.back());
   }
 
-  // The sheets as the scaled table places them, or as the desktop's dialogs.
-  setScaledPlacement(scaled: boolean): void {
-    this.layer.setScaledPlacement(scaled);
+  // The sheets as the phone's table places them, or as the desktop's dialogs.
+  setPhonePlacement(phone: boolean): void {
+    this.layer.setPhonePlacement(phone);
   }
 
   // Shows this sheet, or none, filled from the store.
   render(name: SheetName | null, state: StoreState, context: RenderContext): void {
-    if (name !== "scores") {
-      this.scores.release();
-    }
     if (name === null) {
       this.layer.show(null);
       this.roundHolding = false;
@@ -223,13 +213,6 @@ export class Sheets {
       case "last-trick":
         this.lastTrick.update(lastTrickFields(state.lastTrick, seating, currentRound));
         break;
-      case "scores": {
-        const model = modelOf(state);
-        if (model !== null) {
-          this.scores.update(model, scoresFields(model, state.lastTrick, seating));
-        }
-        break;
-      }
       case "game-over": {
         const result = resultFor(state);
         const failed = state.stopped || result === null || state.snapshot?.status === "stopped";
@@ -267,9 +250,6 @@ export class Sheets {
     // is open, and the table's word on them would take a control out of a hand that is moving it.
     // A round sheet the game only rests on goes by itself, so it leaves the keyboard where it is; the
     // hold that often follows it a moment later gives the keyboard to its Continue.
-    if (name === "scores") {
-      this.scores.returning(context.returnedFrom === "history");
-    }
     const holding = name === "round" && state.held !== null;
     const shownNow = this.layer.show(this.byName[name], name !== "round" || holding);
     if (name === "round") {
@@ -296,10 +276,6 @@ export class Sheets {
 
   private opened(name: SheetName, state: StoreState, context: RenderContext): void {
     switch (name) {
-      case "scores":
-        // The scoreboard opens on its scores.
-        this.scores.select(0, false);
-        break;
       case "settings": {
         const solo = state.table === null ? this.memory.setup() : state.table.settings;
         const values: SettingsValues = { botSpeed: solo.botSpeed, waitAfterRound: solo.waitAfterRound, pace: this.memory.pace() };

@@ -1,8 +1,8 @@
 import { el, stamp, setText } from "../dom/el";
 import { emphasised, renderRuns, textOf, type Line, type Run } from "../dom/runs";
 import { t } from "../i18n/t";
-import { translateSentence, type Sentence } from "../i18n/person";
-import type { Suit } from "../net/protocol";
+import { translateGendered, translateSentence, type Gendered, type Sentence } from "../i18n/person";
+import type { Gender, Suit } from "../net/protocol";
 import type { PlayedCardView, TableModel } from "../play/model";
 import { cardLabel, suitOf, suitSymbol, type HandEntry } from "./cards";
 import { leadSeat } from "./geometry/trick";
@@ -158,6 +158,44 @@ export function fieldsFor(model: TableModel): Fields {
   return fields;
 }
 
+// Everything the panel can say of these players, as the widest it gets: each sentence about a seat with that seat's name in
+// it, in each gender it agrees with, and a title, two rows and a prompt each time.
+function widestFields(seats: readonly { name: string; gender: Gender }[]): Fields[] {
+  const card = ", 10\u2666";
+  const suit = suitSymbol("H");
+  const title = t("trickpanel", "Trick %1 of %2", [10, 10]);
+  const fixed: Line[] = [
+    [{ text: t("trickpanel", "You win the trick.") }],
+    [{ text: t("trickpanel", "Your turn. You must follow %1.", [suit]) }],
+    [{ text: t("trickpanel", "Your turn. No %1, you must trump.", [suit]) }],
+    [{ text: t("trickpanel", "Your turn. You lead.") }],
+    [{ text: t("trickpanel", "Your turn. Any card.") }],
+    [{ text: t("trickpanel", "Your bid. How many tricks?") }],
+    [{ text: t("trickpanel", "Final scores are in.") }],
+  ];
+  const fields: Fields[] = fixed.map((prompt) => ({ title, rows: [[{ text: t("trickpanel", "Winning: %1", [DASH]) }], [{ text: DASH }]], prompt }));
+  for (const { name, gender } of seats) {
+    const run: Run = { text: name, elide: true };
+    const leader = (variants: Gendered): Line => [
+      ...emphasised(translateGendered("trickpanel", variants, gender), [run]),
+      { text: ` \u00b7 ${t("trickpanel", "Led %1", [suit])}` },
+    ];
+    const bidFirst = (variants: Gendered): Line => emphasised(translateGendered("trickpanel", variants, gender), [run]);
+    const winning = emphasised(t("trickpanel", "Winning: %1"), [run, { text: card }]);
+    const prompts: Line[] = [
+      emphasised(t("trickpanel", "%1 wins the trick."), [run], false),
+      emphasised(t("trickpanel", "%1 is thinking\u2026"), [run], false),
+      emphasised(t("trickpanel", "Computer playing for %1"), [run], false),
+    ];
+    for (const prompt of prompts) {
+      fields.push({ title, rows: [leader(LEADER.others), winning], prompt });
+      fields.push({ title, rows: [leader(LEADER.yours), winning], prompt });
+      fields.push({ title: t("trickpanel", "Bidding"), rows: [bidFirst(FIRST_TO_BID.others), bidFirst(FIRST_TO_BID.yours)], prompt });
+    }
+  }
+  return fields;
+}
+
 export class TrickPanel {
   readonly element: HTMLElement;
   private readonly title = el("div", { class: "tp-title" });
@@ -183,6 +221,22 @@ export class TrickPanel {
     probe.element.style.visibility = "hidden";
     parent.append(probe.element);
     const size = { w: probe.element.offsetWidth, h: probe.element.offsetHeight };
+    probe.element.remove();
+    return size;
+  }
+
+  // The panel as large as it gets in a game with these players, in its own units: the widest of everything it can say of
+  // each of them, in the language it is in, and the tallest of its lines. It is drawn in `parent` unseen and taken away.
+  static widest(parent: HTMLElement, seats: readonly { name: string; gender: Gender }[]): Size {
+    const probe = new TrickPanel();
+    probe.element.style.visibility = "hidden";
+    parent.append(probe.element);
+    const size = { w: 0, h: 0 };
+    for (const fields of widestFields(seats)) {
+      probe.show(fields);
+      size.w = Math.max(size.w, probe.element.offsetWidth);
+      size.h = Math.max(size.h, probe.element.offsetHeight);
+    }
     probe.element.remove();
     return size;
   }

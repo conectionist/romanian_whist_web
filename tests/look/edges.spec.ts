@@ -80,7 +80,7 @@ function expectApart(m: Measured, where: string): void {
 const ALL = [2, 3, 4, 5, 6];
 const WINDOWS: { width: number; height: number; touch: boolean; compact: number[] }[] = [
   { width: 1366, height: 640, touch: false, compact: [] },
-  { width: 1366, height: 580, touch: false, compact: [] },
+  { width: 1366, height: 590, touch: false, compact: [] },
   { width: 1920, height: 1080, touch: false, compact: [] },
   { width: 1024, height: 768, touch: false, compact: ALL },
   { width: 1280, height: 800, touch: true, compact: ALL },
@@ -161,7 +161,7 @@ for (const { width, height, touch } of WINDOWS) {
 
 for (const [width, height] of [
   [1366, 640],
-  [1366, 580],
+  [1366, 590],
 ] as const) {
   test.describe(`the edge panels at ${width} by ${height}`, () => {
     test.use({ viewport: { width, height } });

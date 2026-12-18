@@ -2,11 +2,12 @@ import { el, setAttr, setText, stamp } from "../dom/el";
 import { t } from "../i18n/t";
 import { translateGendered, yourGender, type Gendered } from "../i18n/person";
 import type { TableModel } from "../play/model";
-import { centre, fitBox, handTop, stage, trumpTraySize, type Point, type Size } from "./space";
+import { centre, fitBox, handTop, stage, trumpTraySize, type Point, type Rect, type Size } from "./space";
 
 // The bid strip, src/table/BidStripItem.cpp: a panel while you bid, which offers every bid from 0 to the
-// most the hand allows. The desktop's table puts it between the tray and your hand; the scaled table puts it
-// in a band, with a note on how the bids stand or which one you may not make.
+// most the hand allows. The desktop's table puts it between the tray and your hand; the phone's puts it in a
+// row over your hand, with "Your bid" beside the bids and the note on how the bids stand, or which one you may not make,
+// left to a screen reader.
 
 // "You bid last", which Romanian says as a man or as a woman: "Licitezi ultimul", "Licitezi ultima".
 const YOU_BID_LAST: Gendered = {
@@ -63,41 +64,6 @@ export function fieldsFor(model: TableModel): Fields | null {
       ? t("bidstrip", "%1 bid so far, totalling %2 of %3 trick.", bids)
       : t("bidstrip", "%1 bid so far, totalling %2 of %3 tricks.", bids);
   return fields;
-}
-
-// The short reason for the one bid you may not make, or how the bids stand, which the scaled table gives on
-// the line above your hand when the strip has no room for its note. Null when there is no strip.
-export function shortNoteFor(model: TableModel): string | null {
-  const prompt = model.prompt;
-  if (prompt === null || prompt.kind !== "bet") {
-    return null;
-  }
-  if (prompt.forbidden !== null) {
-    return t("bidstrip", "Not %1: the bids would add up to %2.", [prompt.forbidden, prompt.max]);
-  }
-  const bids = [model.betSum, prompt.max];
-  return prompt.max === 1 ? t("roundpanel", "Bids so far: %1 of %2 trick", bids) : t("roundpanel", "Bids so far: %1 of %2 tricks", bids);
-}
-
-// The band the scaled table gives the strip, in its units: the strip is `w` wide from `x`, with its middle at
-// `y`.
-export interface Band {
-  x: number;
-  y: number;
-  w: number;
-}
-
-// Each bid is 48 wide with 8 between, the label beside them takes 108 and its gap and padding 24 more.
-const BID_PITCH = 56;
-const LABEL_ROOM = 108;
-const STRIP_PADDING = 24;
-
-// Whether "Your bid" stands beside the bids or leads the note, and how many bids make a row when they must
-// wrap: evenly, so a second row is not left with one.
-export function stripFlowFor(count: number, width: number): { inline: boolean; columns: number } {
-  const inline = width - STRIP_PADDING - LABEL_ROOM >= count * BID_PITCH - 8;
-  const fit = Math.max(1, Math.floor((width - (inline ? STRIP_PADDING + LABEL_ROOM : STRIP_PADDING) + 8) / BID_PITCH));
-  return { inline, columns: Math.ceil(count / Math.ceil(count / fit)) };
 }
 
 // Whether the strip offers this bid. A forbidden bid of zero is still forbidden, which is why this
@@ -174,13 +140,11 @@ export function stripTopFor(form: StripForm, facts: StripFacts): number {
 export class BidStrip {
   readonly element: HTMLElement;
   private readonly question = el("div", { class: "bid-question" });
-  // "Your bid", which stands in the scaled table where the question does on the desktop's.
+  // "Your bid", which stands in the phone's row where the question does on the desktop's.
   private readonly label = el("div", { class: "bid-label", attrs: { "aria-hidden": "true" }, text: t("bidstrip", "Your bid") });
   private readonly row = el("div", { class: "bid-row" });
-  private readonly lead = el("span", { class: "bid-lead", attrs: { "aria-hidden": "true" } });
-  private readonly words = el("span");
-  private readonly note = el("div", { class: "bid-note" }, this.lead, this.words);
-  private band: Band | null = null;
+  private readonly note = el("div", { class: "bid-note" });
+  private placed: Rect | null = null;
   private readonly buttons: HTMLButtonElement[] = [];
   private onBid: (bet: number) => void = () => undefined;
   private onFocus: (bet: number) => void = () => undefined;
@@ -193,7 +157,7 @@ export class BidStrip {
     this.element = el("div", { class: "panel bidstrip", attrs: { role: "group", "aria-labelledby": "bid-question" } }, this.question, this.label, this.row, this.note);
     this.element.hidden = true;
     stamp(this.element);
-    // Where no band places it, the strip is the desktop's, which has no note.
+    // Where no row places it, the strip is the desktop's, which has no note.
     this.place(null);
   }
 
@@ -249,31 +213,33 @@ export class BidStrip {
     return this.buttons[bet];
   }
 
-  // Draws the strip in the scaled table's band, or on the desktop's felt, as the stylesheet puts it, for none.
-  place(band: Band | null): void {
-    this.band = band;
+  // Draws the strip as the phone's row, in the room the layout gives it, or as the desktop's on the felt, as the stylesheet
+  // puts it, for none.
+  place(box: Rect | null): void {
+    this.placed = box;
     const style = this.element.style;
-    if (band === null) {
-      for (const name of ["left", "top", "width", "transform", "translate", "scale"] as const) {
+    if (box === null) {
+      for (const name of ["left", "top", "width", "height", "transform", "translate", "scale"] as const) {
         style[name] = "";
       }
-      this.row.style.maxWidth = "";
-      this.element.removeAttribute("data-label");
+      this.element.removeAttribute("data-row");
       this.note.hidden = true;
-      setText(this.lead, "");
       this.setForm("question");
       return;
     }
     this.setForm(null);
-    style.left = `${band.x}px`;
-    style.top = `${band.y}px`;
-    style.width = `${band.w}px`;
-    style.transform = "translateY(-50%)";
-    this.flow();
+    setAttr(this.element, "data-row", "");
+    // The box is the most room the row takes, nine bids; it is as wide as the bids offered, about the middle of the box.
+    style.left = `${box.x + box.w / 2}px`;
+    style.top = `${box.y}px`;
+    style.width = "";
+    style.height = `${box.h}px`;
+    style.transform = "";
+    this.note.hidden = false;
   }
 
   // The desktop's strip with or without its question. A question that is not drawn is still what names the
-  // strip to a screen reader. The scaled table has no forms.
+  // strip to a screen reader. The phone's row has no forms.
   private setForm(form: StripForm | null): void {
     setAttr(this.element, "data-form", form);
     this.question.classList.toggle("sr-only", form === "bids" || form === "below");
@@ -287,7 +253,7 @@ export class BidStrip {
       this.place(null);
       return;
     }
-    this.band = null;
+    this.placed = null;
     this.setForm(laid.question ? "question" : "bids");
     style.left = `${laid.middle.x}px`;
     style.top = `${laid.middle.y}px`;
@@ -307,7 +273,7 @@ export class BidStrip {
   // Chooses the desktop's strip's form for the room it has, and stands it there. `hand` is how much the
   // stylesheet enlarges your hand, and `foot` is your card's foot in table units.
   fit(seatCount: number, hand: number, foot: number): void {
-    if (this.band !== null || this.element.hidden || this.fields === null) {
+    if (this.placed !== null || this.element.hidden || this.fields === null) {
       return;
     }
     this.element.style.setProperty("--pitch", String(fingerPitchFor(this.fields.highest + 1, window.innerWidth)));
@@ -320,45 +286,6 @@ export class BidStrip {
     const form = stripFormFor(facts);
     this.setForm(form);
     this.element.style.top = `${stripTopFor(form, facts)}px`;
-  }
-
-  // Where the label stands, and how the bids wrap, for the band's width and the bids offered.
-  private flow(): void {
-    if (this.band === null || this.fields === null) {
-      return;
-    }
-    const { inline, columns } = stripFlowFor(this.fields.highest + 1, this.band.w);
-    this.row.style.maxWidth = `${columns * BID_PITCH - 8}px`;
-    setAttr(this.element, "data-label", inline ? "inline" : "note");
-    setText(this.lead, inline ? "" : `${t("bidstrip", "Your bid")}. `);
-  }
-
-  // Where the strip is as it stands: its middle, its width and its foot, in the units of the page it is placed in.
-  box(): { cx: number; w: number; bottom: number } | null {
-    if (this.band === null || this.element.hidden) {
-      return null;
-    }
-    return { cx: this.band.x + this.band.w / 2, w: this.band.w, bottom: this.band.y + this.element.offsetHeight / 2 };
-  }
-
-  // How tall the strip is as it stands, in the units of the page it is placed in.
-  height(): number {
-    return this.element.hidden ? 0 : this.element.offsetHeight;
-  }
-
-  // Whether the strip, with its note, is taller than the room the band leaves it.
-  crowded(room: number): boolean {
-    return !this.element.hidden && this.band !== null && this.element.offsetHeight > room;
-  }
-
-  // The note goes when the strip has no room for it.
-  showNote(shown: boolean): void {
-    this.note.hidden = !shown;
-  }
-
-  // Whether "Your bid" leads the note, and so leads the short reason too.
-  get leadsNote(): boolean {
-    return this.band !== null && this.element.getAttribute("data-label") === "note";
   }
 
   // The strip at its largest, with its question and without, in its own units: the table is laid out for the
@@ -389,8 +316,7 @@ export class BidStrip {
       return;
     }
     setText(this.question, fields.question);
-    setText(this.words, fields.note);
-    this.flow();
+    setText(this.note, fields.note);
     for (let bet = 0; bet <= fields.highest; bet++) {
       const button = this.button(bet);
       button.hidden = false;

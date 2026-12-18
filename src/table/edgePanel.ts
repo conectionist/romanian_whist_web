@@ -51,6 +51,16 @@ export class EdgePanel {
     this.onChoose();
   }
 
+  // Opens the panel if it is shut and shuts it if it is open, as the player's choice: what the phone's round chip does.
+  toggle(): void {
+    this.choose(!this.open);
+  }
+
+  // Whether the panel is drawn open now.
+  get isOpen(): boolean {
+    return this.open;
+  }
+
   // The player's choice, or null while they have made none.
   get choice(): boolean | null {
     return this.chosen;

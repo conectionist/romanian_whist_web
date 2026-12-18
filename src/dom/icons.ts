@@ -29,7 +29,7 @@ function shapes(name: IconName): SVGElement[] {
       return paths("M4 5c3-1.5 5.5-1.5 8 0v15c-2.5-1.5-5-1.5-8 0z", "M20 5c-3-1.5-5.5-1.5-8 0v15c2.5-1.5 5-1.5 8 0z");
     case "exit":
       return paths("M14 4H5v16h9", "M10 12h10M16 8l4 4-4 4");
-    // The scaled table's own: pause and the menu for its corner button, and a computer player's badge.
+    // The phone's own: pause and the menu for its corner button, and a computer player's badge.
     case "pause":
       return [svg("path", { attrs: { d: "M9 5.5v13M15 5.5v13", "stroke-width": "2.6", "stroke-linecap": "round" } })];
     case "menu":

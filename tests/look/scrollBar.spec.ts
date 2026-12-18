@@ -34,7 +34,7 @@ test.describe("a sheet that scrolls, with its scroll bar showing", () => {
 
   for (const width of [560, 600]) {
     test(`sheet-rules has room between its words and the bar of its view in a window ${width} wide`, async ({ page }) => {
-      await page.setViewportSize({ width, height: 480 });
+      await page.setViewportSize({ width, height: 620 });
       await page.goto("/look.html?shot=sheet-rules&lang=ro");
       await page.waitForSelector("body[data-ready]");
       const found = await page.evaluate(() => {

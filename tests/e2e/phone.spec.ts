@@ -1,13 +1,15 @@
 import { expect, test, type Page } from "@playwright/test";
 import { createTable, sheet } from "./online";
-import { tapCard } from "./support";
+import { answer, tapCard } from "./support";
 
-// The scaled table, which a touch screen smaller than 950 by 600 has, and the desktop's, which a mouse has at
-// every size. Touch is what Chromium emulates with touch events and the coarse pointer the page asks about.
+// The phone's table, which a window under 950 by 600 has by finger or by mouse and a window too tight for the compact
+// table has too. Touch is what Chromium emulates with touch events and the coarse pointer the web app asks about.
 const touch = { hasTouch: true, isMobile: true, deviceScaleFactor: 2 } as const;
 
 const layoutOf = (page: Page) => page.locator(".window").getAttribute("data-layout");
 const stripUp = (page: Page) => page.locator(".bidstrip:not([hidden]) .opt:not(:disabled)").first().waitFor();
+const scaleOf = (page: Page) => page.evaluate(() => parseFloat(getComputedStyle(document.querySelector(".stage")!).getPropertyValue("--scale")));
+const noSheet = (page: Page) => expect(page.locator(".sheet:not([hidden])")).toHaveCount(0);
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => window.localStorage.setItem("whist.pace", "off"));
@@ -16,16 +18,48 @@ test.beforeEach(async ({ page }) => {
 test.describe("a mouse in a phone's window", () => {
   test.use({ viewport: { width: 844, height: 390 }, hasTouch: false, isMobile: false });
 
-  test("keeps the desktop's table with its menu bar, at a size where a finger would have the scaled one", async ({ page }) => {
+  test("has the phone's table with no menu bar, and Alt+N, Alt+S, Alt+R, Alt+X and Esc work from the keyboard", async ({ page }) => {
     await page.goto("/?solo=4&seed=7&speed=4");
     await stripUp(page);
-    expect(await layoutOf(page)).toBe("desktop");
-    expect((await page.locator(".menu-band").boundingBox())?.height).toBe(46);
-    await expect(page.locator(".stage")).toBeHidden();
-    await expect(page.locator(".seat.plate, .seat.mine")).toHaveCount(0);
-    expect(await page.locator(".seat").first().evaluate((node) => getComputedStyle(node).width)).toBe("259px");
-    expect(await page.locator(".hand").evaluate((node) => node.parentElement?.className)).toBe("space");
-    await expect(page.locator(".corner-buttons")).toBeVisible();
+    expect(await layoutOf(page)).toBe("phone");
+    expect(await page.locator(".menu-band").evaluate((node) => getComputedStyle(node).display)).toBe("none");
+    await expect(page.locator(".stage")).toBeVisible();
+    await expect(page.locator(".stage .seat.plate:not([hidden])")).toHaveCount(3);
+    await expect(page.locator(".stage .seat.mine:not([hidden])")).toHaveCount(1);
+    // The table is not drawn smaller than designed, so there is nothing to offer a bigger one.
+    await expect(page.locator(".phone-control")).toBeHidden();
+    for (const [key, name] of [
+      ["n", "new-game"],
+      ["s", "settings"],
+      ["r", "rules"],
+    ] as const) {
+      await page.keyboard.press(`Alt+${key.toUpperCase()}`);
+      await expect(sheet(page, name), `Alt+${key}`).toBeVisible();
+      await page.keyboard.press("Escape");
+      await noSheet(page);
+    }
+    await page.keyboard.press("Alt+X");
+    await expect(sheet(page, "menu")).toBeVisible();
+    await sheet(page, "menu").locator('[data-action="resume"]').click();
+    await noSheet(page);
+    await page.keyboard.press("Escape");
+    await expect(sheet(page, "menu")).toBeVisible();
+  });
+
+  test("is played with the mouse in a window of 800 by 500, where the table is drawn larger than it was designed", async ({ page }) => {
+    await page.setViewportSize({ width: 800, height: 500 });
+    await page.goto("/?solo=3&seed=7&speed=4");
+    await stripUp(page);
+    expect(await layoutOf(page)).toBe("phone");
+    expect(await scaleOf(page)).toBeCloseTo(800 / 640, 2);
+    // A bid and a card, by the mouse; each answer is taken, and the table goes on to the next question.
+    const problems: string[] = [];
+    page.on("pageerror", (error) => problems.push(error.message));
+    for (let answers = 0; answers < 2; answers++) {
+      await answer(page);
+    }
+    await expect(page.locator("body")).toHaveAttribute("data-status", "at a table");
+    expect(problems).toEqual([]);
   });
 });
 
@@ -56,12 +90,12 @@ test.describe("a touch screen too small for the table", () => {
     await expect(notice.locator("h2")).toHaveText("This window is too small for the table");
     await expect(notice).toContainText("at least 384 × 216 pixels");
     await expect(notice).toContainText("This window is 380 × 213.");
-    // The page under it takes no touch and no key.
+    // The table under it takes no touch and no key.
     expect(await page.locator("#app").evaluate((node) => node.hasAttribute("inert"))).toBe(true);
 
     // The floor itself still gets the table, drawn at 0.6.
     await page.setViewportSize({ width: 384, height: 216 });
-    await expect(page.locator(".window")).toHaveAttribute("data-layout", "scaled");
+    await expect(page.locator(".window")).toHaveAttribute("data-layout", "phone");
     await expect(notice).toBeHidden();
     expect(await page.locator("#app").evaluate((node) => node.hasAttribute("inert"))).toBe(false);
     await stripUp(page);
@@ -78,14 +112,15 @@ test.describe("a touch screen too small for the table", () => {
   });
 });
 
-// The windows the scaled table is tested at: the mock-up's, and a phone in full screen and inside a browser's bars.
+// The windows the phone's table is tested at: the ones the design was made for, a phone in full screen and inside a
+// browser's bars, and a tall one.
 const WINDOWS = [
   [640, 360],
+  [667, 375],
   [915, 412],
   [829, 690],
   [949, 600],
   [800, 360],
-  [780, 360],
   [832, 384],
   [754, 247],
 ] as const;
@@ -103,8 +138,8 @@ function gap(a: Box, b: Box): number {
   return Math.max(a.x - (b.x + b.w), b.x - (a.x + a.w), a.y - (b.y + b.h), b.y - (a.y + a.h));
 }
 
-// The boxes the scaled table draws, as the browser has them.
-async function boxes(page: Page): Promise<Record<"plates" | "mine" | "controls" | "cards" | "strip" | "side", Box[]>> {
+// The boxes the phone's table draws, as the browser has them.
+async function boxes(page: Page): Promise<Record<"plates" | "mine" | "controls" | "cards" | "strip" | "panels" | "tabs", Box[]>> {
   return page.evaluate(() => {
     const of = (selector: string, name: string) =>
       Array.from(document.querySelectorAll<HTMLElement>(selector), (node, at) => {
@@ -114,10 +149,11 @@ async function boxes(page: Page): Promise<Record<"plates" | "mine" | "controls" 
     return {
       plates: of(".stage .seat.plate:not([hidden])", "plate"),
       mine: of(".stage .seat.mine:not([hidden])", "your plate"),
-      controls: of(".stage .round-btn, .stage .round-chip, .stage .trump-corner", "control"),
+      controls: of(".stage .corner-buttons .btn:not([hidden]), .stage .round-chip, .stage .phone-control:not([hidden])", "control"),
       cards: of(".stage .hcard:not([hidden]) .face", "card"),
       strip: of(".stage .bidstrip:not([hidden])", "strip"),
-      side: of(".stage .side-panel:not([hidden])", "side panel"),
+      panels: of(".stage .edge > .panel:not([hidden])", "panel"),
+      tabs: of(".stage .edge-tab", "tab"),
     };
   });
 }
@@ -127,16 +163,16 @@ for (const [width, height] of WINDOWS) {
     test.use({ viewport: { width, height }, ...touch });
 
     for (const players of [2, 3, 4, 5, 6]) {
-      test(`with ${players} players, no plate overlaps another, a corner control, the bid strip or the hand, and no panel a control`, async ({ page }) => {
+      test(`with ${players} players, no plate overlaps another, a control, a panel, the bid strip or the hand`, async ({ page }) => {
         await page.goto(`/?solo=${players}&seed=7&speed=4`);
         await stripUp(page);
-        expect(await layoutOf(page)).toBe("scaled");
-        const scale = await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector(".stage")!).getPropertyValue("--scale")));
+        expect(await layoutOf(page)).toBe("phone");
+        const scale = await scaleOf(page);
         const all = await boxes(page);
         expect(all.plates).toHaveLength(players - 1);
         expect(all.mine).toHaveLength(1);
-        // The menu button, the chip, the two round buttons and the trump.
-        expect(all.controls).toHaveLength(5);
+        // Three corner buttons and the chip, and the control at the foot on the left where the table is drawn small.
+        expect(all.controls.length).toBe(scale < 1 ? 5 : 4);
 
         // Neighbours keep 4 apart in the window's own units.
         for (const [at, one] of all.plates.entries()) {
@@ -144,35 +180,33 @@ for (const [width, height] of WINDOWS) {
             expect(gap(one, other), `${one.name} and ${other.name}`).toBeGreaterThanOrEqual(4 * scale - 0.6);
           }
         }
-        // The plates, and yours, keep clear of the corner controls, the side panels and the strip.
+        // The plates, and yours, keep clear of the controls, the open panels and the strip, and stand in the window.
         for (const plate of [...all.plates, ...all.mine]) {
-          for (const other of [...all.controls, ...all.side, ...all.strip]) {
+          for (const other of [...all.controls, ...all.panels, ...all.strip]) {
             expect(gap(plate, other), `${plate.name} and ${other.name}`).toBeGreaterThanOrEqual(-0.6);
           }
           expect(plate.x, `${plate.name} left`).toBeGreaterThanOrEqual(-0.6);
           expect(plate.x + plate.w, `${plate.name} right`).toBeLessThanOrEqual(width + 0.6);
           expect(plate.y, `${plate.name} top`).toBeGreaterThanOrEqual(-0.6);
         }
-        // The hand keeps clear of the other plates and the corner controls. Your own plate is over its foot, by design.
+        // The hand keeps clear of the other plates and the controls. Your own plate is over its foot, by design.
         for (const card of all.cards) {
           for (const other of [...all.plates, ...all.controls]) {
             expect(gap(card, other), `${card.name} and ${other.name}`).toBeGreaterThanOrEqual(-0.6);
           }
         }
         for (const control of all.controls) {
-          for (const other of [...all.side, ...all.strip]) {
-            // The trump stands under the trick's details, whose column it is in, and apart from the controls.
+          for (const other of [...all.panels, ...all.strip, ...all.tabs]) {
             expect(gap(control, other), `${control.name} and ${other.name}`).toBeGreaterThanOrEqual(-0.6);
           }
         }
-        // No control is on another, and the scores and the trick's details keep apart from them and the chip.
         for (const [at, one] of all.controls.entries()) {
           for (const other of all.controls.slice(at + 1)) {
             expect(gap(one, other), `${one.name} and ${other.name}`).toBeGreaterThanOrEqual(-0.6);
           }
         }
-        for (const [at, one] of all.side.entries()) {
-          for (const other of all.side.slice(at + 1)) {
+        for (const [at, one] of all.panels.entries()) {
+          for (const other of all.panels.slice(at + 1)) {
             expect(gap(one, other), `${one.name} and ${other.name}`).toBeGreaterThanOrEqual(-0.6);
           }
         }
@@ -181,119 +215,85 @@ for (const [width, height] of WINDOWS) {
   });
 }
 
-// The round buttons are at the foot on the left, where the desktop has them. The trump is in the column at the left, under
-// the trick's details, or under the menu button where there are no side panels. The chip at the top on the right holds the
-// round and the trick and no trump, and is as wide as the scores under it, or as its words.
-test.describe("the corners of the scaled table", () => {
-  // Each window, and the numbers of players it has the side panels with: the design's own size has them only where the
-  // table leaves them room or can be drawn a little smaller for them.
-  for (const [width, height, withSides] of [
-    [754, 247, [3, 6]],
-    [832, 384, [3, 6]],
-    [640, 360, [3]],
+// The three buttons are 40 by 40 in the corner at the top left, 6 from the edges and 5 apart, the chip is at the top
+// right, the tabs of the panels are 24 by 60 at the window's sides, and the control is at the foot on the left only where
+// the table is drawn below its design size.
+test.describe("the corners of the phone's table", () => {
+  for (const [width, height, shrunk] of [
+    [754, 247, true],
+    [832, 384, false],
+    [640, 360, false],
   ] as const) {
     test.describe(`in a window of ${width} by ${height}`, () => {
       test.use({ viewport: { width, height }, ...touch });
 
-      for (const players of [3, 6]) {
-        test(`with ${players} players have the round buttons bottom left, the trump under the trick's details and the chip over the scores`, async ({ page }) => {
-          const sides = (withSides as readonly number[]).includes(players);
-          await page.goto(`/?solo=${players}&seed=7&speed=4`);
-          await stripUp(page);
-          const scale = await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector(".stage")!).getPropertyValue("--scale")));
-          const box = async (selector: string) => (await page.locator(selector).first().boundingBox())!;
-          const history = await box('.stage [data-round-button="history"]');
-          const last = await box('.stage [data-round-button="last-trick"]');
-          const trump = await box(".stage .trump-corner");
-          const chip = await box(".stage .round-chip");
-          const menu = await box('.stage [data-round-button="menu"]');
-          const edge = 8 * scale;
-          // 48 each, 10 apart, 8 from the edges.
-          expect(history.x).toBeCloseTo(edge, 0);
-          expect(history.y + history.height).toBeCloseTo(height - edge, 0);
-          expect(last.y + last.height).toBeCloseTo(height - edge, 0);
-          expect(last.x - (history.x + history.width)).toBeCloseTo(10 * scale, 0);
-          expect(history.width).toBeCloseTo(48 * scale, 0);
-          expect(chip.x + chip.width).toBeCloseTo(width - edge, 0);
-          expect(chip.y).toBeCloseTo(edge, 0);
-          expect(menu.x).toBeCloseTo(edge, 0);
-          expect(menu.y).toBeCloseTo(edge, 0);
-          // The trump is at the left, and has its word, its card and its name.
-          expect(trump.x).toBeCloseTo(edge, 0);
-          await expect(page.locator(".stage .round-chip img")).toHaveCount(0);
-          await expect(page.locator(".stage .trump-corner .lbl")).toHaveText("Trump");
-          await expect(page.locator(".stage .trump-corner")).toHaveAttribute("aria-label", /^Trump: (\d+|Jack|Queen|King|Ace) of (spades|hearts|diamonds|clubs)$/);
-          const card = await box(".stage .trump-corner .trump-card");
-          expect(card.width / card.height).toBeCloseTo(500 / 726, 2);
-          expect(card.height / scale).toBeGreaterThan(40);
-          // The word and the card are in the middle of the panel, which has the border and the background of the others.
-          const label = await box(".stage .trump-corner .lbl");
-          expect(card.x + card.width / 2).toBeCloseTo(trump.x + trump.width / 2, 0);
-          expect(Math.abs(card.x + card.width / 2 - (trump.x + trump.width / 2))).toBeLessThanOrEqual(0.5);
-          // The word's letters are spaced, and the space after the last is not seen: its middle is the middle of the letters.
-          const spacing = (await page.locator(".stage .trump-corner .lbl").evaluate((node) => parseFloat(getComputedStyle(node).letterSpacing))) * scale;
-          expect(Math.abs(label.x + (label.width - spacing) / 2 - (trump.x + trump.width / 2))).toBeLessThanOrEqual(0.5);
-          expect(await page.locator(".stage .trump-corner").evaluate((node, other) => {
-            const look = (n: Element) => { const style = getComputedStyle(n); return [style.borderTopWidth, style.borderTopColor, style.borderTopLeftRadius, style.backgroundImage]; };
-            return JSON.stringify(look(node)) === JSON.stringify(look(document.querySelector(other)!));
-          }, ".stage .round-chip"), "the border and the background of a panel").toBe(true);
-          expect(trump.y + trump.height).toBeLessThanOrEqual(history.y - 6 * scale + 0.6);
-          const panels = await page.locator(".stage .side-panel:not([hidden])").count();
-          expect(panels).toBe(sides ? 2 : 0);
-          if (sides) {
-            const scores = await box(".stage .side-scores");
-            const details = await box(".stage .side-trick");
-            // The trump under the trick's details, on their left edge, and the chip over the scores, on both edges.
-            expect(Math.abs(trump.x - details.x)).toBeLessThanOrEqual(0.5);
-            expect(Math.abs(trump.width - details.width)).toBeLessThanOrEqual(0.5);
-            // The usual gap between panels, 8, as the chip has to the scores.
-            expect(Math.abs(trump.y - (details.y + details.height + 8 * scale))).toBeLessThanOrEqual(0.6);
-            expect(details.y).toBeGreaterThanOrEqual(menu.y + menu.height);
-            expect(chip.x).toBeCloseTo(scores.x, 0);
-            expect(chip.width).toBeCloseTo(scores.width, 0);
-            expect(scores.y).toBeGreaterThanOrEqual(chip.y + chip.height);
-            expect(scores.y + scores.height).toBeLessThanOrEqual(height - edge + 0.6);
+      test(`has its corner buttons, its chip and its tabs where they belong${shrunk ? ", and the Full screen control" : ", and no control"}`, async ({ page }) => {
+        await page.goto("/?solo=4&seed=7&speed=4");
+        await stripUp(page);
+        const scale = await scaleOf(page);
+        const box = async (selector: string) => (await page.locator(selector).first().boundingBox())!;
+        const menu = await box('.stage .corner-buttons [data-button="menu"]');
+        const history = await box('.stage .corner-buttons [data-button="history"]');
+        const last = await box('.stage .corner-buttons [data-button="last-trick"]');
+        const chip = await box(".stage .round-chip");
+        for (const button of [menu, history, last]) {
+          expect(button.width).toBeCloseTo(40 * scale, 0);
+          expect(button.height).toBeCloseTo(40 * scale, 0);
+          expect(button.y).toBeCloseTo(6 * scale, 0);
+        }
+        expect(menu.x).toBeCloseTo(6 * scale, 0);
+        expect(history.x - (menu.x + menu.width)).toBeCloseTo(5 * scale, 0);
+        expect(last.x - (history.x + history.width)).toBeCloseTo(5 * scale, 0);
+        expect(chip.x + chip.width).toBeCloseTo(width - 6 * scale, 0);
+        expect(chip.y).toBeCloseTo(6 * scale, 0);
+        for (const edge of ["left", "right"] as const) {
+          const tab = await box(`.stage .edge[data-edge="${edge}"] .edge-tab`);
+          expect(tab.width).toBeCloseTo(24 * scale, 0);
+          expect(tab.height).toBeCloseTo(60 * scale, 0);
+          if (edge === "left") {
+            expect(tab.x).toBeLessThanOrEqual(24 * scale);
           } else {
-            // Alone, under the menu button, which it has the left edge of, as wide as its card and its word need with the
-            // panel's padding.
-            expect(trump.y).toBeCloseTo(menu.y + menu.height + edge, 0);
-            expect(trump.width).toBeLessThanOrEqual((Math.max(58, card.width / scale) + 22) * scale + 0.6);
-            // The chip is as wide as its words.
-            expect(chip.width).toBeLessThanOrEqual(172 * scale + 0.6);
-            const words = await page.locator(".stage .round-chip .l1").evaluate((node) => node.getBoundingClientRect().width);
-            expect(chip.width).toBeLessThanOrEqual(words + 24 * scale);
+            expect(tab.x + tab.width).toBeGreaterThanOrEqual(width - 24 * scale);
           }
-        });
-      }
+        }
+        const control = page.locator(".stage .phone-control");
+        if (shrunk) {
+          await expect(control).toBeVisible();
+          await expect(control).toHaveAttribute("data-control", "fullscreen");
+          const at = (await control.boundingBox())!;
+          expect(at.x).toBeLessThan(width / 2);
+          expect(at.y + at.height).toBeGreaterThan(height - 60 * scale);
+        } else {
+          await expect(control).toBeHidden();
+        }
+      });
     });
   }
 });
 
-// The round chip, the trick's details and the scores are buttons that open the scoreboard, and say so by name, where a
-// reader would otherwise read what is in them as one run; the trump says what it is.
-test.describe("the names of the panels that are buttons, on the scaled table", () => {
+// The chip and each tab say what they are and open, for a reader who cannot see the table.
+test.describe("the names of the phone's controls", () => {
   test.use({ viewport: { width: 832, height: 384 }, ...touch });
 
   for (const [language, names] of [
-    ["en", { chip: /^Round \d+ of \d+\. Scores$/, details: /^(Trick \d+ of \d+|Bidding)\. Scores$/, scores: "Scores", trump: /^Trump: / }],
-    ["ro", { chip: /^Runda \d+ din \d+\. Punctaje$/, details: /^(Mâna \d+ din \d+|Licitație)\. Punctaje$/, scores: "Punctaje", trump: /^Atu: / }],
+    ["en", { chip: /^Round \d+ of \d+.*\. Scores$/, tabs: ["Trick details", "Scores"], trump: /^Trump: / }],
+    ["ro", { chip: /^Runda \d+ din \d+.*\. Punctaje$/, tabs: ["Detaliile mâinii", "Punctaje"], trump: /^Atu: / }],
   ] as const) {
     test(`in ${language} each says what it opens, or what it is`, async ({ page }) => {
       await page.goto(`/?solo=3&seed=7&speed=4&lang=${language}`);
       await stripUp(page);
       await expect(page.getByRole("button", { name: names.chip })).toHaveCount(1);
-      await expect(page.getByRole("button", { name: names.details })).toHaveCount(1);
-      await expect(page.getByRole("button", { name: names.scores, exact: true })).toHaveCount(1);
-      await expect(page.getByRole("button", { name: names.trump })).toHaveCount(1);
-      // And each is the button it names: the chip, the details and the scores open the scoreboard.
-      expect(await page.getByRole("button", { name: names.chip }).evaluate((node) => node.classList.contains("round-chip"))).toBe(true);
-      expect(await page.getByRole("button", { name: names.details }).evaluate((node) => node.classList.contains("side-trick"))).toBe(true);
-      expect(await page.getByRole("button", { name: names.scores, exact: true }).evaluate((node) => node.classList.contains("side-scores"))).toBe(true);
+      await expect(page.getByRole("button", { name: names.chip })).toHaveAttribute("aria-controls", "edge-scores");
+      await expect(page.locator(".stage .edge-tab")).toHaveCount(2);
+      for (const name of names.tabs) {
+        await expect(page.locator(`.stage .edge-tab[aria-label="${name}"]`), name).toHaveCount(1);
+      }
+      await expect(page.locator(".stage .trump-tray")).toHaveAttribute("aria-label", names.trump);
     });
   }
 });
 
-test.describe("the controls under a finger, on the scaled table", () => {
+test.describe("the controls under a finger, on the phone's table", () => {
   for (const [width, height] of [
     [832, 384],
     [754, 247],
@@ -301,35 +301,86 @@ test.describe("the controls under a finger, on the scaled table", () => {
     test.describe(`in a window of ${width} by ${height}`, () => {
       test.use({ viewport: { width, height }, ...touch });
 
-      test("a bid and a round button are as large as the scale allows, and no smaller than 44 where the table is drawn full size", async ({ page }) => {
+      test("a bid and a corner button are drawn at 40 units, and a touch just outside either lands on it", async ({ page }) => {
         await page.goto("/?solo=3&seed=7&speed=4");
         await stripUp(page);
-        const scale = await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector(".stage")!).getPropertyValue("--scale")));
+        const scale = await scaleOf(page);
         const sizes = await page.evaluate(() => {
           const box = (selector: string) => {
             const rect = document.querySelector(selector)!.getBoundingClientRect();
             return { x: rect.x, y: rect.y, w: rect.width, h: rect.height };
           };
-          return { bid: box(".stage .opt"), menu: box('.stage [data-round-button="menu"]'), history: box('.stage [data-round-button="history"]') };
+          return { bid: box(".stage .opt"), menu: box('.stage [data-button="menu"]'), history: box('.stage [data-button="history"]') };
         });
-        // Drawn as the mock-up does: 48 units, whatever the scale.
         for (const each of [sizes.bid, sizes.menu, sizes.history]) {
-          expect(each.w).toBeCloseTo(48 * scale, 1);
-          expect(each.h).toBeCloseTo(48 * scale, 1);
-          if (scale >= 44 / 48) {
-            expect(each.w).toBeGreaterThanOrEqual(44);
-          }
+          expect(each.w).toBeCloseTo(40 * scale, 1);
+          expect(each.h).toBeCloseTo(40 * scale, 1);
         }
-        // A touch up to 22 pixels from the middle of the menu button lands on it, which at the smaller scale is
-        // the button's reach beyond its drawing.
+        // A touch up to 3 units outside a bid still lands on it: its reach is more than its drawing.
         const lands = (x: number, y: number) =>
-          page.evaluate(([px, py]) => document.elementFromPoint(px, py)?.closest("[data-round-button]")?.getAttribute("data-round-button") ?? null, [x, y]);
-        const middle = { x: sizes.menu.x + sizes.menu.w / 2, y: sizes.menu.y + sizes.menu.h / 2 };
-        expect(await lands(middle.x - 21, middle.y)).toBe("menu");
-        expect(await lands(middle.x, middle.y + 21)).toBe("menu");
+          page.evaluate(([px, py]) => document.elementFromPoint(px, py)?.closest(".opt, [data-button]") !== null, [x, y]);
+        expect(await lands(sizes.bid.x - 2 * scale, sizes.bid.y + sizes.bid.h / 2)).toBe(true);
+        expect(await lands(sizes.bid.x + sizes.bid.w / 2, sizes.bid.y + sizes.bid.h + 2 * scale)).toBe(true);
       });
     });
   }
+});
+
+test.describe("the edge panels' choice", () => {
+  test.use({ viewport: { width: 800, height: 360 }, ...touch });
+
+  test("is kept through a game's end, a turn of the window and a reload of the web app", async ({ page }) => {
+    await page.goto("/?solo=3&seed=7&speed=4");
+    await stripUp(page);
+    const tab = (edge: "left" | "right") => page.locator(`.stage .edge[data-edge="${edge}"] .edge-tab`);
+    const panel = (edge: "left" | "right") => page.locator(`.stage .edge[data-edge="${edge}"] > .panel`);
+    // Both panels open on their own at this size, and the chip's tap and the tab's both put the scores away and back.
+    await expect(panel("left")).toBeVisible();
+    await expect(panel("right")).toBeVisible();
+    await page.locator(".stage .round-chip").tap();
+    await expect(panel("right")).toBeHidden();
+    await expect(tab("right")).toHaveAttribute("aria-expanded", "false");
+    await expect(page.locator(".stage .round-chip")).toHaveAttribute("aria-expanded", "false");
+    // A turn of the window to one where neither would open on its own keeps the choice of the one that was made.
+    await page.setViewportSize({ width: 667, height: 375 });
+    await expect(page.locator(".window")).toHaveAttribute("data-layout", "phone");
+    await page.setViewportSize({ width: 800, height: 360 });
+    await expect(panel("right")).toBeHidden();
+    await expect(panel("left")).toBeVisible();
+    await tab("right").tap();
+    await expect(panel("right")).toBeVisible();
+    await expect(page.locator(".stage .round-chip")).toHaveAttribute("aria-expanded", "true");
+  });
+});
+
+test.describe("tapping through your plate", () => {
+  test.use({ viewport: { width: 800, height: 360 }, ...touch });
+
+  test("picks a card under it with the first tap and plays it with the second", async ({ page }) => {
+    await page.goto("/?solo=3&seed=7&speed=4");
+    await stripUp(page);
+    await page.locator(".bidstrip:not([hidden]) .opt:not(:disabled)").first().tap();
+    await page.locator(".hand .hcard.playable").first().waitFor();
+    // The plate is over the foot of the hand and takes no touch itself: a tap in its box goes to the card under it.
+    const under = await page.evaluate(() => {
+      const plate = document.querySelector(".stage .seat.mine")!.getBoundingClientRect();
+      for (let step = 1; step < 20; step++) {
+        const x = plate.x + (plate.width * step) / 20;
+        const y = plate.y + plate.height / 2;
+        const card = document.elementFromPoint(x, y)?.closest<HTMLElement>(".hcard.playable");
+        if (card !== null && card !== undefined) {
+          return { x, y, name: card.dataset.card ?? "" };
+        }
+      }
+      return null;
+    });
+    expect(under, "a playable card under your plate").not.toBeNull();
+    const card = page.locator(`.hand .hcard[data-card="${under!.name}"]`);
+    await page.touchscreen.tap(under!.x, under!.y);
+    await expect(card).toHaveClass(/selected/);
+    await page.touchscreen.tap(under!.x, under!.y);
+    await expect(page.locator(`.trick .card[data-card="${under!.name}"]`)).toBeVisible();
+  });
 });
 
 test.describe("the layout changing in the middle of a game", () => {
@@ -365,8 +416,8 @@ test.describe("the layout changing in the middle of a game", () => {
     await page.addInitScript(() => window.localStorage.setItem("whist.pace", "slow"));
     await page.goto("/?solo=3&seed=7&speed=2");
     await stripUp(page);
-    // The scaled table has the whole window, with none of the desktop's corner panels, buttons or menu bar.
-    expect(await mounts(page)).toMatchObject({ layout: "scaled", hand: "stage", strip: "stage", trick: "stage", lead: "trick", panel: "stage", bar: "none", hud: true, viewTop: 0 });
+    // The phone's table has the whole window, with none of the desktop's corner panels or menu bar.
+    expect(await mounts(page)).toMatchObject({ layout: "phone", hand: "stage", strip: "stage", trick: "stage", lead: "trick", panel: "stage", bar: "none", hud: true, viewTop: 0 });
 
     // To the desktop's whole table, which an upright tablet has, while a bid is asked for.
     await page.setViewportSize({ width: 820, height: 1180 });
@@ -374,7 +425,7 @@ test.describe("the layout changing in the middle of a game", () => {
     expect(await mounts(page)).toMatchObject({ layout: "desktop", hand: "space", strip: "space-top", trick: "space", lead: "space", panel: "space", trickTransform: "", stripLeft: "", plates: 0, stage: "none", hud: false, viewTop: 46 });
     expect(await page.locator(".menu-band").boundingBox()).toMatchObject({ height: 46 });
     await page.setViewportSize({ width: 832, height: 384 });
-    await expect(page.locator(".window")).toHaveAttribute("data-layout", "scaled");
+    await expect(page.locator(".window")).toHaveAttribute("data-layout", "phone");
     await stripUp(page);
     await page.locator(".bidstrip:not([hidden]) .opt:not(:disabled)").first().tap();
 
@@ -389,7 +440,7 @@ test.describe("the layout changing in the middle of a game", () => {
     await expect(page.locator(".window")).toHaveAttribute("data-layout", "desktop");
     // What was in the air landed with the change, and is not left to finish in the other layout's places.
     expect((await mounts(page)).flying).toBe(0);
-    // Wherever the card is, it is in the felt of the table now drawn, under the logo.
+    // Wherever the card is, it is in the felt of the table now drawn.
     const played = page.locator(`.trick .card[data-card="${name}"]`);
     await expect(played).toBeVisible();
     const felt = (await page.locator(".felt").boundingBox())!;
@@ -401,19 +452,19 @@ test.describe("the layout changing in the middle of a game", () => {
     expect(await mounts(page)).toMatchObject({ layout: "desktop", hand: "space", trick: "space", trickTransform: "", plates: 0, stage: "none" });
 
     await page.setViewportSize({ width: 832, height: 384 });
-    await expect(page.locator(".window")).toHaveAttribute("data-layout", "scaled");
-    expect(await mounts(page)).toMatchObject({ layout: "scaled", hand: "stage", trick: "stage", lead: "trick", panel: "stage", bar: "none" });
+    await expect(page.locator(".window")).toHaveAttribute("data-layout", "phone");
+    expect(await mounts(page)).toMatchObject({ layout: "phone", hand: "stage", trick: "stage", lead: "trick", panel: "stage", bar: "none" });
     const wood = (await page.locator(".felt").boundingBox())!;
     const again = (await page.locator(`.trick .card[data-card="${name}"]`).boundingBox()) ?? (await played.boundingBox())!;
     expect(again.x).toBeGreaterThan(wood.x);
     expect(again.x + again.width).toBeLessThan(wood.x + wood.width);
 
-    // And a phone turned upright is the desktop's table with the hint over it, and turned back it is the scaled one again.
+    // And a phone turned upright is the desktop's table with the hint over it, and turned back it is the phone's again.
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(page.locator(".window")).toHaveAttribute("data-layout", "desktop");
     await expect(page.locator(".rotate-hint")).toBeVisible();
     await page.setViewportSize({ width: 832, height: 384 });
-    await expect(page.locator(".window")).toHaveAttribute("data-layout", "scaled");
+    await expect(page.locator(".window")).toHaveAttribute("data-layout", "phone");
     await expect(page.locator(".rotate-hint")).toBeHidden();
     expect(problems).toEqual([]);
   });
@@ -443,16 +494,16 @@ test.describe("the layout changing in the middle of a game", () => {
   });
 });
 
-test.describe("the scaled table's buttons", () => {
+test.describe("the phone's buttons", () => {
   test.use({ viewport: { width: 832, height: 384 }, ...touch });
 
   const open = (page: Page, name: string) => sheet(page, name);
 
-  test("Pause raises the menu list in a solo game, and the round chip, the trump, the side panels and the two round buttons open the sheets", async ({ page }) => {
+  test("Pause raises the menu list in a solo game, and the chip, the tabs and the two round buttons open and close what they open", async ({ page }) => {
     await page.goto("/?solo=3&seed=7&speed=4&wait=1");
     await stripUp(page);
-    const menu = page.locator('.stage [data-round-button="menu"]');
-    await expect(menu).toHaveAttribute("aria-label", "Pause");
+    const menu = page.locator('.stage [data-button="menu"]');
+    await expect(menu).toHaveAttribute("title", "Pause");
     await menu.tap();
     await expect(open(page, "menu")).toBeVisible();
     await expect(open(page, "menu").locator(".sheet-title")).toHaveText("Paused");
@@ -460,18 +511,18 @@ test.describe("the scaled table's buttons", () => {
     await expect(open(page, "menu")).toHaveCount(0);
 
     for (const [button, name] of [
-      ['.stage [data-round-button="history"]', "history"],
-      ['.stage [data-round-button="last-trick"]', "last-trick"],
-      ['.stage [data-round-button="scores"]', "scores"],
-      ['.stage [data-round-button="trump"]', "scores"],
-      [".stage .side-trick", "scores"],
-      [".stage .side-scores", "scores"],
+      ['.stage [data-button="history"]', "history"],
+      ['.stage [data-button="last-trick"]', "last-trick"],
     ] as const) {
       await page.locator(button).tap();
       await expect(open(page, name), button).toBeVisible();
       await page.keyboard.press("Escape");
       await expect(open(page, name), button).toHaveCount(0);
     }
+    // The chip and the tabs fold and unfold the panels and open no sheet.
+    await page.locator(".stage .round-chip").tap();
+    await page.locator(".stage .edge-tab").first().tap();
+    await expect(page.locator(".sheet:not([hidden])")).toHaveCount(0);
     // Esc raises the menu list, as it raises the pause menu on the desktop's table.
     await page.keyboard.press("Escape");
     await expect(open(page, "menu")).toBeVisible();
@@ -481,8 +532,8 @@ test.describe("the scaled table's buttons", () => {
     await createTable(page, "Alice", { seats: 3, others: ["computer", "computer"], speed: "fastest" });
     await sheet(page, "lobby").locator('[data-action="start"]').click();
     await expect(page.locator(".stage .seat:not([hidden])")).toHaveCount(3);
-    const menu = page.locator('.stage [data-round-button="menu"]');
-    await expect(menu).toHaveAttribute("aria-label", "Menu");
+    const menu = page.locator('.stage [data-button="menu"]');
+    await expect(menu).toHaveAttribute("title", "Menu");
     await menu.tap();
     await expect(open(page, "menu").locator(".sheet-title")).toHaveText("Menu");
     await open(page, "menu").getByRole("button", { name: "Back to the table" }).tap();

@@ -93,18 +93,18 @@ for (const [width, height, touch] of WINDOWS) {
               const box = note.getBoundingClientRect();
               return { width: box.width, height: box.height, lines: new Set(rects.map((rect) => Math.round(rect.top))).size, right: Math.max(...rects.map((rect) => rect.right)) };
             };
-            // A banner with no X has as much padding at the right as at the left, and no margin there.
+            // A banner with no X has as much padding at the right as at the left, and no margin at the sides.
             const before = getComputedStyle(note).paddingLeft;
             const withIt = measure();
             const at = cross.getBoundingClientRect();
             const box = note.getBoundingClientRect();
             cross.style.display = "none";
             note.style.paddingRight = before;
-            note.style.marginRight = "0";
+            note.style.margin = "-6px 0 0";
             const without = measure();
             cross.style.display = "";
             note.style.paddingRight = "";
-            note.style.marginRight = "";
+            note.style.margin = "";
             return { withIt, without, inside: at.left >= box.left - 0.5 && at.right <= box.right + 0.5 && at.top >= box.top - 0.5 && at.bottom <= box.bottom + 0.5, clear: withIt.right <= at.left + 0.5 };
           });
           expect(found.inside, "the X is inside the banner").toBe(true);
@@ -210,11 +210,11 @@ for (const { height, touch } of SWEPT) {
               const withIt = measure();
               cross.style.display = "none";
               note.style.paddingRight = getComputedStyle(note).paddingLeft;
-              note.style.marginRight = "0";
+              note.style.margin = "-6px 0 0";
               const without = measure();
               cross.style.display = "";
               note.style.paddingRight = "";
-              note.style.marginRight = "";
+              note.style.margin = "";
               return { taller: withIt.height - without.height, more: withIt.covered - without.covered };
             }, CONTROLS);
             if (found.taller > 0.5 || found.more > 0.5) {

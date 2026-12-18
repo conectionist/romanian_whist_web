@@ -4,7 +4,7 @@ import { t } from "../i18n/t";
 import type { Card } from "../net/protocol";
 import { CardView } from "./card";
 import { cardNameFor } from "./cardNames";
-import { centre, playedCardHeight, trumpTrayAir, trumpTrayFrame, trumpTraySize, z } from "./space";
+import { centre, playedCardHeight, trumpTrayAir, trumpTrayFrame, trumpTraySize, z, type Rect } from "./space";
 
 // The trump's tray in the middle of the felt, src/table/TrumpTrayItem.cpp: a wooden frame round a dark
 // floor, the trump in it at a played card's size, and a sash with the tray's name across its corner. The
@@ -38,6 +38,10 @@ export function floorRoom(seatCount: number): number {
   const floor = trumpTraySize(seatCount).w - 2 * trumpTrayFrame;
   return floor - 2 * (trumpTrayAir + 13 * trayScale(seatCount));
 }
+
+// The sash on the phone's trump is drawn this much larger than the card's size alone gives it, which would be too small
+// to read.
+const BARE_SASH = 1.15;
 
 export class TrumpTray {
   readonly element: HTMLElement;
@@ -85,6 +89,39 @@ export class TrumpTray {
     this.words.hidden = trump !== null;
     // One name for the whole tray: its sash and floor are lettering, and the card is named by it.
     setAttr(this.element, "aria-label", trump === null ? floorText() : t("announce", "Trump: %1", [cardNameFor(trump)]));
+  }
+
+  // Draws the trump on the phone's table as a bare card with the sash across its corner, in the window's own units. With no
+  // trump the words stand where the card would, in the room the layout keeps for them, and there is no sash.
+  updateBare(card: Rect, words: Rect, trump: Card | null): void {
+    this.seats = 0;
+    const box = trump === null ? words : card;
+    const style = this.element.style;
+    this.element.classList.add("bare");
+    this.element.classList.toggle("empty", trump === null);
+    style.left = `${box.x}px`;
+    style.top = `${box.y}px`;
+    style.width = `${box.w}px`;
+    style.height = `${box.h}px`;
+    style.setProperty("--k", String((BARE_SASH * card.h) / playedCardHeight(4)));
+    this.words.style.width = `${box.w}px`;
+    this.card.setBox({ w: card.w, h: card.h });
+    this.card.placeAt({ x: box.w / 2, y: box.h / 2, rotation: 0 });
+    this.element.hidden = false;
+    if (trump === null) {
+      this.card.hide();
+    } else {
+      this.card.setCard(trump);
+      this.card.show();
+    }
+    this.words.hidden = trump !== null;
+    setAttr(this.element, "aria-label", trump === null ? floorText() : t("announce", "Trump: %1", [cardNameFor(trump)]));
+  }
+
+  // Gives the tray back to the desktop's table, which sizes it from its seats.
+  leaveBare(): void {
+    this.element.classList.remove("bare", "empty");
+    this.element.style.removeProperty("--k");
   }
 
   hide(): void {

@@ -2,15 +2,14 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
-import { expectScoreboardAligned } from "./scoreboard";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../..");
-// The sheets and pages on the scaled table, one folder for each size and language.
+// The sheets and pages on the phone's table, one folder for each size and language.
 const OUT = join(ROOT, "build/shots/sheets");
 
 type Placement = "side" | "bottom" | "page";
 
-// Every sheet and page, where the scaled table puts it. The pause menu is the list on the scaled table, and
+// Every sheet and page, where the phone's table puts it. The pause menu is the list on the phone's table, and
 // the online game's is the same list with its own words.
 const SHEETS: readonly (readonly [string, Placement])[] = [
   ["sheet-round", "bottom"],
@@ -23,7 +22,6 @@ const SHEETS: readonly (readonly [string, Placement])[] = [
   ["sheet-rules", "page"],
   ["sheet-rules-full", "page"],
   ["sheet-last-trick", "side"],
-  ["sheet-scores", "side"],
   ["sheet-new-game", "page"],
   ["sheet-new-game-more", "page"],
   ["sheet-new-game-all", "page"],
@@ -49,7 +47,7 @@ const CONTROLS = 'button:not(:disabled), input:not(:disabled), select:not(:disab
 async function open(page: Page, name: string, language: string): Promise<void> {
   await page.goto(`/look.html?shot=${name}&lang=${language}`);
   await page.waitForSelector(READY);
-  await expect(page.locator(".window")).toHaveAttribute("data-layout", "scaled");
+  await expect(page.locator(".window")).toHaveAttribute("data-layout", "phone");
 }
 
 // The controls that can be touched: the ones that take room, in the sheet that is open.
@@ -240,70 +238,6 @@ for (const [width, height] of SIZES) {
     });
 
     for (const [language, suffix] of LANGUAGES) {
-      test(`the scoreboard's two tabs in ${language}: the scores and the last trick are panels that fit the side sheet, and the history is a button between them that opens a page`, async ({ page }) => {
-        await open(page, "sheet-scores", language);
-        const folder = join(OUT, `${width}x${height}${suffix}`);
-        mkdirSync(folder, { recursive: true });
-        const sheet = page.locator(".sheet:not([hidden])");
-        const tabs = sheet.locator('[role="tab"]');
-        await expect(tabs).toHaveCount(2);
-        await expect(sheet.locator('[role="tablist"]')).toHaveCount(1);
-        await expect(sheet.locator('[role="tablist"] > *')).toHaveCount(2);
-        await expect(sheet.locator('[role="tabpanel"]:not([hidden])')).toHaveCount(1);
-        // The history is not a tab, and not a panel: it is a button that is in no tablist, and the table is not in the sheet.
-        const history = sheet.locator('.sheet-tab[data-tab="history"]');
-        await expect(history).toHaveCount(1);
-        expect(await history.evaluate((node) => [node.tagName, node.getAttribute("role"), node.getAttribute("aria-controls"), node.closest('[role="tablist"]') === null])).toEqual(["BUTTON", null, null, true]);
-        await expect(history).toHaveText(language === "en" ? "History" : "Istoric");
-        await expect(sheet.locator(".sheet-table")).toHaveCount(0);
-        // It looks as the tabs do, between them: the same height, in a row with them.
-        const [first, between, second] = await Promise.all([tabs.first().boundingBox(), history.boundingBox(), tabs.last().boundingBox()]);
-        expect(between!.x).toBeGreaterThanOrEqual(first!.x + first!.width - 0.5);
-        expect(second!.x).toBeGreaterThanOrEqual(between!.x + between!.width - 0.5);
-        expect(Math.abs(between!.height - first!.height)).toBeLessThanOrEqual(0.5);
-        expect(Math.abs(between!.y - first!.y)).toBeLessThanOrEqual(0.5);
-        for (const [index, shot] of [
-          [0, "sheet-scores"],
-          [1, "sheet-scores-last-trick"],
-        ] as const) {
-          await tabs.nth(index).tap();
-          await expect(tabs.nth(index)).toHaveAttribute("aria-selected", "true");
-          await expect(sheet.locator('[role="tabpanel"]:not([hidden])')).toHaveCount(1);
-          await expect(sheet.locator('[role="tabpanel"]:not([hidden])')).toHaveAttribute("id", (await tabs.nth(index).getAttribute("aria-controls"))!);
-          const panel = (await sheet.locator('[role="tabpanel"]:not([hidden])').boundingBox())!;
-          const box = (await sheet.boundingBox())!;
-          expect(panel.x + panel.width, shot).toBeLessThanOrEqual(box.x + box.width + 0.5);
-          expect(await sheet.evaluate((node) => node.scrollWidth <= node.clientWidth), `${shot} fits across`).toBe(true);
-          await page.screenshot({ path: join(folder, `${shot}.png`), animations: "disabled" });
-        }
-      });
-    }
-
-    test("the scoreboard's two tabs are one Tab stop, the chosen one, before the history and Close", async ({ page }) => {
-      await open(page, "sheet-scores", "en");
-      const focused = () => page.evaluate(() => (document.activeElement as HTMLElement).dataset.tab ?? (document.activeElement as HTMLElement).dataset.action);
-      const round: (string | undefined)[] = [await focused()];
-      for (let presses = 0; presses < 3; presses++) {
-        await page.keyboard.press("Tab");
-        round.push(await focused());
-      }
-      expect(round).toEqual(["close", "scores", "history", "close"]);
-      // With the other tab chosen, that one is the stop, and Shift and Tab go round the other way.
-      await page.locator('.sheet-tab[data-tab="last-trick"]').tap();
-      await page.keyboard.press("Tab");
-      expect(await focused()).toBe("history");
-      await page.keyboard.press("Shift+Tab");
-      expect(await focused()).toBe("last-trick");
-      await page.keyboard.press("Shift+Tab");
-      expect(await focused()).toBe("close");
-    });
-
-    test("the scores tab centres the number columns, and the names start at the left edge, across the width of the sheet", async ({ page }) => {
-      await open(page, "sheet-scores", "en");
-      await expectScoreboardAligned(page.locator(".sheet:not([hidden]) .score-grid"));
-    });
-
-    for (const [language, suffix] of LANGUAGES) {
       test(`the main menu in ${language} has the logo beside its buttons, Settings, Rules and the language, all inside the window`, async ({ page }) => {
         await page.goto(`/look.html?shot=menu&lang=${language}`);
         await page.waitForSelector(READY);
@@ -336,7 +270,7 @@ for (const [width, height] of SIZES) {
 const BANNER_SHEETS = ["sheet-new-game-restarting", "sheet-about-restarting", "sheet-lobby-restarting", "sheet-rules-restarting"];
 
 // The server's restart is told in a slim banner over the table and the main menu, in both languages: inside the window,
-// with the time of day, and clear of every control a finger has to reach. A touch window of 940 by 599 is scaled too, and
+// with the time of day, and clear of every control a finger has to reach. A touch window of 940 by 599 has the phone's table too, and
 // wider than the two phone sizes, where a rule for the desktop layout would show.
 for (const [width, height] of [...SIZES, [940, 599]] as const) {
   test.describe(`the restart banner at ${width} by ${height} under a finger`, () => {
@@ -347,7 +281,7 @@ for (const [width, height] of [...SIZES, [940, 599]] as const) {
         test(`over ${name} in ${language} stays inside the window, and clear of the controls and of any sheet`, async ({ page }) => {
           await page.goto(`/look.html?shot=${name}&lang=${language}`);
           await page.waitForSelector(READY);
-          await expect(page.locator(".window")).toHaveAttribute("data-layout", "scaled");
+          await expect(page.locator(".window")).toHaveAttribute("data-layout", "phone");
           const folder = join(OUT, `${width}x${height}${suffix}`);
           mkdirSync(folder, { recursive: true });
           const banner = page.locator('.notice[data-kind="restart"]');
@@ -371,11 +305,13 @@ for (const [width, height] of [...SIZES, [940, 599]] as const) {
             return touches.map((node) => `${node.className || node.tagName}: ${node.textContent}`);
           });
           expect(covered, "controls under the banner").toEqual([]);
-          // The scaled layout keeps the notices clear of its corner controls, which the banner's own width must not undo, nor
+          // The phone's layout keeps the notices clear of its corner controls, which the banner's own width must not undo, nor
           // the 8 that its X takes past the notices.
           const room = await page.evaluate(() => {
             const scale = parseFloat(getComputedStyle(document.querySelector(".window")!).getPropertyValue("--scale"));
-            return { allowed: window.innerWidth - 2 * 190 * scale, width: document.querySelector('.notice[data-kind="restart"]')!.getBoundingClientRect().width };
+            // As wide as the wider of the two corners says, and where no table is drawn as wide as the widest there can be.
+            const corner = parseFloat(getComputedStyle(document.querySelector(".window")!).getPropertyValue("--corner")) || 194;
+            return { allowed: window.innerWidth - 2 * corner * scale, width: document.querySelector('.notice[data-kind="restart"]')!.getBoundingClientRect().width };
           });
           expect(room.width, "the banner's width").toBeLessThanOrEqual(room.allowed + 8 + 1);
           // Nor does a sheet start under it: its title and its bar are what the banner would hide.
@@ -575,87 +511,6 @@ test.describe("the controls at 832 by 384 under a finger", () => {
 
 // The table drawn small says so, and offers full screen, over the top plate and clear of the hand, the strip and the
 // round's chip.
-test.describe("the notice for a table drawn small, at 754 by 247", () => {
-  test.use({ viewport: { width: 754, height: 247 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
-
-  for (const [language, suffix] of LANGUAGES) {
-    for (const shot of ["table-4-players", "bidding", "hand-8-cards"]) {
-      test(`in ${language} shows over ${shot}, clear of the hand, the strip and the chip`, async ({ page }) => {
-        await page.goto(`/look.html?shot=${shot}&lang=${language}`);
-        await page.waitForSelector(READY);
-        const folder = join(OUT, `754x247${suffix}`);
-        mkdirSync(folder, { recursive: true });
-        const notice = page.locator(".scaled-notice");
-        await expect(notice).toBeVisible();
-        await expect(notice).toHaveAttribute("role", "status");
-        await expect(notice.locator(".notice-btn:not(.notice-dismiss)")).toBeVisible();
-        await page.screenshot({ path: join(folder, `notice-${shot}.png`), animations: "disabled" });
-        const at = (await notice.boundingBox())!;
-        expect(at.x).toBeGreaterThanOrEqual(0);
-        expect(at.x + at.width).toBeLessThanOrEqual(754 + 0.5);
-        expect(at.y).toBeGreaterThanOrEqual(0);
-        for (const covered of [".hand .hcard:not([hidden])", ".bidstrip .opt:not([hidden])", ".round-chip", ".round-btn", ".trump-corner", ".side-panel:not([hidden])"]) {
-          for (const node of await page.locator(covered).all()) {
-            const other = await node.boundingBox();
-            if (other === null) {
-              continue;
-            }
-            const across = at.x < other.x + other.width && other.x < at.x + at.width;
-            const down = at.y < other.y + other.height && other.y < at.y + at.height;
-            expect(across && down, `${covered} is under the notice`).toBe(false);
-          }
-        }
-      });
-    }
-  }
-
-  test("stands 8 from the top of the window, whatever height the browser's bars leave it, and is anchored to nothing else", async ({ page }) => {
-    await page.goto("/look.html?shot=table-4-players&lang=ro");
-    await page.waitForSelector(READY);
-    const notice = page.locator(".scaled-notice");
-    // A window the bars take more or less of: shorter with them showing, taller without.
-    for (const height of [230, 247, 280, 330]) {
-      await page.setViewportSize({ width: 754, height });
-      await expect(notice).toBeVisible();
-      // The table is drawn again for the new window a moment after it changes.
-      await expect
-        .poll(async () => {
-          const scale = await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector(".stage")!).getPropertyValue("--scale")));
-          const at = await notice.boundingBox();
-          return at === null ? null : [Math.abs(at.y - 8 * scale) < 0.5, at.y + at.height < height / 3];
-        }, { message: `at ${height}` })
-        .toEqual([true, true]);
-      // It is positioned from the top of the stage, which is the top of the window, and not from the foot or by the page's scroll.
-      expect(await notice.evaluate((node) => [getComputedStyle(node).position, node.style.bottom, getComputedStyle(node).top])).toEqual(["absolute", "", "8px"]);
-      expect(await page.evaluate(() => [getComputedStyle(document.querySelector(".window")!).position, window.scrollY, document.scrollingElement?.scrollTop])).toEqual(["fixed", 0, 0]);
-    }
-  });
-
-  test("says to add the page to the home screen where the browser has no full screen, with no button for it", async ({ page }) => {
-    await page.addInitScript(() => Object.defineProperty(document, "fullscreenEnabled", { value: false }));
-    await page.goto("/look.html?shot=table-4-players&lang=en");
-    await page.waitForSelector(READY);
-    const notice = page.locator(".scaled-notice");
-    await expect(notice).toContainText("Add the page to the home screen");
-    await expect(notice.locator(".notice-btn:not(.notice-dismiss)")).toBeHidden();
-    await page.screenshot({ path: join(OUT, "754x247", "notice-home-screen.png"), animations: "disabled" });
-    await page.goto("/look.html?shot=table-4-players&lang=ro");
-    await page.waitForSelector(READY);
-    await expect(page.locator(".scaled-notice")).toContainText("adaugă pagina pe ecranul principal");
-    await page.screenshot({ path: join(OUT, "754x247-ro", "notice-home-screen.png"), animations: "disabled" });
-  });
-
-  test("goes where the window is big enough for the table at full size, and comes back where it is not", async ({ page }) => {
-    await page.goto("/look.html?shot=table-4-players");
-    await page.waitForSelector(READY);
-    await expect(page.locator(".scaled-notice")).toBeVisible();
-    await page.setViewportSize({ width: 832, height: 384 });
-    await expect(page.locator(".scaled-notice")).toBeHidden();
-    await page.setViewportSize({ width: 754, height: 247 });
-    await expect(page.locator(".scaled-notice")).toBeVisible();
-  });
-});
-
 // Turning a device makes a page a dialog, and back. Back and the page's action are moved into the bar and out of it, and
 // Back and Close are each shown in one of the two, so the keyboard would be left outside the sheet.
 test.describe("a device turned while a page is open", () => {
@@ -701,25 +556,24 @@ test.describe("a device turned while a page is open", () => {
   }
 });
 
-// A mouse at the phone's window size has the desktop's table and every sheet as the centred dialog it was.
+// A mouse at the phone's window size has the phone's table and every sheet as the phone has it, a side, bottom or page sheet.
 test.describe("every sheet under a mouse at 844 by 390", () => {
   test.use({ viewport: { width: 844, height: 390 }, hasTouch: false, isMobile: false });
 
-  for (const [name] of SHEETS) {
-    test(`${name} is a centred dialog`, async ({ page }) => {
+  for (const [name, placement] of SHEETS) {
+    test(`${name} is a ${placement} sheet, inside the window`, async ({ page }) => {
       await page.goto(`/look.html?shot=${name}`);
       await page.waitForSelector(READY);
-      await expect(page.locator(".window")).toHaveAttribute("data-layout", "desktop");
+      await expect(page.locator(".window")).toHaveAttribute("data-layout", "phone");
       const sheet = page.locator(".sheet:not([hidden])");
       await expect(sheet).toHaveCount(1);
-      await expect(sheet).toHaveAttribute("data-placement", "dialog");
-      await expect(sheet.locator(".page-back")).toBeHidden();
-      await expect(page.locator(".page-bar")).toHaveCount(0);
+      await expect(sheet).toHaveAttribute("data-placement", placement);
+      await expect(page.locator(".menu-band")).toBeHidden();
       const box = (await sheet.boundingBox())!;
-      // A sheet as wide as its content is placed on whole pixels, which leaves it up to a pixel off the middle.
-      expect(Math.abs(box.x + box.width / 2 - 844 / 2)).toBeLessThanOrEqual(1);
-      expect(box.y).toBeGreaterThanOrEqual(16);
-      expect(box.y + box.height).toBeLessThanOrEqual(390);
+      expect(box.x).toBeGreaterThanOrEqual(-0.5);
+      expect(box.y).toBeGreaterThanOrEqual(-0.5);
+      expect(box.x + box.width).toBeLessThanOrEqual(844 + 0.5);
+      expect(box.y + box.height).toBeLessThanOrEqual(390 + 0.5);
     });
   }
 });
@@ -1004,8 +858,8 @@ for (const [width, height] of [...SIZES, [568, 320]] as const) {
 }
 
 // The desktop's dialog has no bar: the line stands over the buttons, and takes room there.
-test.describe("the line that says what is wrong in the dialog at 844 by 390 under a mouse", () => {
-  test.use({ viewport: { width: 844, height: 390 }, hasTouch: false, isMobile: false });
+test.describe("the line that says what is wrong in the dialog at 690 by 844 under a mouse", () => {
+  test.use({ viewport: { width: 690, height: 844 }, hasTouch: false, isMobile: false });
 
   for (const [name, selector, buttons, minHeight, marginTop, lineHeight] of [
     ["sheet-new-game", ".ng-error", "sheet-actions", "0px", "0px", "21px"],

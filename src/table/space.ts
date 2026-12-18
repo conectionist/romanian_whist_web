@@ -43,7 +43,6 @@ export const beadOuterRadius = 453;
 // By its outer edge: the line runs from 414.5 to 416.
 export const goldLineRadius = 416;
 export const goldLineWidth = 1.5;
-export const logoDiameter = 215;
 export const tableShadowBlur = 70;
 
 export const handCardHeight = 225;

@@ -13,17 +13,20 @@ export interface EdgeOptions {
   id: string;
   // The tab's name for a screen reader. It does not change with the panel: aria-expanded says which it is.
   name: string;
-  // Draws the panel open, or as it is when it is not: folded to its names, or hidden. In the compact form it is only
-  // ever hidden, `hides` says.
-  show(open: boolean, hides: boolean): void;
+  // Draws the panel open, or as it is in this form when it is not.
+  show(open: boolean, form: EdgeForm): void;
 }
+
+// How the panel shuts: folded to its names or hidden, as the desktop has it, or as nothing but its tab. In the compact form
+// a tap on the open panel shuts it too. On the phone's table only the tab does, whose arrow is a double one there: a single
+// one is for the scores' columns.
+export type EdgeForm = "desktop" | "compact" | "phone";
 
 export class EdgePanel {
   readonly element: HTMLElement;
   readonly tab: HTMLButtonElement;
   private open = true;
-  // The compact form: a shut panel is nothing but its tab, and a tap on an open one shuts it, as its tab does.
-  private compact = false;
+  private form: EdgeForm = "desktop";
   // What the player chose with the tab, kept for the web app's life: null until they do.
   private chosen: boolean | null = null;
   private onChoose: () => void = () => undefined;
@@ -38,7 +41,7 @@ export class EdgePanel {
     this.tab.addEventListener("mousedown", (event) => event.preventDefault());
     this.tab.addEventListener("click", () => this.choose(!this.open));
     panel.addEventListener("click", () => {
-      if (this.compact && this.open) {
+      if (this.form === "compact" && this.open) {
         this.choose(false);
       }
     });
@@ -51,6 +54,16 @@ export class EdgePanel {
     this.onChoose();
   }
 
+  // Opens the panel if it is shut and shuts it if it is open, as the player's choice: what the phone's round chip does.
+  toggle(): void {
+    this.choose(!this.open);
+  }
+
+  // Whether the panel is drawn open now.
+  get isOpen(): boolean {
+    return this.open;
+  }
+
   // The player's choice, or null while they have made none.
   get choice(): boolean | null {
     return this.chosen;
@@ -61,10 +74,10 @@ export class EdgePanel {
     this.onChoose = handler;
   }
 
-  // Draws a shut panel as nothing but its tab, and lets a tap on an open one shut it, or the panel as the desktop has it.
-  setCompact(compact: boolean): void {
-    if (compact !== this.compact) {
-      this.compact = compact;
+  setForm(form: EdgeForm): void {
+    if (form !== this.form) {
+      this.form = form;
+      this.tab.replaceChildren(icon(form === "phone" ? "chevrons" : "chevron"));
       this.draw();
     }
   }
@@ -79,7 +92,7 @@ export class EdgePanel {
 
   private draw(): void {
     const { edge, show } = this.options;
-    show(this.open, this.compact);
+    show(this.open, this.form);
     this.element.dataset.open = String(this.open);
     this.tab.setAttribute("aria-expanded", String(this.open));
     // Open, the arrow points to the window's edge the panel folds into, and folded, back out from it.

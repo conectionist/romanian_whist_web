@@ -86,9 +86,9 @@ afterEach(() => {
 
 describe("a layout watch", () => {
   it("chooses the layout for the window it is given, and again for a window of another size", () => {
-    expect(drawn.map((each) => each.choice.kind)).toEqual(["scaled"]);
+    expect(drawn.map((each) => each.choice.kind)).toEqual(["phone"]);
     grow(120);
-    expect(drawn.map((each) => each.choice.kind)).toEqual(["scaled", "tooSmall"]);
+    expect(drawn.map((each) => each.choice.kind)).toEqual(["phone", "tooSmall"]);
   });
 
   it("is a change of layout when the window's size changes with the page for a window too small showing it, though the scale is the same", () => {
@@ -154,7 +154,7 @@ describe("a layout watch", () => {
     vi.advanceTimersByTime(QUIET - 60);
     expect(drawn).toHaveLength(1);
     vi.advanceTimersByTime(120);
-    expect(drawn.map((each) => each.choice.kind)).toEqual(["scaled", "tooSmall"]);
+    expect(drawn.map((each) => each.choice.kind)).toEqual(["phone", "tooSmall"]);
   });
 
   it("looks at a window that goes on changing when the limit comes, and not before", () => {

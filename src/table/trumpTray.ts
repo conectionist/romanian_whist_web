@@ -1,10 +1,10 @@
 import { woodUrl } from "../assets/assets";
-import { el, setAttr, stamp } from "../dom/el";
+import { el, setAttr, setText, stamp } from "../dom/el";
 import { t } from "../i18n/t";
 import type { Card } from "../net/protocol";
 import { CardView } from "./card";
 import { cardNameFor } from "./cardNames";
-import { centre, playedCardHeight, trumpTrayAir, trumpTrayFrame, trumpTraySize, z } from "./space";
+import { centre, playedCardHeight, trumpTrayAir, trumpTrayFrame, trumpTraySize, z, type Rect } from "./space";
 
 // The trump's tray in the middle of the felt, src/table/TrumpTrayItem.cpp: a wooden frame round a dark
 // floor, the trump in it at a played card's size, and a sash with the tray's name across its corner. The
@@ -38,6 +38,14 @@ export function floorRoom(seatCount: number): number {
   const floor = trumpTraySize(seatCount).w - 2 * trumpTrayFrame;
   return floor - 2 * (trumpTrayAir + 13 * trayScale(seatCount));
 }
+
+// The floor's words on the phone's table, whose tray is too small for the long ones.
+export function shortFloorText(): string {
+  return t("trumptray", "No trump", [], { comment: "In the phone's trump tray when there is no trump." });
+}
+
+// The seats whose tray the phone draws smaller.
+const PHONE_SEATS = 4;
 
 export class TrumpTray {
   readonly element: HTMLElement;
@@ -85,6 +93,30 @@ export class TrumpTray {
     this.words.hidden = trump !== null;
     // One name for the whole tray: its sash and floor are lettering, and the card is named by it.
     setAttr(this.element, "aria-label", trump === null ? floorText() : t("announce", "Trump: %1", [cardNameFor(trump)]));
+  }
+
+  // Draws the tray in this box on the phone's table, in the window's own units: the desktop's tray made smaller, with words
+  // and a sash large enough to read.
+  updateSmall(box: Rect, trump: Card | null): void {
+    this.seats = 0;
+    this.update(PHONE_SEATS, trump);
+    this.seats = 0;
+    const size = trumpTraySize(PHONE_SEATS);
+    const style = this.element.style;
+    style.left = `${box.x + (box.w - size.w) / 2}px`;
+    style.top = `${box.y + (box.h - size.h) / 2}px`;
+    style.transform = `scale(${box.w / size.w})`;
+    this.element.classList.add("small");
+    this.element.classList.toggle("empty", trump === null);
+    setText(this.words, shortFloorText());
+    this.words.style.width = `${size.w - 2 * trumpTrayFrame}px`;
+  }
+
+  // Gives the tray back to the desktop's table, which sizes it from its seats.
+  leaveSmall(): void {
+    this.element.classList.remove("small", "empty");
+    this.element.style.transform = "";
+    setText(this.words, keepNumbersApart(floorText()));
   }
 
   hide(): void {

@@ -94,13 +94,15 @@ for (const [width, height] of [
 
     test("are reached by Tab once for the switch and once for the view, whose arrows and page keys scroll it", async ({ page }) => {
       await open(page);
-      expect(await focused(page)).toBe("close");
+      // A dialog has Close, and the phone's page has Back in its place.
+      const way = height === 390 ? "page-back" : "close";
+      expect(await focused(page)).toBe(way);
       const round = [];
       for (let presses = 0; presses < 3; presses++) {
         await page.keyboard.press("Tab");
         round.push(await focused(page));
       }
-      expect(round).toEqual(["tab glance", "tabpanel glance", "close"]);
+      expect(round).toEqual(["tab glance", "tabpanel glance", way]);
 
       // Left and Right choose the neighbouring view and take the keyboard there, and stop at the ends.
       await page.keyboard.press("Tab");
@@ -133,7 +135,7 @@ for (const [width, height] of [
       await page.keyboard.press("Shift+Tab");
       expect(await focused(page)).toBe("tab full");
       await page.keyboard.press("Shift+Tab");
-      expect(await focused(page)).toBe("close");
+      expect(await focused(page)).toBe(way);
     });
   });
 }
@@ -163,13 +165,14 @@ test("the table of the cards has the desktop's 120 for its players, and less on 
 
 test.describe("the place the two views share, under a mouse", () => {
   // The menu bar and the margins leave 1034 with far more room than the 460, 620 with less, and 300 with less than 120.
-  for (const [height, views, sheetScrolls] of [
-    [1034, 460, false],
-    [620, null, false],
-    [300, 120, true],
+  // They are upright windows: a lower one has the phone's page in the dialog's place.
+  for (const [width, height, views, sheetScrolls] of [
+    [900, 1034, 460, false],
+    [600, 620, null, false],
+    [290, 300, 120, true],
   ] as const) {
-    test(`in a window 900 by ${height} is ${views ?? "what the window leaves"} tall, and the sheet ${sheetScrolls ? "scrolls" : "does not scroll"}`, async ({ page }) => {
-      await page.setViewportSize({ width: 900, height });
+    test(`in a window ${width} by ${height} is ${views ?? "what the window leaves"} tall, and the sheet ${sheetScrolls ? "scrolls" : "does not scroll"}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
       await open(page);
       const found = await measure(page);
       expect(found.sheetScrolls).toBe(sheetScrolls);
@@ -199,7 +202,7 @@ test.describe("the place the two views share, under a mouse", () => {
   });
 
   test("leaves Close in reach in a window too low for it, by scrolling the whole sheet", async ({ page }) => {
-    await page.setViewportSize({ width: 900, height: 300 });
+    await page.setViewportSize({ width: 290, height: 300 });
     await open(page);
     await sheetOf(page).evaluate((node) => node.scrollTo(0, node.scrollHeight));
     const { close, sheet } = await measure(page);

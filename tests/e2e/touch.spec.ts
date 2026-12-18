@@ -4,7 +4,7 @@ import { keepSetup, questionOf, swipe, tapCard, tapNothing, taken, unfold } from
 
 // A phone held sideways: a touch screen of 844 by 390, which Chromium emulates with touch events and
 // the coarse pointer the stylesheet asks about. Every answer here is a tap. A window smaller than 1100 by
-// 740 has the scaled table; a larger one the desktop's, with the enlargements a finger gets there.
+// 740 has the phone table; a larger one the desktop's, with the enlargements a finger gets there.
 test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
 
 // Nothing flies, so what is on the table is what the server last said.
@@ -27,7 +27,7 @@ async function cardAt(page: Page, end: "first" | "last"): Promise<Locator> {
 }
 
 // How far a picked card is raised, in pixels: 30 table units on the desktop's table, and what the layout
-// gives on the scaled one.
+// gives on the phone one.
 async function lift(page: Page): Promise<number> {
   return page.evaluate(() => {
     const stage = document.querySelector<HTMLElement>(".stage");
@@ -81,12 +81,12 @@ async function playWithTwoTaps(page: Page, done: Checked): Promise<Checked> {
 }
 
 // The windows a game is played in by touch: a touch screen that has the desktop's table, and three phones' that have the
-// scaled one, the last inside a browser's bars.
+// phone one, the last inside a browser's bars.
 for (const [width, height, layout] of [
   [1280, 800, "desktop"],
-  [844, 390, "scaled"],
-  [832, 384, "scaled"],
-  [754, 247, "scaled"],
+  [844, 390, "phone"],
+  [832, 384, "phone"],
+  [754, 247, "phone"],
 ] as const) {
   test.describe(`a touch screen of ${width} by ${height}`, () => {
     test.use({ viewport: { width, height } });
@@ -370,12 +370,12 @@ for (const [width, height, scroller] of [
   });
 }
 
-// A sheet taller than the window opens at its top under a mouse too: focusing its Deal button, which
-// is at its foot, does not scroll to it.
+// A sheet taller than the window opens at its top under a mouse too: focusing its Deal button does not scroll to it. A
+// mouse has the phone's table here, whose New Game is a page: the whole page scrolls under its bar.
 test.describe("a small window under a mouse", () => {
   test.use({ viewport: { width: 740, height: 360 }, hasTouch: false, isMobile: false });
 
-  // New Game with its sections open, whose fields scroll between its title and its buttons.
+  // New Game with its sections open, whose page scrolls under its bar.
   async function openTall(page: Page): Promise<Locator> {
     await page.goto("/");
     await keepSetup(page, { moreOptions: true, technicalOptions: true });
@@ -397,12 +397,12 @@ test.describe("a small window under a mouse", () => {
 
   test("a sheet scrolled and closed opens at its top again", async ({ page }) => {
     const newGame = await openTall(page);
-    await newGame.locator(".ng-body").evaluate((node) => (node.scrollTop = node.scrollHeight));
-    expect((await scrolled(newGame))[1]).toBeGreaterThan(0);
-    // The title and the buttons stay where they are.
+    await newGame.evaluate((node) => (node.scrollTop = node.scrollHeight));
+    expect((await scrolled(newGame))[0]).toBeGreaterThan(0);
+    // The title and Deal stay in the bar, where they are.
     await expect(newGame.locator(".sheet-title")).toBeInViewport({ ratio: 0.99 });
     await expect(newGame.locator('[data-action="deal"]')).toBeInViewport({ ratio: 0.99 });
-    await newGame.locator('[data-action="cancel"]').click();
+    await newGame.locator(".page-back").click();
     await expect(newGame).toHaveCount(0);
     await page.locator('[data-menu-page="new-game"]').click();
     await expect(newGame).toBeVisible();
@@ -481,6 +481,7 @@ test.describe("a touch screen that has the compact table", () => {
 for (const [width, height] of [
   [390, 844],
   [1180, 820],
+  [832, 384],
 ] as const) {
   test.describe(`a touch screen of ${width} by ${height} between two rounds`, () => {
     test.use({ viewport: { width, height } });

@@ -4,15 +4,12 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { seededRandom } from "../../src/lobby/catalogue";
 import { defaults } from "../../src/lobby/setup";
-import { modelOf } from "../../src/play/model";
 import { Flow } from "../../src/play/flow";
 import type { SheetName } from "../../src/play/sheets";
 import { fieldsFor as menuFields, listFor } from "../../src/sheets/menuListSheet";
 import { PAGE_ACTION, SIDE_MOST, placementFor, sideWidthFor, type SheetKey } from "../../src/sheets/placement";
 import { tabAfter } from "../../src/sheets/parts";
-import { TABS, fieldsFor as scoresFields, tabLabel } from "../../src/sheets/scoresSheet";
-import { seatingOf } from "../../src/sheets/seating";
-import { fullscreenActionFor, fullscreenOffered, smallNoticeFor, type FullscreenFacts } from "../../src/table/fullscreen";
+import { controlFor, fullscreenActionFor, fullscreenOffered, type FullscreenFacts } from "../../src/table/fullscreen";
 import { storeFor, sender } from "./support/sheetState";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -32,7 +29,7 @@ function flowFor(name: string, change?: (sync: any) => void) {
 const press = (key: string, held?: string) => ({ key, altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, ...(held === undefined ? {} : { [held]: true }) });
 
 describe("where a sheet is placed", () => {
-  const sides: SheetKey[] = ["last-trick", "scores"];
+  const sides: SheetKey[] = ["last-trick"];
   const bottoms: SheetKey[] = ["round", "settings", "pause", "leave", "game-over", "menu"];
   const pages: SheetKey[] = ["history", "rules", "new-game", "online", "create-table", "lobby", "about"];
 
@@ -42,7 +39,7 @@ describe("where a sheet is placed", () => {
     }
   });
 
-  it("is a side sheet for the last trick and the scoreboard, a bottom sheet for what ends or pauses the game, and a page for what is filled in before a table and for the history and the rules, which need the whole window", () => {
+  it("is a side sheet for the last trick, a bottom sheet for what ends or pauses the game, and a page for what is filled in before a table and for the history and the rules, which need the whole window", () => {
     for (const name of sides) {
       expect(placementFor(name, true), name).toBe("side");
     }
@@ -58,7 +55,6 @@ describe("where a sheet is placed", () => {
     const names: Record<SheetName, true> = {
       history: true,
       "last-trick": true,
-      scores: true,
       rules: true,
       settings: true,
       "new-game": true,
@@ -136,43 +132,23 @@ describe("full screen", () => {
     expect(fullscreenActionFor(mouse({ installed: true, active: true }), false, "mouse")).toBeNull();
   });
 
-  it("is what a table drawn small offers, or where the browser has none the home screen", () => {
-    expect(smallNoticeFor(facts(), true, false)).toBe("fullscreen");
-    expect(smallNoticeFor(facts({ enabled: false }), true, false)).toBe("home-screen");
+  it("is what a table drawn small offers: full screen where the browser has it, by a finger or a mouse, or on a touch screen where it has none, a bigger table", () => {
+    expect(controlFor(facts(), true)).toBe("fullscreen");
+    expect(controlFor(facts({ coarse: false }), true)).toBe("fullscreen");
+    expect(controlFor(facts({ enabled: false }), true)).toBe("bigger");
   });
 
-  it("says nothing of a table drawn full size, one put away, a mouse, full screen already, or the home screen", () => {
-    expect(smallNoticeFor(facts(), false, false)).toBeNull();
-    expect(smallNoticeFor(facts(), true, true)).toBeNull();
-    expect(smallNoticeFor(facts({ coarse: false }), true, false)).toBeNull();
-    expect(smallNoticeFor(facts({ active: true }), true, false)).toBeNull();
-    expect(smallNoticeFor(facts({ installed: true }), true, false)).toBeNull();
-    expect(smallNoticeFor(facts({ enabled: false, installed: true }), true, false)).toBeNull();
+  it("is nothing for a table drawn full size, a mouse with no full screen to offer, full screen already, or the home screen", () => {
+    expect(controlFor(facts(), false)).toBeNull();
+    expect(controlFor(facts({ coarse: false, enabled: false }), true)).toBeNull();
+    expect(controlFor(facts({ active: true }), true)).toBeNull();
+    expect(controlFor(facts({ installed: true }), true)).toBeNull();
+    expect(controlFor(facts({ enabled: false, installed: true }), true)).toBeNull();
   });
 });
 
-describe("the scoreboard's sheet", () => {
-  const state = storeFor("sheet-last-trick").state;
-  const model = modelOf(state)!;
-  const fields = scoresFields(model, state.lastTrick, seatingOf(state));
-
-  it("is the round and what was dealt for its title, and the trick's details and its tabs under it", () => {
-    expect(fields.title).toBe("Round 10 of 32");
-    expect(fields.meta).toBe("8 cards dealt · Normal");
-    // Two tabs, and the history is a button between them.
-    expect(TABS).toEqual(["scores", "last-trick"]);
-    expect(TABS.map(tabLabel)).toEqual(["Scores", "Last trick"]);
-    expect(tabLabel("history")).toBe("History");
-  });
-
-  it("takes the last trick tab from the fields of the sheet of that name, and opens the history as a page of its own", () => {
-    expect(fields.lastTrick.cards).toHaveLength(6);
-    expect(fields.lastTrick.cards.filter((card) => card.winning)).toHaveLength(1);
-    expect(fields.lastTrick.meta).toMatch(/won it/);
-    expect(Object.keys(fields).sort()).toEqual(["lastTrick", "meta", "title"]);
-  });
-
-  it("moves between its tabs with the arrows, stops at the ends, and goes to the first and last with Home and End", () => {
+describe("a sheet's tabs", () => {
+  it("are moved between with the arrows, which stop at the ends, and goes to the first and last with Home and End", () => {
     expect(tabAfter(0, 2, press("ArrowRight"))).toBe(1);
     expect(tabAfter(1, 2, press("ArrowRight"))).toBe(1);
     expect(tabAfter(1, 2, press("ArrowLeft"))).toBe(0);
@@ -223,25 +199,6 @@ describe("a sheet opened from another returns to it", () => {
     expect(flow.shown()).toBe("round");
   });
 
-  it("goes back to the scoreboard from the history opened from its tab, and then to the table", () => {
-    const { flow } = flowFor("sheet-pause");
-    flow.escape();
-    flow.openMenu("scores");
-    flow.openMenu("history");
-    expect(flow.shown()).toBe("history");
-    flow.closeMenu();
-    expect(flow.shown()).toBe("scores");
-    flow.openMenu("history");
-    flow.escape();
-    expect(flow.shown()).toBe("scores");
-    flow.escape();
-    expect(flow.shown()).toBe("pause");
-    // The history opened from anywhere else goes back to what is under it, and not to a scoreboard long closed.
-    flow.openMenu("history");
-    flow.closeMenu();
-    expect(flow.shown()).toBe("pause");
-  });
-
   it("goes back to the results from the round history", () => {
     const { flow } = flowFor("sheet-game-over");
     expect(flow.shown()).toBe("game-over");
@@ -255,7 +212,7 @@ describe("a sheet opened from another returns to it", () => {
     const { flow, sent } = flowFor("sheet-pause");
     flow.escape();
     expect(flow.shown()).toBe("pause");
-    for (const sheet of ["history", "last-trick", "settings", "rules", "scores"] as const) {
+    for (const sheet of ["history", "last-trick", "settings", "rules"] as const) {
       flow.openMenu(sheet);
       expect(flow.shown(), sheet).toBe(sheet);
       flow.escape();
@@ -333,18 +290,20 @@ describe("the web app manifest", () => {
   });
 });
 
-describe("the Romanian of the strings for full screen, the small table, the online menu and a refused bid", () => {
+describe("the Romanian of the strings for full screen, a bigger table and the online menu", () => {
   const entries = (JSON.parse(readFileSync(join(ROOT, "src/i18n/ro.page.json"), "utf8")) as { entries: { context: string; source: string; translation?: string }[] }).entries;
   const said = (context: string, source: string) => entries.find((each) => each.context === context && each.source === source)?.translation;
 
   it("is in the page's catalogue, word for word", () => {
     expect(said("fullscreen", "Full screen")).toBe("Pe tot ecranul");
-    expect(said("fullscreen", "The table is small here.")).toBe("Masa e cam mică așa.");
-    expect(said("fullscreen", "Add the page to the home screen for a bigger table.")).toBe("Pentru o masă mai mare, adaugă pagina pe ecranul principal.");
+    expect(said("fullscreen", "Bigger table")).toBe("Masă mai mare");
+    expect(said("fullscreen", "A bigger table")).toBe("O masă mai mare");
+    expect(said("fullscreen", "Tap Share, then Add to Home Screen, and open the game from there.")).toBe(
+      "Atinge Distribuie, apoi Adaugă pe ecranul principal și deschide jocul de acolo.",
+    );
     expect(said("menulist", "Online games do not pause: the table plays on while this is open.")).toBe(
       "Un joc online nu poate fi pus pe pauză: ceilalți joacă mai departe cât timp meniul este deschis.",
     );
-    expect(said("bidstrip", "Not %1: the bids would add up to %2.")).toBe("N-ai voie să zici %1.");
     expect(said("fullscreen", "Exit full screen")).toBe("Ieși de pe tot ecranul");
   });
 });

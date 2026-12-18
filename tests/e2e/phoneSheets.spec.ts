@@ -2,7 +2,7 @@ import { expect, test, type Browser, type BrowserContext, type Page } from "@pla
 import { createTable, sheet } from "./online";
 import { questionOf, tapCard, taken, unfold } from "./support";
 
-// The sheets and pages of the scaled table, played by touch at the window of a phone held sideways: where each opens,
+// The sheets and pages of the phone's table, played by touch at the window of a phone held sideways: where each opens,
 // that it closes to the one it was opened from, and the games that go through them.
 const touch = { hasTouch: true, isMobile: true, deviceScaleFactor: 2 } as const;
 const PHONE = { width: 832, height: 384 } as const;
@@ -101,7 +101,7 @@ test.describe("under a finger at 832 by 384, without a table", () => {
     page.on("pageerror", (error) => problems.push(error.message));
     await page.goto("/");
     await expect(page.locator("body")).toHaveAttribute("data-status", "at no table");
-    expect(await layoutOf(page)).toBe("scaled");
+    expect(await layoutOf(page)).toBe("phone");
     // The logo beside the buttons, and Settings, Rules and the language at hand.
     await expect(page.locator(".menu-page")).toBeVisible();
     for (const which of ["new-game", "online", "settings", "rules", "language"]) {
@@ -159,7 +159,7 @@ test.describe("under a finger at 832 by 384, without a table", () => {
     await expect(page.locator("body")).toHaveAttribute("data-status", "at a table");
     await bids(page).first().waitFor();
     // A solo game waits while the menu is open, and goes on when it is closed.
-    await page.locator('.stage [data-round-button="menu"]').tap();
+    await page.locator('.stage [data-button="menu"]').tap();
     await opens(page, "menu", "bottom");
     await expect(sheet(page, "menu").locator(".sheet-title")).toHaveText("Paused");
     for (const [item, name, placement, close] of [
@@ -187,7 +187,7 @@ test.describe("under a finger at 832 by 384, without a table", () => {
     await opens(page, "menu", "bottom");
     await sheet(page, "menu").locator('[data-action="resume"]').tap();
     await noSheet(page);
-    await page.locator('.stage [data-round-button="menu"]').tap();
+    await page.locator('.stage [data-button="menu"]').tap();
     await opens(page, "menu", "bottom");
     await page.keyboard.press("Escape");
     await noSheet(page);
@@ -195,71 +195,15 @@ test.describe("under a finger at 832 by 384, without a table", () => {
     await expect(bids(page).first()).toBeVisible();
   });
 
-  test("the scoreboard's sheet is a side sheet with two tabs and a button for the history, and the round chip, the trump and the panels open it", async ({ page }) => {
-    await page.goto("/?solo=3&seed=7&speed=4&wait=1");
-    await bids(page).first().waitFor();
-    await page.locator('.stage [data-round-button="scores"]').tap();
-    await opens(page, "scores", "side");
-    const tabs = sheet(page, "scores").locator('[role="tab"]');
-    const history = sheet(page, "scores").locator('.sheet-tab[data-tab="history"]');
-    await expect(tabs).toHaveText(["Scores", "Last trick"]);
-    await expect(history).toHaveText("History");
-    await expect(tabs.first()).toHaveAttribute("aria-selected", "true");
-    // The history is a page of the whole window, and Back from it is the scoreboard again, with the keyboard on the button that
-    // opened it.
-    await tabs.nth(1).tap();
-    await history.tap();
-    await opens(page, "history", "page");
-    await expect(sheet(page, "history").locator(".sheet-table .th").first()).toBeVisible();
-    await sheet(page, "history").locator(".page-back").tap();
-    await opens(page, "scores", "side");
-    await expect(history).toBeFocused();
-    // Esc from the page does as Back does, and puts the keyboard there too, and Esc from the scoreboard closes it.
-    await history.tap();
-    await opens(page, "history", "page");
-    await page.keyboard.press("Escape");
-    await opens(page, "scores", "side");
-    await expect(history).toBeFocused();
-    // The arrows move between the two tabs only, and Enter on the button opens the page.
-    await tabs.first().tap();
-    await tabs.first().focus();
-    await page.keyboard.press("ArrowRight");
-    await expect(tabs.nth(1)).toBeFocused();
-    await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true");
-    await page.keyboard.press("ArrowRight");
-    await expect(tabs.nth(1)).toBeFocused();
-    await history.focus();
-    await page.keyboard.press("Enter");
-    await opens(page, "history", "page");
-    await page.keyboard.press("Escape");
-    await opens(page, "scores", "side");
-    await page.keyboard.press("Escape");
-    await noSheet(page);
-    // Opened any other way, the keyboard starts on Close.
-    await page.locator('.stage [data-round-button="scores"]').tap();
-    await opens(page, "scores", "side");
-    await expect(sheet(page, "scores").locator('[data-action="close"]')).toBeFocused();
-    await page.keyboard.press("Escape");
-    await noSheet(page);
-    for (const opener of ['.stage [data-round-button="trump"]', ".stage .side-scores", ".stage .side-trick"]) {
-      await page.locator(opener).tap();
-      await opens(page, "scores", "side");
-      // It opens on the scores, whichever tab it was left on.
-      await expect(sheet(page, "scores").locator('[role="tab"]').first()).toHaveAttribute("aria-selected", "true");
-      await sheet(page, "scores").locator('[data-action="close"]').tap();
-      await noSheet(page);
-    }
-  });
-
   test("the table under a sheet takes no touch, and Tab stays in the sheet", async ({ page }) => {
     await page.goto("/?solo=3&seed=7&speed=4&wait=1");
     await bids(page).first().waitFor();
-    await page.locator('.stage [data-round-button="menu"]').tap();
+    await page.locator('.stage [data-button="menu"]').tap();
     await opens(page, "menu", "bottom");
-    // A tap on the round history button, at the foot on the left where the sheet is not, does nothing: the sheet is still
+    // A tap on the round history button, at the top on the left where the sheet is not, does nothing: the sheet is still
     // up and no other has opened.
     const before = await questionOf(page);
-    const button = (await page.locator('.stage [data-round-button="history"]').boundingBox())!;
+    const button = (await page.locator('.stage [data-button="history"]').boundingBox())!;
     await page.touchscreen.tap(button.x + button.width / 2, button.y + button.height / 2);
     await expect(sheet(page, "menu")).toBeVisible();
     await expect(page.locator(".sheet:not([hidden])")).toHaveCount(1);
@@ -279,20 +223,21 @@ test.describe("under a finger at 832 by 384, without a table", () => {
   test("a layout change while a sheet is open places it again: turned upright and back, it is where it was", async ({ page }) => {
     await page.goto("/?solo=3&seed=7&speed=4&wait=1");
     await bids(page).first().waitFor();
-    await page.locator('.stage [data-round-button="scores"]').tap();
-    await opens(page, "scores", "side");
-    const before = (await sheet(page, "scores").boundingBox())!;
+    await page.locator('.stage [data-button="last-trick"]').tap();
+    await opens(page, "last-trick", "side");
+    const before = (await sheet(page, "last-trick").boundingBox())!;
     expect(before.x + before.width).toBeCloseTo(PHONE.width, 0);
     await page.setViewportSize({ width: 1280, height: 800 });
     await expect(page.locator(".window")).toHaveAttribute("data-layout", "desktop");
-    // The desktop's table has no scoreboard sheet's side place: the sheet is a dialog in the middle of the window.
-    expect(await placementOf(page, "scores")).toBe("dialog");
-    const dialog = (await sheet(page, "scores").boundingBox())!;
-    expect(dialog.x + dialog.width / 2).toBeCloseTo(640, 0);
+    // The desktop's table has no side place for a sheet: the sheet is a dialog in the middle of the window.
+    expect(await placementOf(page, "last-trick")).toBe("dialog");
+    const dialog = (await sheet(page, "last-trick").boundingBox())!;
+    // In the middle of the window, to the half pixel a dialog of an odd width rounds to.
+    expect(Math.abs(dialog.x + dialog.width / 2 - 640)).toBeLessThanOrEqual(1);
     await page.setViewportSize(PHONE);
-    await expect(page.locator(".window")).toHaveAttribute("data-layout", "scaled");
-    expect(await placementOf(page, "scores")).toBe("side");
-    const after = (await sheet(page, "scores").boundingBox())!;
+    await expect(page.locator(".window")).toHaveAttribute("data-layout", "phone");
+    expect(await placementOf(page, "last-trick")).toBe("side");
+    const after = (await sheet(page, "last-trick").boundingBox())!;
     expect(after.x).toBeCloseTo(before.x, 0);
     expect(after.width).toBeCloseTo(before.width, 0);
   });
@@ -318,7 +263,7 @@ test.describe("a page open when the window changes", () => {
     expect(await placementOf(page, "new-game")).toBe("dialog");
     expect(await where()).toEqual({ title: true, bar: false, dealIn: "sheet-actions", back: "none" });
     await page.setViewportSize(PHONE);
-    await expect(page.locator(".window")).toHaveAttribute("data-layout", "scaled");
+    await expect(page.locator(".window")).toHaveAttribute("data-layout", "phone");
     expect(await placementOf(page, "new-game")).toBe("page");
     expect(await where()).toEqual({ title: false, bar: true, dealIn: "page-bar", back: "grid" });
   });
@@ -395,7 +340,7 @@ test.describe("a page open when the window changes", () => {
       expect(await where()).toEqual(overTheButtons);
       await expect(line).toBeInViewport();
       await page.setViewportSize(PHONE);
-      await expect(page.locator(".window")).toHaveAttribute("data-layout", "scaled");
+      await expect(page.locator(".window")).toHaveAttribute("data-layout", "phone");
       expect(await placementOf(page, name)).toBe("page");
       expect(await where()).toEqual(asAPage);
     });
@@ -422,7 +367,7 @@ test.describe("a page open when the window changes", () => {
     await kept();
     expect(await scrolls()).toEqual([false, true]);
     await page.setViewportSize(PHONE);
-    await expect(page.locator(".window")).toHaveAttribute("data-layout", "scaled");
+    await expect(page.locator(".window")).toHaveAttribute("data-layout", "phone");
     await kept();
     expect(await scrolls()).toEqual([true, false]);
   });
@@ -442,7 +387,7 @@ test.describe("leaving an online table under a finger at 832 by 384", () => {
   test("is asked about first: the row opens the offer to leave, Stay and Esc go back to the list, and the table is joined until Leave table", async ({ page }) => {
     await playing(page);
     const status = page.locator("body");
-    await page.locator('.stage [data-round-button="menu"]').tap();
+    await page.locator('.stage [data-button="menu"]').tap();
     await opens(page, "menu", "bottom");
     await sheet(page, "menu").locator('[data-menu-item="leave"]').tap();
     await opens(page, "leave", "bottom");
@@ -489,7 +434,7 @@ test.describe("leaving an online table under a finger at 832 by 384", () => {
   test("is not asked about in a solo game, whose Main menu row leaves at once", async ({ page }) => {
     await page.goto("/?solo=3&seed=7&speed=4&wait=1");
     await bids(page).first().waitFor();
-    await page.locator('.stage [data-round-button="menu"]').tap();
+    await page.locator('.stage [data-button="menu"]').tap();
     await opens(page, "menu", "bottom");
     await sheet(page, "menu").locator('[data-menu-item="leave"]').tap();
     await expect(page.locator("body")).toHaveAttribute("data-status", "at no table");
@@ -505,7 +450,7 @@ test.describe("a whole solo game under a finger at 832 by 384", () => {
     page.on("pageerror", (error) => problems.push(error.message));
     await page.goto("/?solo=2&seed=7&speed=4&wait=1");
     await expect(page.locator("body")).toHaveAttribute("data-status", "at a table");
-    expect(await layoutOf(page)).toBe("scaled");
+    expect(await layoutOf(page)).toBe("phone");
     await bids(page).first().waitFor();
 
     await playToTheResults([page], 260_000, async (on) => {
@@ -581,11 +526,11 @@ test.describe("a whole online game under a finger at 832 by 384", () => {
     await sheet(page, "lobby").locator('.page-bar [data-action="start"]:not(:disabled)').tap();
     for (const each of [alice, bob]) {
       await expect(each.page.locator("body")).toHaveAttribute("data-status", "at a table");
-      expect(await layoutOf(each.page)).toBe("scaled");
+      expect(await layoutOf(each.page)).toBe("phone");
       await expect(each.page.locator(".stage .seat:not([hidden])")).toHaveCount(2);
     }
     // The menu at an online table is the same list, which does not hold the game.
-    await bob.page.locator('.stage [data-round-button="menu"]').tap();
+    await bob.page.locator('.stage [data-button="menu"]').tap();
     await opens(bob.page, "menu", "bottom");
     await expect(sheet(bob.page, "menu").locator(".sheet-title")).toHaveText("Menu");
     await expect(sheet(bob.page, "menu").locator('[data-menu-item="leave"]')).toContainText("Leave table");
@@ -645,24 +590,26 @@ const fullscreenIs = (page: Page, on: boolean) =>
 test.describe("full screen", () => {
   test.use({ viewport: { width: 754, height: 247 }, ...touch });
 
-  test("is asked for by the notice at a table drawn small, and then the phone is asked to be held sideways", async ({ page }) => {
+  const control = (page: Page) => page.locator(".stage .phone-control");
+
+  test("is asked for by the control at a table drawn small, and then the phone is asked to be held sideways", async ({ page }) => {
     const problems: string[] = [];
     page.on("pageerror", (error) => problems.push(error.message));
     await page.addInitScript(STUBS);
     await page.goto("/?solo=3&seed=7&speed=4&wait=1");
     await bids(page).first().waitFor();
-    const notice = page.locator(".stage .scaled-notice");
-    await expect(notice).toBeVisible();
-    await expect(notice).toContainText("The table is small here.");
+    await expect(control(page)).toBeVisible();
+    await expect(control(page)).toHaveAttribute("data-control", "fullscreen");
+    await expect(control(page)).toHaveAccessibleName("Full screen");
     expect(await seenOf(page)).toEqual({ fullscreen: 0, exit: 0, lock: [], refuse: false });
-    await notice.locator('[data-action="fullscreen"]').tap();
+    await control(page).tap();
     expect(await seenOf(page)).toEqual({ fullscreen: 1, exit: 0, lock: ["landscape"], refuse: false });
-    // The notice is up until the page is in full screen, which the browser says.
-    await expect(notice).toBeVisible();
+    // The control is up until the web app is in full screen, which the browser says.
+    await expect(control(page)).toBeVisible();
     expect(problems).toEqual([]);
   });
 
-  test("is a request the browser may refuse, which the page ignores", async ({ page }) => {
+  test("is a request the browser may refuse, which the web app ignores", async ({ page }) => {
     const problems: string[] = [];
     page.on("pageerror", (error) => problems.push(error.message));
     page.on("console", (message) => message.type() === "error" && problems.push(message.text()));
@@ -670,51 +617,51 @@ test.describe("full screen", () => {
     await page.goto("/?solo=3&seed=7&speed=4&wait=1");
     await bids(page).first().waitFor();
     await page.evaluate(() => ((window as unknown as { __seen: Seen }).__seen.refuse = true));
-    await page.locator('.stage .scaled-notice [data-action="fullscreen"]').tap();
+    await control(page).tap();
     await expect.poll(async () => (await seenOf(page)).fullscreen).toBe(1);
-    // A refused request leaves the page as it was, and the lock asked for after it is refused too.
+    // A refused request leaves the web app as it was, and the lock asked for after it is refused too.
     expect((await seenOf(page)).lock).toEqual(["landscape"]);
-    await expect(page.locator(".stage .scaled-notice")).toBeVisible();
+    await expect(control(page)).toBeVisible();
     await expect(page.locator(".stage .seat:not([hidden])")).toHaveCount(3);
     expect(problems).toEqual([]);
   });
 
-  test("entering and leaving it redraws the table for the window it then has, and hides and shows the notice and every button", async ({ page }) => {
+  test("entering and leaving it redraws the table for the window it then has, and hides and shows the control", async ({ page }) => {
     await page.addInitScript(STUBS);
     await page.goto("/?solo=3&seed=7&speed=4&wait=1");
     await bids(page).first().waitFor();
     const scale = () => page.evaluate(() => parseFloat(getComputedStyle(document.querySelector(".stage")!).getPropertyValue("--scale")));
     const plate = async () => (await page.locator(".stage .seat.mine").boundingBox())!;
-    expect(await scale()).toBeCloseTo(754 / 1098.95, 1);
-    await expect(page.locator(".stage .scaled-notice")).toBeVisible();
+    expect(await scale()).toBeCloseTo(247 / 360, 2);
+    await expect(control(page)).toBeVisible();
     const small = await plate();
 
     // In full screen the window is the screen, which is larger, and the browser says so.
     await fullscreenIs(page, true);
     await page.setViewportSize({ width: 915, height: 412 });
-    await expect(page.locator(".stage .scaled-notice")).toBeHidden();
-    await expect(page.locator('[data-action="fullscreen"]:visible')).toHaveCount(0);
-    expect(await scale()).toBeGreaterThan(1);
+    await expect(control(page)).toBeHidden();
+    // Each is polled: the window's size reaches the table a moment after the browser's say-so does.
+    await expect.poll(scale).toBeGreaterThan(1);
     // The table is drawn again for the larger window, not stretched: its plate has moved with the window's middle.
-    expect((await plate()).x).not.toBeCloseTo(small.x, 0);
-    await expect(page.locator(".window")).toHaveAttribute("data-layout", "scaled");
+    await expect.poll(async () => Math.abs((await plate()).x - small.x)).toBeGreaterThan(1);
+    await expect(page.locator(".window")).toHaveAttribute("data-layout", "phone");
     await expect(page.locator(".stage .seat:not([hidden])")).toHaveCount(3);
 
-    // And out of it, the table is drawn small again with the notice, which nothing dismissed.
+    // And out of it, the table is drawn small again with the control.
     await fullscreenIs(page, false);
     await page.setViewportSize({ width: 754, height: 247 });
-    await expect(page.locator(".stage .scaled-notice")).toBeVisible();
-    expect(await scale()).toBeCloseTo(754 / 1098.95, 1);
-    expect((await plate()).x).toBeCloseTo(small.x, 0);
+    await expect(control(page)).toBeVisible();
+    await expect.poll(scale).toBeCloseTo(247 / 360, 2);
+    await expect.poll(async () => Math.abs((await plate()).x - small.x)).toBeLessThan(1);
 
     // The browser saying so is enough to hide it, without the window changing size.
     await fullscreenIs(page, true);
-    await expect(page.locator(".stage .scaled-notice")).toBeHidden();
+    await expect(control(page)).toBeHidden();
     await fullscreenIs(page, false);
-    await expect(page.locator(".stage .scaled-notice")).toBeVisible();
+    await expect(control(page)).toBeVisible();
   });
 
-  test("is not offered to a page from the home screen, nor to a mouse, nor to a browser with none, which is told to add the page instead", async ({ page, browser }) => {
+  test("is not offered to the web app from the home screen, is a mouse's too where the table is drawn small, and a browser with none is offered a bigger table", async ({ page, browser }) => {
     // From the home screen.
     await page.addInitScript(STUBS);
     await page.addInitScript(() => {
@@ -726,19 +673,21 @@ test.describe("full screen", () => {
     });
     await page.goto("/?solo=3&seed=7&speed=4&wait=1");
     await bids(page).first().waitFor();
-    await expect(page.locator(".stage .scaled-notice")).toBeHidden();
-    await expect(page.locator('[data-action="fullscreen"]:visible')).toHaveCount(0);
+    await expect(control(page)).toBeHidden();
 
-    // A mouse has the desktop's table at any size, with no notice.
+    // A mouse has the phone's table in a window this small too, with the control, which does not ask the screen to turn.
     const mouse = await browser.newContext({ viewport: { width: 754, height: 247 }, hasTouch: false, isMobile: false });
     const there = await mouse.newPage();
+    await there.addInitScript(STUBS);
     await there.addInitScript(() => window.localStorage.setItem("whist.pace", "off"));
     await there.goto("/?solo=3&seed=7&speed=4&wait=1");
-    await expect(there.locator(".window")).toHaveAttribute("data-layout", "desktop");
-    await expect(there.locator(".scaled-notice")).toBeHidden();
+    await expect(there.locator(".window")).toHaveAttribute("data-layout", "phone");
+    await expect(there.locator(".stage .phone-control")).toBeVisible();
+    await there.locator(".stage .phone-control").click();
+    expect(await seenOf(there)).toEqual({ fullscreen: 1, exit: 0, lock: [], refuse: false });
     await mouse.close();
 
-    // A browser with no full screen is told about the home screen, and has no button for it.
+    // A browser with no full screen is offered a bigger table on a touch screen.
     const bare = await browser.newContext({ viewport: { width: 754, height: 247 }, ...touch });
     const none = await bare.newPage();
     await none.addInitScript(() => {
@@ -746,12 +695,13 @@ test.describe("full screen", () => {
       Object.defineProperty(document, "fullscreenEnabled", { value: false, configurable: true });
     });
     await none.goto("/?solo=3&seed=7&speed=4&wait=1");
-    await expect(none.locator(".stage .scaled-notice")).toContainText("Add the page to the home screen");
-    await expect(none.locator('.stage .scaled-notice [data-action="fullscreen"]')).toBeHidden();
+    await expect(none.locator(".stage .phone-control")).toHaveAttribute("data-control", "bigger");
+    await expect(none.locator(".stage .phone-control")).toHaveAccessibleName("Bigger table");
+    await expect(none.locator("#bigger-table")).toBeHidden();
     await bare.close();
   });
 
-  test("is offered on the upright hint, the too-small page, the scaled main menu and the menu list, and put away for the visit with the notice's ×", async ({ page }) => {
+  test("is offered on the upright hint, the too-small page, the main menu and the menu list", async ({ page }) => {
     await page.addInitScript(STUBS);
     await page.goto("/");
     await expect(page.locator('.menu-page [data-action="fullscreen"]')).toBeVisible();
@@ -762,7 +712,7 @@ test.describe("full screen", () => {
     await page.setViewportSize(PHONE);
     await page.goto("/?solo=3&seed=7&speed=4&wait=1");
     await bids(page).first().waitFor();
-    await page.locator('.stage [data-round-button="menu"]').tap();
+    await page.locator('.stage [data-button="menu"]').tap();
     await expect(sheet(page, "menu").locator('[data-action="fullscreen"]')).toBeVisible();
     await sheet(page, "menu").locator('[data-action="fullscreen"]').tap();
     expect((await seenOf(page)).fullscreen).toBe(1);
@@ -773,16 +723,64 @@ test.describe("full screen", () => {
     await expect(page.locator('.rotate-hint [data-action="fullscreen"]')).toBeVisible();
     await page.setViewportSize({ width: 380, height: 213 });
     await expect(page.locator('.too-small [data-action="fullscreen"]')).toBeVisible();
+  });
+});
 
-    // The notice is put away by its ×, for the visit, and a reload does not bring it back.
-    await page.setViewportSize({ width: 754, height: 247 });
-    const notice = page.locator(".stage .scaled-notice");
-    await expect(notice).toBeVisible();
-    await notice.locator(".notice-dismiss").tap();
-    await expect(notice).toBeHidden();
-    await page.reload();
+// A phone with no full screen, as an iPhone's browser has none: the control offers a bigger table, and its panel says how to
+// get it. The panel closes by its X, by Esc, by a touch anywhere else, which does nothing else, and by the control.
+test.describe("a bigger table", () => {
+  test.use({ viewport: { width: 754, height: 247 }, ...touch });
+
+  const control = (page: Page) => page.locator(".stage .phone-control");
+  const panel = (page: Page) => page.locator("#bigger-table");
+
+  test("is offered by the control, says how to get it, and closes each way without anything else happening", async ({ page }) => {
+    await page.addInitScript(() => Object.defineProperty(document, "fullscreenEnabled", { value: false, configurable: true }));
+    await page.goto("/?solo=3&seed=7&speed=4&wait=1");
     await bids(page).first().waitFor();
-    await expect(notice).toBeHidden();
+    await expect(control(page)).toHaveAttribute("data-control", "bigger");
+    await expect(control(page)).toHaveAttribute("aria-expanded", "false");
+    const before = await questionOf(page);
+
+    await control(page).tap();
+    await expect(panel(page)).toBeVisible();
+    await expect(control(page)).toHaveAttribute("aria-expanded", "true");
+    await expect(panel(page).locator(".bigger-title")).toHaveText("A bigger table");
+    await expect(panel(page)).toContainText("Tap Share, then Add to Home Screen, and open the game from there.");
+    // The panel is inside the window, under the control.
+    const box = (await panel(page).boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(754);
+    const over = (await control(page).boundingBox())!;
+    expect(box.y).toBeGreaterThanOrEqual(over.y + over.height);
+    expect(box.y + box.height).toBeLessThanOrEqual(247);
+
+    // Its X closes it.
+    await panel(page).locator(".bigger-close").tap();
+    await expect(panel(page)).toBeHidden();
+    await expect(control(page)).toHaveAttribute("aria-expanded", "false");
+
+    // So does Esc, and Esc does nothing else: no menu list is raised.
+    await control(page).tap();
+    await expect(panel(page)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(panel(page)).toBeHidden();
+    await expect(page.locator(".sheet:not([hidden])")).toHaveCount(0);
+
+    // And so does the control itself.
+    await control(page).tap();
+    await expect(panel(page)).toBeVisible();
+    await control(page).tap();
+    await expect(panel(page)).toBeHidden();
+
+    // A touch anywhere else closes it and does nothing else: a bid under it is not made.
+    await control(page).tap();
+    await expect(panel(page)).toBeVisible();
+    const bid = (await bids(page).first().boundingBox())!;
+    await page.touchscreen.tap(bid.x + bid.width / 2, bid.y + bid.height / 2);
+    await expect(panel(page)).toBeHidden();
+    expect(await questionOf(page)).toBe(before);
+    await expect(bids(page).first()).toBeVisible();
   });
 });
 
@@ -808,7 +806,7 @@ test.describe("leaving full screen", () => {
     await page.goto("/?solo=3&seed=7&speed=4&wait=1");
     await bids(page).first().waitFor();
     await fullscreenIs(page, true);
-    await page.locator('.stage [data-round-button="menu"]').tap();
+    await page.locator('.stage [data-button="menu"]').tap();
     const row = sheet(page, "menu").locator('[data-action="fullscreen"]');
     await expect(row).toHaveText("Exit full screen");
     await row.tap();
@@ -833,7 +831,7 @@ test.describe("leaving full screen", () => {
     expect(await seenOf(page)).toMatchObject({ fullscreen: 0, exit: 1 });
   });
 
-  test("is not offered by the buttons that only enter it: the notice, the hint and the page for a window that is too small", async ({ page }) => {
+  test("is not offered by the buttons that only enter it: the hint and the notice of a window that is too small", async ({ page }) => {
     await page.addInitScript(STUBS);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/");
@@ -1043,29 +1041,22 @@ test.describe("the web app manifest", () => {
 test.describe("a mouse at 844 by 390", () => {
   test.use({ viewport: { width: 844, height: 390 }, hasTouch: false, isMobile: false });
 
-  test("has the desktop's table and each sheet as a centred dialog, which the menu bar, the corner buttons and Esc raise", async ({ page }) => {
+  test("has the phone's table and its sheets, which the corner buttons, the shortcuts and Esc raise, with no menu bar", async ({ page }) => {
     await page.goto("/?solo=3&seed=7&speed=4&wait=1");
     await bids(page).first().waitFor();
-    expect(await layoutOf(page)).toBe("desktop");
-    const dialog = async (name: string) => {
-      await expect(sheet(page, name)).toBeVisible();
-      expect(await placementOf(page, name), name).toBe("dialog");
-      const box = (await sheet(page, name).boundingBox())!;
-      expect(box.x + box.width / 2).toBeCloseTo(422, 0);
-      await expect(sheet(page, name).locator(".page-back")).toBeHidden();
-    };
-    await page.locator('[data-menu="settings"]').click();
-    await dialog("settings");
+    expect(await layoutOf(page)).toBe("phone");
+    await expect(page.locator(".menu-band")).toBeHidden();
+    await page.keyboard.press("Alt+S");
+    await opens(page, "settings", "bottom");
     await sheet(page, "settings").locator('[data-action="done"]').click();
-    await page.locator('[data-menu="rules"]').click();
-    await dialog("rules");
-    await sheet(page, "rules").locator('[data-action="close"]').click();
+    await page.keyboard.press("Alt+R");
+    await opens(page, "rules", "page");
+    await sheet(page, "rules").locator(".page-back").click();
     await page.locator('[data-button="history"]').click();
-    await dialog("history");
-    await sheet(page, "history").locator('[data-action="close"]').click();
+    await opens(page, "history", "page");
+    await sheet(page, "history").locator(".page-back").click();
     await page.keyboard.press("Escape");
-    await dialog("pause");
-    // The menu list is for the scaled table: a mouse is never shown it.
-    await expect(page.locator(".menu-sheet:not([hidden])")).toHaveCount(0);
+    await opens(page, "menu", "bottom");
+    await expect(sheet(page, "pause")).toHaveCount(0);
   });
 });

@@ -1,23 +1,13 @@
-import { bottomPanel, centre, fitBox, panelSize, playedCardHeight, rackRadius, stage, type Placement, type Point, type Rect } from "../space";
+import { bottomPanel, centre, fitBox, panelSize, playedCardHeight, rackRadius, stage, type Placement, type Point, type Rect, type Size } from "../space";
 import type { Fit } from "../view";
-import {
-  BOX_CENTRE,
-  LOGO_RADIUS,
-  handPlacement,
-  playedPlace,
-  tableScale,
-  toTable,
-  type HandFan,
-  type ScaledLayout,
-} from "./scaled";
+import { handPlacement, tableScale, toTable, type HandFan, type PhoneLayout } from "./phone";
 import type { Look } from "../seatPanel";
-import { frameRotation } from "./rack";
 import { WIDEST_FAN, type Layout } from "./layout";
 import { humanSeated, isTop, places as placesOf, stepsFromBottom } from "./seats";
 import { cardPlacement, leadMarkPlacement } from "./trick";
 
 // Where one seat is drawn, whichever table the window has. The name panel is in the space the panel
-// is mounted in (the table's own units on the desktop, the window's on the scaled table); everything
+// is mounted in (the table's own units on the desktop, the window's on the phone's table); everything
 // else is in the table's units, since the racks, the played cards and the lead mark are drawn there.
 export interface Spot {
   panel: Rect;
@@ -31,6 +21,10 @@ export interface Spot {
   leadMark: Placement;
   // The panel's middle: where a computer player's card starts and a trick is swept to.
   centre: Point;
+  // Where a bid said out loud hangs, in the window's units, on the phone's table: the top and the middle of the pill.
+  bubble?: Point;
+  // A card held face up over the plate's picture, on the phone's table: how large it is, and how far down the plate its middle.
+  face?: Size & { down: number };
 }
 
 // What a table of this many seats is drawn from.
@@ -99,53 +93,39 @@ export function laidArrangement(layout: Layout, seatCount: number, humanSeat: nu
   return { spots, playedHeight: whole.playedHeight };
 }
 
-// The scaled table: each seat on the line from the centre that the desktop seats it on, its plate in
-// over the wood, its rack, card and lead mark on that line, nearer the centre.
-export function scaledArrangement(layout: ScaledLayout, seatCount: number, humanSeat: number): Arrangement {
-  const woodLeft = centre.x - BOX_CENTRE;
-  const woodTop = centre.y - BOX_CENTRE;
+// The phone's table: each seat's plate, rack and played card where the layout put them, and the lead mark by the card.
+export function phoneArrangement(layout: PhoneLayout, seatCount: number, humanSeat: number): Arrangement {
   const spots: (Spot | null)[] = [];
   for (let seat = 0; seat < seatCount; seat++) {
     const step = stepsFromBottom(seatCount, humanSeat, seat);
-    const plate = layout.seats[step];
-    const angle = layout.angles[step];
-    if (plate === undefined || angle === undefined) {
+    const plate = layout.plates[step];
+    const card = layout.played[step];
+    const mark = layout.marks[step];
+    const face = layout.faces[step];
+    if (plate === undefined || card === undefined || mark === undefined || face === undefined) {
       spots.push(null);
       continue;
     }
-    const human = humanSeated(seatCount, humanSeat) && humanSeat === seat;
-    const card = playedPlace(seatCount, angle, layout);
-    const played = { x: woodLeft + card.x + card.w / 2, y: woodTop + card.y + card.h / 2, rotation: frameRotation(angle) };
-
-    // Yours sits between your card and your hand; the others on the circle that leaves their cards and
-    // their racks room.
-    let radius = layout.pipR;
-    if (step === 0) {
-      const handTop = toTable(layout, { x: layout.table.cx, y: layout.hand.top });
-      radius = Math.min(layout.pipR, (LOGO_RADIUS * layout.logoK + card.h + (handTop.y - centre.y)) / 2);
-    }
-    const leadMark = {
-      x: woodLeft + BOX_CENTRE + Math.cos(angle) * radius,
-      y: woodTop + BOX_CENTRE + Math.sin(angle) * radius,
-      rotation: frameRotation(angle),
-    };
+    const played = toTable(layout, card);
+    const lead = toTable(layout, mark);
     spots.push({
       panel: { x: plate.x, y: plate.y, w: plate.w, h: plate.h },
       look: plate.kind,
-      human,
-      rack: human ? null : { angle, radius: layout.rackR },
-      played,
-      leadMark,
+      human: humanSeated(seatCount, humanSeat) && humanSeat === seat,
+      rack: layout.racks[step],
+      played: { x: played.x, y: played.y, rotation: 0 },
+      leadMark: { x: lead.x, y: lead.y, rotation: mark.rotation },
       centre: toTable(layout, { x: plate.x + plate.w / 2, y: plate.y + plate.h / 2 }),
+      bubble: layout.bubbles[step],
+      face: { w: face.w, h: face.h, down: face.y + face.h / 2 - plate.y },
     });
   }
-  const height = (seatCount <= 4 ? 205.2 : 181.2) * layout.boost;
-  return { spots, playedHeight: height };
+  const first = layout.played[0];
+  return { spots, playedHeight: first === undefined ? 0 : first.h / tableScale(layout) };
 }
 
-// The fan the scaled table draws, and where a card of it is, in the window's own units and in the
-// table's.
-export interface ScaledFan {
+// The fan the phone draws, and where a card of it is, in the window's own units and in the table's.
+export interface PhoneFan {
   fan: HandFan;
   place(count: number, slot: number): Placement;
   // A point of the window in the table's units, which a card leaving the hand starts its flight from.
@@ -154,10 +134,11 @@ export interface ScaledFan {
   scale: number;
 }
 
-export function scaledFan(layout: ScaledLayout): ScaledFan {
+export function phoneFan(layout: PhoneLayout & { hand: HandFan }): PhoneFan {
+  const fan = layout.hand;
   return {
-    fan: layout.hand,
-    place: (count, slot) => handPlacement(layout.hand, count, slot),
+    fan,
+    place: (count, slot) => handPlacement(fan, count, slot),
     toTable: (point) => toTable(layout, point),
     scale: tableScale(layout),
   };

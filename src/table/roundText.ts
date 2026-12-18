@@ -20,10 +20,10 @@ export function isCalledOut(type: RoundType): boolean {
 }
 
 // "6 cards", or "1 card": two strings and not a plural form, so each is a line of a catalogue.
-export function cardsText(trickCount: number): string {
+export function cardsText(trickCount: number | string): string {
   return trickCount === 1 ? t("infostrip", "1 card") : t("infostrip", "%1 cards", [trickCount]);
 }
 
-export function roundText(roundNumber: number, roundCount: number): string {
+export function roundText(roundNumber: number | string, roundCount: number | string): string {
   return t("infostrip", "Round %1 of %2", [roundNumber, roundCount]);
 }

@@ -6,7 +6,7 @@ import type { MenuSheet, SheetName } from "../play/sheets";
 import type { Sheet } from "./layer";
 import { SheetButton, actions } from "./parts";
 
-// The menu on a table with no menu bar, the scaled or the compact one: a list that reaches the round history, the last
+// The menu on a table with no menu bar, the phone's or the compact one: a list that reaches the round history, the last
 // trick, the settings, the rules and the way out, with the way back to the game as its action. A solo game waits while
 // it is open, and an online one goes on.
 

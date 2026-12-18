@@ -17,7 +17,7 @@ export interface MenuPageActions {
   playOnline(): void;
   // Opens the language dialog again.
   language(): void;
-  // The settings and the rules, which the scaled table's main menu has at its foot in place of the menu bar.
+  // The settings and the rules, which the phone's main menu has at its foot in place of the menu bar.
   settings(): void;
   rules(): void;
   // The About sheet, which the foot of the page opens beside the links to the source.

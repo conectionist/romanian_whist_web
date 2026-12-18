@@ -359,9 +359,22 @@ the fonts are not asked for again.
   and keeps its bids, and the question is still its name for a screen reader; where the bids do not fit
   either, as on a phone held upright, they stand below the table. Nine bids take
   nearly a phone's whole width, so there they are drawn a little smaller and closer together than 44.
-- **Small windows.** The page works down to 740 by 360: the main menu draws smaller to fit, a sheet taller
-  than the window scrolls and opens at its top, and the table is fitted as always. A phone held upright is
-  told to turn it by a hint over the table, under the corner panels, which stays while its bids are up.
+- **Small windows.** A window that is not upright and is less than 950 wide or less than 600 high gets the
+  phone's table, by a finger or a mouse, unless a mouse has it laid out (see "Laid out tables", below).
+  It is drawn for 640 by 360 or more and scaled whole, down to 0.6 of that,
+  with a flat name plate and a rack for each other player, the trump's tray in the middle, the bids in one row
+  over your hand, three icon buttons at the top left in place of the menu bar and a round chip at the top right
+  that opens the scores. The trick's details and the scores are in panels at the foot, at each side of your hand,
+  as much of them as covers nothing. The scores give up the run first, then the points, and then the whole panel,
+  and the trick's details their last line and then the whole panel. A tab with a double arrow over each panel
+  shows and hides it, and the choice is kept. A second tab, with a single arrow, is over the scores where a column
+  is left out: it shows them all, over whatever is beside them, until it is pressed again. Where the table is
+  drawn smaller than designed, a control beside the three buttons offers Full screen, or, on a touch screen whose
+  browser has none, "Bigger table", which says how to add the web app to the home screen. A window of 950 by 600 or
+  more that is not upright has the compact table where it fits, and the phone's where it does not. Below
+  0.6 of 640 by 360 the web app asks for more room. A phone held upright is told to turn it by a hint over
+  the table, which stays while its bids are up. The menu bar's shortcuts, Alt and N, S, R and X, and Esc
+  work as on the desktop.
 - **Laid out tables.** In a window of 1366 by 686 or more, the menu bar included, the table is laid out as the
   desktop lays it out, by a port of its solver (`src/table/geometry/layout.ts`). Each piece has a size of its
   own between a least and a most: the panels' text 15 to 24 pixels, the names beside the table 22 to 34, the
@@ -377,7 +390,8 @@ the fonts are not asked for again.
   end stand in that row, between the name and the pill, and a bid said out loud stands on its foot. A watched game has
   no hand and never has the row. If the bid strip then has no room for its question it
   drops it. Such a window offers Full screen in the menu bar, left of Exit, while the browser has it and the web
-  app is not in it. In a smaller window the table is the compact one, below, or is drawn whole at one scale.
+  app is not in it. A smaller window has the compact table, below, or the phone's, above, and an upright one may have
+  the table drawn whole at one scale.
   The unit tests compare the port with the desktop's own answers, in `tests/unit/fixtures/desktopLayouts.json`,
   which `tools/desktop_layouts.cpp` makes: its first lines say how to build and run it. The last form is compared
   with the same rules written apart in `tools/last_form.py`, whose answers are in `tests/unit/fixtures/lastForm.json`,

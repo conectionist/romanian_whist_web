@@ -16,7 +16,6 @@ export const FORGET_SIGNAL = "whist.forget";
 
 // Session storage, which lasts until the tab is closed.
 export const RELOADED_KEY = "whist.reloaded";
-export const DISMISSED_KEY = "whist.fullscreenNoticeDismissed";
 export const TURN_HINT_KEY = "whist.turnHintDismissed";
 
 export function setupKeyFor(language: string): string {

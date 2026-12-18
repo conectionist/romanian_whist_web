@@ -2,6 +2,7 @@ import { el, setAttr, setText, stamp } from "../dom/el";
 import { t } from "../i18n/t";
 import type { TableModel } from "../play/model";
 import { DASH } from "./hudText";
+import type { ScoresForm } from "./geometry/phone";
 import type { Size } from "./space";
 
 // The scoreboard, src/table/ScoreboardItem.cpp: a row for each player in bidding order. Folded, it keeps the
@@ -82,6 +83,13 @@ export function headingRun(): string {
 // Folded, the scoreboard keeps the first three columns: the names, the bids and the tricks taken.
 const FOLDED_COLUMNS = 3;
 
+// The last column, which the phone's table leaves out first.
+const RUN_COLUMN = 4;
+
+function columnClasses(column: number): string[] {
+  return [...(column === 0 ? ["player"] : []), ...(column >= FOLDED_COLUMNS ? ["open-only"] : []), ...(column === RUN_COLUMN ? ["run-column"] : [])];
+}
+
 interface RowCells {
   name: HTMLElement;
   marker: HTMLElement;
@@ -106,14 +114,14 @@ export class Scoreboard {
 
   constructor() {
     const heads = [headingPlayer(), headingBid(), headingTaken(), headingPoints(), headingRun()].map((text, column) =>
-      el("div", { class: column === 0 ? "th player" : column >= FOLDED_COLUMNS ? "th open-only" : "th", text }),
+      el("div", { class: ["th", ...columnClasses(column)].join(" "), text }),
     );
     this.nameHead = heads[0];
     this.grid.append(...heads);
     // One row no height, which holds the widest of each number column so the columns keep still as
     // the numbers change.
     this.sizerRow = ["", "8", "8", "-000", "W88"].map((text, column) =>
-      el("div", { class: column === 0 ? "cell player sizer" : column >= FOLDED_COLUMNS ? "cell sizer open-only" : "cell sizer", text, attrs: { "aria-hidden": "true" } }),
+      el("div", { class: ["cell sizer", ...columnClasses(column)].join(" "), text, attrs: { "aria-hidden": "true" } }),
     );
     this.grid.append(...this.sizerRow);
 
@@ -132,6 +140,21 @@ export class Scoreboard {
       this.measureNames();
     }
     this.element.classList.toggle("folded", folded);
+  }
+
+  // Shows every column, all but the run, or the folded ones.
+  setColumns(form: ScoresForm): void {
+    this.element.classList.toggle("no-run", form === "points");
+    this.setFolded(form === "names");
+  }
+
+  // How large the panel is with these columns, in its own units, whichever it shows now.
+  sizeWith(form: ScoresForm): Size {
+    const withoutRun = this.element.classList.contains("no-run");
+    this.element.classList.toggle("no-run", form === "points");
+    const size = this.sizeWhen(form === "names");
+    this.element.classList.toggle("no-run", withoutRun);
+    return size;
   }
 
   // How large the panel is open or folded, in its own units: the layout counts on both, whichever it is now.
@@ -195,7 +218,7 @@ export class Scoreboard {
         bid: el("div", { class: "cell number" }),
         taken: el("div", { class: "cell number" }),
         points: el("div", { class: "cell number open-only" }),
-        run: el("div", { class: "cell number run open-only" }),
+        run: el("div", { class: "cell number run run-column open-only" }),
       };
       this.grid.insertBefore(cells.name, this.sizerRow[0]);
       for (const cell of [cells.bid, cells.taken, cells.points, cells.run]) {

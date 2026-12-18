@@ -1,6 +1,6 @@
 import type { SheetName } from "../play/sheets";
 
-// Where a sheet is placed on the scaled table: a side sheet for a quick look at the table's records, a bottom sheet for what
+// Where a sheet is placed on the phone's table: a side sheet for a quick look at the table's records, a bottom sheet for what
 // ends or pauses the game and for settings, a page for what is filled in before a table and for the history and the rules,
 // which need the whole window. The desktop's table has the centred dialog for all.
 export type Placement = "dialog" | "side" | "bottom" | "page";
@@ -9,11 +9,11 @@ export type Placement = "dialog" | "side" | "bottom" | "page";
 // offer to leave where the menu bar is gone.
 export type SheetKey = SheetName | "menu";
 
-const SIDE: readonly SheetKey[] = ["last-trick", "scores"];
+const SIDE: readonly SheetKey[] = ["last-trick"];
 const PAGE: readonly SheetKey[] = ["history", "rules", "new-game", "online", "create-table", "lobby", "about"];
 
-export function placementFor(name: SheetKey, scaled: boolean): Placement {
-  if (!scaled) {
+export function placementFor(name: SheetKey, phone: boolean): Placement {
+  if (!phone) {
     return "dialog";
   }
   if (SIDE.includes(name)) {

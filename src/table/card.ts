@@ -17,7 +17,7 @@ export class CardView {
   private readonly picture: HTMLImageElement;
   private card: Card | null | undefined;
   private height = 0;
-  // A size set outright, which the scaled table's cards have: its card is not the art's aspect rounded.
+  // A size set outright, which the phone's cards have: its card is not the art's aspect rounded.
   private box: Size | null = null;
   private placed: Placement | null = null;
 

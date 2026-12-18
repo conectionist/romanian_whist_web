@@ -5,10 +5,10 @@ import { expect, test, type Page } from "@playwright/test";
 
 const READY = "body[data-ready]";
 
-async function open(page: Page, name: string, language = "en"): Promise<void> {
+async function open(page: Page, name: string, language = "en", placement: "dialog" | "page" = "dialog"): Promise<void> {
   await page.goto(`/look.html?shot=${name}&lang=${language}`);
   await page.waitForSelector(READY);
-  await expect(page.locator(".sheet:not([hidden])")).toHaveAttribute("data-placement", "dialog");
+  await expect(page.locator(".sheet:not([hidden])")).toHaveAttribute("data-placement", placement);
 }
 
 interface Line {
@@ -155,25 +155,12 @@ test.describe("the dialogs at 1920 by 1034 under a mouse", () => {
     });
   }
 
-  for (const name of ["sheet-rules", "sheet-rules-full", "sheet-online", "sheet-create-table", "sheet-lobby", "sheet-scores"]) {
+  for (const name of ["sheet-rules", "sheet-rules-full", "sheet-online", "sheet-create-table", "sheet-lobby"]) {
     test(`${name} keeps the full 720`, async ({ page }) => {
       await open(page, name);
       expect((await measure(page)).width).toBe(720);
     });
   }
-
-  test("the scores' tabs, in the dialog a phone turned upright makes of them, each keep to one line", async ({ page }) => {
-    await open(page, "sheet-scores");
-    const lines = await page.locator(".sheet:not([hidden]) .sheet-tab").evaluateAll((tabs) =>
-      tabs.map((tab) => {
-        const range = document.createRange();
-        range.selectNodeContents(tab);
-        return new Set(Array.from(range.getClientRects()).map((box) => Math.round(box.top))).size;
-      }),
-    );
-    expect(lines.length).toBeGreaterThan(1);
-    expect(new Set(lines)).toEqual(new Set([1]));
-  });
 
   for (const name of ["sheet-round", "sheet-history", "sheet-game-over", "sheet-last-trick", "sheet-pause", "sheet-settings", "sheet-rules", "sheet-rules-full", "sheet-about", "sheet-new-game", "sheet-new-game-all", "sheet-online", "sheet-create-table", "sheet-lobby"]) {
     test(`${name} has its title in the middle`, async ({ page }) => {
@@ -1206,13 +1193,12 @@ for (const language of ["en", "ro"]) {
       expect(at.actionsFoot).toBeLessThanOrEqual(at.sheet.foot);
     });
 
-    test("scrolls whole in a window too low for its fields to have 120 between the title and the buttons", async ({ page }) => {
+    test("is a page in a window as low as 260 under a mouse, which scrolls whole under its bar with Deal in view", async ({ page }) => {
       await page.setViewportSize({ width: 740, height: 260 });
-      await open(page, "sheet-new-game-all", language);
-      const at = await pinned(page);
-      expect(at.sheet.scroll).toBeGreaterThan(0);
-      expect(at.fields.foot - at.fields.top).toBeCloseTo(120, 0);
-      const deal = page.locator('.sheet:not([hidden]) [data-action="deal"]');
+      await open(page, "sheet-new-game-all", language, "page");
+      const sheet = page.locator(".sheet:not([hidden])");
+      expect(await sheet.evaluate((node) => node.scrollHeight > node.clientHeight)).toBe(true);
+      const deal = sheet.locator('[data-action="deal"]');
       await deal.scrollIntoViewIfNeeded();
       await expect(deal).toBeInViewport({ ratio: 0.99 });
     });

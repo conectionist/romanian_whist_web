@@ -35,11 +35,11 @@ import "../table/styles/hud.css";
 import "../table/styles/tray.css";
 import "../table/styles/strip.css";
 import "../table/styles/touch.css";
-import "../table/styles/scaled.css";
+import "../table/styles/phone.css";
 import "../table/styles/compact.css";
 import "../sheets/styles/sheet.css";
 import "../lobby/styles/lobby.css";
-import "../sheets/styles/scaled.css";
+import "../sheets/styles/phone.css";
 
 // A look fixture: the desktop picture it pairs with, and the sync's fields the picture shows. The
 // page's own, in tests/look/fixtures, may also name a sheet that is open over the table, server
@@ -149,8 +149,8 @@ async function main(): Promise<void> {
     return scene.relayout(model !== null && order !== undefined ? inGivenOrder(model, order) : model, change, false);
   };
 
-  // The table the window gets, as the live page chooses it: on a touch screen smaller than the desktop's, the scaled
-  // table, and in a window at least 950 by 600 the compact one, which have the whole window and no menu bar.
+  // The table the window gets, as the live web app chooses it: in a window smaller than the desktop's, the phone's table,
+  // and in a window at least 950 by 600 the compact one, which have the whole window and no menu bar.
   let windowNow: WindowLayout | null = null;
   let chosenNow: LayoutChoice | null = null;
   const applyChoice = (choice: LayoutChoice, size: WindowLayout["size"]) => {
@@ -171,7 +171,7 @@ async function main(): Promise<void> {
     scene.setTurnHint(drawing.turnHint);
     scene.setLayout(drawing.view);
     barlessNow = drawing.barless;
-    sheets.setScaledPlacement(drawing.scaledSheets);
+    sheets.setPhonePlacement(drawing.phoneSheets);
   };
   scene.onFitChange(() => {
     const choice = windowNow === null ? null : choiceFor(windowNow, (size) => scene.compactFits(size));

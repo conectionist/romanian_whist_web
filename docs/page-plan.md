@@ -1312,8 +1312,13 @@ phone, cannot be read. The Android client's plan had already settled what a smal
 a mock-up the owner approved: `docs/android-client-plan.md` §5 and
 `docs/android-client-mockup/source/mockup.js` in `romanian_whist_android` (commit `a9ea8a7`). The
 mock-up is HTML and JavaScript, so its layout code can be ported, not only read. Where §2 says the
-desktop client wins, that still holds for the desktop layout. For the scaled layout the Android
-mock-up wins.
+desktop client wins, that still holds for the desktop layout. The phone's layout was first built
+from that mock-up. Since then the web app decides how a small window looks, and the Android client
+follows it: the phone's table is the one in `src/table/geometry/phone.ts`, drawn by a finger or a
+mouse for a window that is not upright and is less than 950 wide or less than 600 high, unless a
+mouse has it laid out, and for a larger one where the compact table does not fit; it has name plates
+and racks, the trump's tray, the bids in one row over the hand, the panels at the foot beside the hand,
+and a Full screen or Bigger table control where it is drawn small.
 
 - **Work:**
   - **Choosing a layout,** from the window's size in CSS pixels, as the mock-up's `chooseLayout`

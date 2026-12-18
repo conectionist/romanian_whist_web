@@ -1,5 +1,5 @@
 import { t } from "../i18n/t";
-import { DISMISSED_KEY, FORGET_SIGNAL, LANGUAGE_KEY, PACE_KEY, PROFILE_KEY, RELOADED_KEY, SETUP_KEY, TOKEN_KEY, TURN_HINT_KEY, setupKeyFor } from "./keys";
+import { FORGET_SIGNAL, LANGUAGE_KEY, PACE_KEY, PROFILE_KEY, RELOADED_KEY, SETUP_KEY, TOKEN_KEY, TURN_HINT_KEY, setupKeyFor } from "./keys";
 
 // What the page keeps in the browser, as About lists it and Forget clears it. Both read this one list.
 
@@ -21,7 +21,6 @@ export function storedItems(languages: readonly string[]): StoredItem[] {
     { area: "local", keys: [PACE_KEY], what: t("about", "How fast the table moves.") },
     { area: "local", keys: [LANGUAGE_KEY], what: t("about", "The language you chose.") },
     { area: "session", keys: [RELOADED_KEY], what: t("about", "That the page reloaded for a new version, until the tab is closed.") },
-    { area: "session", keys: [DISMISSED_KEY], what: t("about", "That you put away the note about a small table, until the tab is closed.") },
     { area: "session", keys: [TURN_HINT_KEY], what: t("about", "That you put away the hint to turn your tablet sideways, until the tab is closed.") },
   ];
 }

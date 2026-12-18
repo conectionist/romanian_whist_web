@@ -3,7 +3,7 @@ import { svg } from "./el";
 // The desktop's line icons, src/paint/Icons.cpp: a 24 unit square, stroked 1.8 in the colour of the
 // text they stand beside, which is why they are elements and not pictures.
 
-export type IconName = "round-history" | "last-trick" | "new-game" | "settings" | "rules" | "exit" | "online" | "pause" | "menu" | "chip" | "away" | "chevron" | "back" | "play" | "fullscreen" | "close";
+export type IconName = "round-history" | "last-trick" | "new-game" | "settings" | "rules" | "exit" | "online" | "pause" | "menu" | "chip" | "away" | "chevron" | "chevrons" | "back" | "play" | "fullscreen" | "close";
 
 function paths(...d: string[]): SVGElement[] {
   return d.map((each) => svg("path", { attrs: { d: each } }));
@@ -29,7 +29,7 @@ function shapes(name: IconName): SVGElement[] {
       return paths("M4 5c3-1.5 5.5-1.5 8 0v15c-2.5-1.5-5-1.5-8 0z", "M20 5c-3-1.5-5.5-1.5-8 0v15c2.5-1.5 5-1.5 8 0z");
     case "exit":
       return paths("M14 4H5v16h9", "M10 12h10M16 8l4 4-4 4");
-    // The scaled table's own: pause and the menu for its corner button, and a computer player's badge.
+    // The phone's own: pause and the menu for its corner button, and a computer player's badge.
     case "pause":
       return [svg("path", { attrs: { d: "M9 5.5v13M15 5.5v13", "stroke-width": "2.6", "stroke-linecap": "round" } })];
     case "menu":
@@ -44,6 +44,8 @@ function shapes(name: IconName): SVGElement[] {
       return [svg("path", { attrs: { d: "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5", "stroke-linecap": "round", "stroke-linejoin": "round" } })];
     case "chevron":
       return [svg("path", { attrs: { d: "M9 6l6 6-6 6", "stroke-linecap": "round", "stroke-linejoin": "round" } })];
+    case "chevrons":
+      return [svg("path", { attrs: { d: "M5 6l6 6-6 6M13 6l6 6-6 6", "stroke-linecap": "round", "stroke-linejoin": "round" } })];
     case "back":
       return [svg("path", { attrs: { d: "M20 12H5M11 6l-6 6 6 6", "stroke-linecap": "round", "stroke-linejoin": "round" } })];
     // Two strokes and no × character, which would add a letter to the text of a notice that a live region reads.

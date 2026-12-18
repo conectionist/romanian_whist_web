@@ -55,11 +55,11 @@ import "./table/styles/hud.css";
 import "./table/styles/tray.css";
 import "./table/styles/strip.css";
 import "./table/styles/touch.css";
-import "./table/styles/scaled.css";
+import "./table/styles/phone.css";
 import "./table/styles/compact.css";
 import "./sheets/styles/sheet.css";
 import "./lobby/styles/lobby.css";
-import "./sheets/styles/scaled.css";
+import "./sheets/styles/phone.css";
 
 // The live page: the connection feeds the queue, which draws the table, and a click goes back
 // through the controller. A page is told what the connection is doing, and whether it is at a table,
@@ -337,11 +337,10 @@ sheets.layer.keepBeside(notices.element);
 scene.onHistory(() => flow.openMenu("history"));
 scene.onLastTrick(() => flow.openMenu("last-trick"));
 scene.onMenu(() => flow.escape());
-scene.onScores(() => flow.openMenu("scores"));
 
-// Which table the window gets: the desktop's with its menu bar, the compact table of a tablet or a narrow window, or on
-// a small touch screen the scaled table. The last two have the whole window and controls of their own, with no menu
-// bar. Or a page that asks for more room.
+// Which table the window gets: the desktop's with its menu bar, the compact table of a tablet or a narrow window, or in a
+// small window the phone's. The last two have the whole window and controls of their own, with no menu bar. Or a window
+// too small for any of them.
 const tooSmall = new TooSmall();
 document.body.append(tooSmall.element);
 // Whether the table has no menu bar, which makes the pause menu and the offer to leave a list.
@@ -370,7 +369,7 @@ function applyChoice(choice: LayoutChoice, size: WindowLayout["size"]): void {
   } else {
     delete frame.dataset.compact;
   }
-  sheets.setScaledPlacement(drawing.scaledSheets);
+  sheets.setPhonePlacement(drawing.phoneSheets);
   scene.setTurnHint(drawing.turnHint);
   scene.setLayout(drawing.view);
 }
@@ -464,7 +463,7 @@ function render(): void {
   const link = state.table === null ? "" : linkFor(state.table.code, window.location.origin);
   const versions = versionsOf(serverInfo);
   menuPage.setSource(versions);
-  sheets.render(shown, state, { versions, continued: flow.continuedHold(), joinCode: flow.ui.joinCode, address: link, waiting, asking: flow.asking(), withoutBar: barlessNow, leaving: flow.leaveAsked(), returnedFrom: flow.returnedFrom() });
+  sheets.render(shown, state, { versions, continued: flow.continuedHold(), joinCode: flow.ui.joinCode, address: link, waiting, asking: flow.asking(), withoutBar: barlessNow, leaving: flow.leaveAsked() });
   menuBar.update(menuStateFor(state, true));
   menuPage.show(noTable);
   // The table under a sheet or the menu page takes neither clicks nor the keyboard, but for a round
@@ -639,7 +638,7 @@ new LayoutWatch(frame, drawLayout);
 keepFieldInView();
 // Entering or leaving full screen changes the window, which the layout watch sees; what the page offers depends
 // on it too.
-watchFullscreen(() => scene.refreshNotice());
+watchFullscreen(() => scene.refreshControl());
 void scene.relayout(null, { kind: "sync", event: null, fresh: true }, false);
 void loadFonts().then(() => scene.refit());
 connection.start();

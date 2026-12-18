@@ -65,7 +65,7 @@ test("About tells the licence, the sources, the versions and what is kept, and E
   await expect(versions.locator("dt")).toHaveText(["Page", "Server", "Protocol"]);
   await expect(versions.locator("dd")).toHaveText([pageBuilt, `${version.version}, ${serverBuild}`, String(version.protocol)]);
   // Everything the page keeps, by name, and the words that nothing else is.
-  for (const key of ["whist.token", "whist.profile", "whist.setup.en", "whist.setup.ro", "whist.pace", "whist.language", "whist.reloaded", "whist.fullscreenNoticeDismissed"]) {
+  for (const key of ["whist.token", "whist.profile", "whist.setup.en", "whist.setup.ro", "whist.pace", "whist.language", "whist.reloaded", "whist.turnHintDismissed"]) {
     await expect(sheetNow.locator(".about-stored")).toContainText(key);
   }
   await expect(sheetNow).toContainText("no accounts and no cookies");

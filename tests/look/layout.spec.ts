@@ -485,8 +485,8 @@ for (const [width, height, touch] of [
 }
 
 // Where everything the table draws is, in an order that does not follow the document's: a table that has been the
-// scaled one and back has its elements in another order. The layer for the bid strip is left out while it is empty, as it is
-// in the scaled table, which keeps the strip in its stage: it keeps the transform of the table before, with nothing in it.
+// phone's one and back has its elements in another order. The layer for the bid strip is left out while it is empty, as it is
+// in the phone's table, which keeps the strip in its stage: it keeps the transform of the table before, with nothing in it.
 const everything = (page: Page) =>
   page.evaluate(() =>
     Array.from(document.querySelectorAll(".view *"))
@@ -854,23 +854,32 @@ const FULL_SCREEN: [number, number, boolean, boolean][] = [
   [1162, 584, false, true],
   [1366, 686, false, false],
   [1920, 1080, false, false],
-  [1161, 584, false, false],
   [1366, 1024, true, false],
   [1180, 820, true, false],
 ];
 
-// The compact table has no menu bar, so a mouse's Full screen button is not there and no Exit stands at its far side.
-test.describe("the Full screen button at 1024 by 600 with a mouse", () => {
-  test.use({ viewport: { width: 1024, height: 600 } });
+// The compact table and the phone's have no menu bar, so a mouse's Full screen button is not there and no Exit stands at its
+// far side.
+for (const [width, height, table] of [
+  [1024, 600, "compact"],
+  [1161, 584, "phone"],
+] as const) {
+  test.describe(`the Full screen button at ${width} by ${height} with a mouse`, () => {
+    test.use({ viewport: { width, height } });
 
-  test("is not there, for the compact table has no menu bar", async ({ page }) => {
-    await page.goto("/look.html?shot=table-4-players&lang=en");
-    await page.waitForSelector("body[data-ready]");
-    await expect(page.locator(".view")).toHaveAttribute("data-fit", "compact");
-    await expect(page.locator(".menu-full")).toBeHidden();
-    await expect(page.locator(".menu-item.far")).toBeHidden();
+    test(`is not there, for the ${table} table has no menu bar`, async ({ page }) => {
+      await page.goto("/look.html?shot=table-4-players&lang=en");
+      await page.waitForSelector("body[data-ready]");
+      if (table === "phone") {
+        await expect(page.locator(".window")).toHaveAttribute("data-layout", "phone");
+      } else {
+        await expect(page.locator(".view")).toHaveAttribute("data-fit", "compact");
+      }
+      await expect(page.locator(".menu-full")).toBeHidden();
+      await expect(page.locator(".menu-item.far")).toBeHidden();
+    });
   });
-});
+}
 
 for (const [width, height, touch, shown] of FULL_SCREEN) {
   test.describe(`the Full screen button at ${width} by ${height} with ${touch ? "a finger" : "a mouse"}`, () => {
@@ -1698,7 +1707,7 @@ for (const [touch, windows] of [
           const fresh = await everything(opened);
           await context.close();
           expect(await everything(page), `${width} by ${height}`).toEqual(fresh);
-          // The menu bar and the table agree: no bar where the table is compact or the scaled one, a bar where it is the
+          // The menu bar and the table agree: no bar where the table is compact or the phone's, a bar where it is the
           // desktop's, laid or whole.
           const barless = (await page.locator(".window").getAttribute("data-layout")) !== "desktop" || (await page.locator(".view").getAttribute("data-fit")) === "compact";
           expect(await page.locator(".menu-band").isHidden(), `${width} by ${height}: the bar goes with the table`).toBe(barless);

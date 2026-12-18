@@ -1,11 +1,15 @@
 import { portraitUrl } from "../assets/assets";
 import { el, setAttr, setSrc, setText, stamp, svg } from "../dom/el";
+import type { Card } from "../net/protocol";
+import { CardView } from "./card";
+import { cardNameFor } from "./cardNames";
 import { icon } from "../dom/icons";
 import { t } from "../i18n/t";
 import { presenceText } from "../lobby/lobby";
 import { seatLabelFor } from "./names";
 import type { SeatView } from "../play/model";
-import type { Rect } from "./space";
+import { PORTRAIT_MIDDLE } from "./geometry/phone";
+import type { Rect, Size } from "./space";
 import { z } from "./space";
 
 // How a seat's pill reads: nothing judged while bids are still coming in, then on target, owing
@@ -43,8 +47,17 @@ export function pillWordsFor(seat: SeatView, active: boolean, biddingOpen: boole
   return t("SeatItem", "Taken/Bid: %1/%2", [seat.tricksWon, seat.bet]);
 }
 
-// What a flat plate says in place of the pill: the taken and the bid with no words, and a word for no bid or
-// for being asked for one, each short enough for the room a plate has. The seat's label, which a screen
+// What the phone's plates say in place of the pill: a sign for no bid and for being asked for one, since a word there would
+// cut even a short name. The seat's label, which a screen reader is given, keeps the whole pill.
+export function signPillFor(seat: SeatView, active: boolean, biddingOpen: boolean): string {
+  if (seat.hasBet) {
+    return `${seat.tricksWon}/${seat.bet}`;
+  }
+  return active && biddingOpen ? "\u2026" : "\u2013";
+}
+
+// What your card as one row says in place of the pill: the taken and the bid with no words, and a word for no bid or
+// for being asked for one, each short enough for the room it has. The seat's label, which a screen
 // reader is given, keeps the whole pill.
 export function shortPillFor(seat: SeatView, active: boolean, biddingOpen: boolean): string {
   if (seat.hasBet) {
@@ -90,7 +103,7 @@ export function nameLineFor(seat: SeatView, active: boolean): NameLine {
 }
 
 // How a panel is drawn: the desktop's plaque, its slim form where the table is laid out in a small window, your own card
-// as one row there where the slim one would hide too much of your hand, an opponent's flat plate on the scaled table, or
+// as one row there where the slim one would hide too much of your hand, an opponent's flat plate on the phone's table, or
 // your own one-line plate there.
 export type Look = "plaque" | "slim" | "row" | "plate" | "mine";
 
@@ -99,8 +112,8 @@ const RING: Record<Look, { w: number; h: number }> = {
   plaque: { w: 259, h: 118 },
   slim: { w: 227, h: 86 },
   row: { w: 259, h: 46 },
-  plate: { w: 128, h: 54 },
-  mine: { w: 184, h: 38 },
+  plate: { w: 132, h: 36 },
+  mine: { w: 184, h: 26 },
 };
 
 // How much a panel of this look is scaled to be drawn in `panel`, in its own units' worth of the table's.
@@ -111,6 +124,13 @@ export function panelScale(look: Look, panel: Rect): number {
 // A plate and the row have room for one short line of text, which the plaque and its slim form have no need to cut.
 function compactLook(look: Look): boolean {
   return look === "plate" || look === "mine" || look === "row";
+}
+
+// A card held face up over a plate's portrait: how large it is, and how far down the plate its middle.
+export interface HeldFace {
+  card: Card;
+  size: Size;
+  down: number;
 }
 
 // A seat's name panel: its portrait, its name and its Taken/Bid pill.
@@ -125,6 +145,8 @@ export class SeatPanel {
   private readonly ring: SVGRectElement;
   private readonly ringBox: SVGSVGElement;
   private readonly badge: HTMLElement;
+  // A card held face up over the portrait, in a Forehead round, on the phone's plates.
+  private readonly held = new CardView("played");
   private look: Look = "plaque";
   // What was last drawn, to draw again when a new look changes what the panel says.
   private drawn: { seat: SeatView; active: boolean; biddingOpen: boolean; human: boolean } | null = null;
@@ -145,7 +167,7 @@ export class SeatPanel {
     ring.style.display = "none";
     this.ringBox = ring;
     // A flat plate and the row are too small for the presence chip: a computer player that holds the seat is a badge on
-    // the portrait, and three dots show whose turn it is on a plate.
+    // the portrait.
     this.badge = el("span", { class: "badge", attrs: { "aria-hidden": "true" } }, icon("chip"));
     this.badge.hidden = true;
     this.element = el(
@@ -154,15 +176,17 @@ export class SeatPanel {
       el("div", { class: "portrait" }, this.picture),
       this.who,
       this.badge,
-      el("span", { class: "turn-dots", attrs: { "aria-hidden": "true" } }, el("i"), el("i"), el("i")),
+      this.held.element,
       this.chip,
       ring,
     );
+    this.held.element.classList.add("held-face");
+    this.held.hide();
     stamp(this.element);
   }
 
   // Puts the panel where it goes, in the look it has there. Where a panel is drawn smaller than its own units,
-  // as in a crowded scaled table or a laid-out one, its corner stays where it is.
+  // as in a laid-out table, its corner stays where it is.
   place(panel: Rect, look: Look, human: boolean): void {
     const style = this.element.style;
     style.left = `${panel.x}px`;
@@ -174,9 +198,27 @@ export class SeatPanel {
   }
 
   // Draws the seat at its panel. Yours is under the others, and over your hand.
-  update(seat: SeatView, panel: Rect, state: { active: boolean; biddingOpen: boolean; human: boolean; look?: Look }): void {
+  update(seat: SeatView, panel: Rect, state: { active: boolean; biddingOpen: boolean; human: boolean; look?: Look; face?: HeldFace | null }): void {
     this.place(panel, state.look ?? "plaque", state.human);
     this.fill(seat, state);
+    this.hold(seat, state.look === "plate" ? (state.face ?? null) : null);
+  }
+
+  // Shows a card face up over the portrait, as large as a card on the felt, or puts the portrait back. The card is named
+  // with whose it is, as the rack names it.
+  private hold(seat: SeatView, face: HeldFace | null): void {
+    if (face === null) {
+      this.held.hide();
+      this.element.classList.remove("holding");
+      return;
+    }
+    this.held.setCard(face.card);
+    this.held.setBox(face.size);
+    this.held.element.querySelector("img")?.setAttribute("alt", t("cardname", "%1: %2", [seat.name, cardNameFor(face.card)]));
+    this.held.placeAt({ x: PORTRAIT_MIDDLE, y: face.down, rotation: 0 });
+    this.held.show();
+    this.element.style.setProperty("--held-w", `${face.size.w}px`);
+    this.element.classList.add("holding");
   }
 
   // What the panel says, in the words its look has room for.
@@ -203,7 +245,8 @@ export class SeatPanel {
       }
       setAttr(this.pill, "title", presenceText(seat.presence, seat.gender));
     } else {
-      setText(this.pill, compact ? shortPillFor(seat, state.active, state.biddingOpen) : pill.text);
+      const short = this.look === "row" ? shortPillFor : signPillFor;
+      setText(this.pill, compact ? short(seat, state.active, state.biddingOpen) : pill.text);
       setAttr(this.pill, "title", null);
     }
     setAttr(this.pill, "data-state", away ? "away" : pill.state);
@@ -223,11 +266,10 @@ export class SeatPanel {
     if (look === this.look) {
       return;
     }
-    const wasCompact = compactLook(this.look);
     this.look = look;
-    // On the row the seconds of a countdown stand in the line, between the name and the pill: a chip over an edge would
-    // cover a card of your hand or the words.
-    if (look === "row") {
+    // On your one-line forms the seconds of a countdown stand in the line, between the name and the pill: a chip over an
+    // edge would cover a card of your hand or the words.
+    if (look === "row" || look === "mine") {
       this.who.insertBefore(this.chip, this.pill);
     } else if (this.chip.parentElement === this.who) {
       this.element.insertBefore(this.chip, this.ringBox);
@@ -242,7 +284,7 @@ export class SeatPanel {
     setAttr(this.ringBox, "preserveAspectRatio", look === "row" ? "none" : null);
     this.ring.setAttribute("width", String(box.w + 3));
     this.ring.setAttribute("height", String(box.h + 3));
-    if (this.drawn !== null && wasCompact !== compactLook(look)) {
+    if (this.drawn !== null) {
       this.fill(this.drawn.seat, this.drawn);
     }
   }

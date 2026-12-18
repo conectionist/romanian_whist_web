@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { setLanguage } from "../../src/i18n/language";
 import type { SeatView } from "../../src/play/model";
-import { countdownFor, nameLineFor, panelScale, pillFor, pillWordsFor, shortPillFor } from "../../src/table/seatPanel";
+import { countdownFor, nameLineFor, panelScale, pillFor, pillWordsFor, shortPillFor, signPillFor } from "../../src/table/seatPanel";
 
 afterEach(() => setLanguage("en"));
 
@@ -66,10 +66,21 @@ describe("the pill", () => {
     expect(pillFor(seat(), true, true).text).toBe("Licitează…");
   });
 
-  it("is what a plate shows for a bid, and the plate keeps its own words for no bid", () => {
+  it("is what your card as one row shows for a bid, with its own words for no bid", () => {
     const bid = seat({ hasBet: true, bet: 2, tricksWon: 1 });
     expect(shortPillFor(bid, false, false)).toBe(pillFor(bid, false, false).text);
     expect(shortPillFor(seat(), false, true)).toBe("No bid");
+  });
+
+  it("is what a phone's plate shows for a bid, with a sign and no words for no bid and for being asked, in every language", () => {
+    const bid = seat({ hasBet: true, bet: 2, tricksWon: 1 });
+    for (const language of ["en", "ro"] as const) {
+      setLanguage(language);
+      expect(signPillFor(bid, false, false)).toBe("1/2");
+      expect(signPillFor(seat(), false, true)).toBe("–");
+      expect(signPillFor(seat(), true, true)).toBe("…");
+      expect(signPillFor(seat(), true, false)).toBe("–");
+    }
   });
 });
 
@@ -140,8 +151,8 @@ describe("how large a panel is drawn", () => {
     expect(panelScale("plaque", { x: 0, y: 0, w: 129.5, h: 59 })).toBe(0.5);
     expect(panelScale("slim", { x: 0, y: 0, w: 227, h: 86 })).toBe(1);
     expect(panelScale("slim", { x: 0, y: 0, w: 113.5, h: 43 })).toBe(0.5);
-    expect(panelScale("plate", { x: 0, y: 0, w: 192, h: 81 })).toBe(1.5);
-    expect(panelScale("mine", { x: 0, y: 0, w: 184, h: 38 })).toBe(1);
+    expect(panelScale("plate", { x: 0, y: 0, w: 198, h: 54 })).toBe(1.5);
+    expect(panelScale("mine", { x: 0, y: 0, w: 184, h: 26 })).toBe(1);
     expect(panelScale("row", { x: 0, y: 0, w: 259, h: 46 })).toBe(1);
     expect(panelScale("row", { x: 0, y: 0, w: 227.92, h: 40.48 })).toBeCloseTo(0.88, 9);
   });

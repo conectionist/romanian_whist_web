@@ -177,26 +177,18 @@ test("a sheet is placed on whole pixels in the middle of the page below the bar,
   expect(Number.isInteger(box.x) && Number.isInteger(box.y)).toBe(true);
   expect(box.x).toBe(600);
 
-  // A window 900 wide and 500 tall: the sheet keeps 16 from the edges, and the rules scroll between its title and Close.
-  await page.setViewportSize({ width: 900, height: 500 });
+  // A window 960 wide and 600 tall, the least a mouse has the desktop's dialog in: the sheet keeps 16 from the edges, and the
+  // rules scroll between its title and Close.
+  await page.setViewportSize({ width: 960, height: 600 });
   await expect(sheet).toHaveCSS("overflow-y", "auto");
   // The sheet is placed by an observer of the page's size, a moment after the window changes.
   await expect.poll(async () => (await sheet.boundingBox())!.y).toBe(16);
   const small = (await sheet.boundingBox())!;
   expect(small.width).toBe(720);
-  expect(small.height).toBe(500 - 32);
+  expect(small.height).toBe(600 - 32);
   expect(small.y).toBe(16);
   expect(await sheet.evaluate((node) => node.scrollHeight > node.clientHeight)).toBe(false);
   expect(await sheet.locator('.rules-view[data-view="glance"]').evaluate((node) => node.scrollHeight > node.clientHeight)).toBe(true);
-
-  // In one 300 tall the rules have given all they can, and the whole sheet scrolls.
-  await page.setViewportSize({ width: 900, height: 300 });
-  await expect.poll(async () => (await sheet.boundingBox())!.height).toBe(300 - 32);
-  expect((await sheet.boundingBox())!.y).toBe(16);
-  expect(await sheet.evaluate((node) => node.scrollHeight > node.clientHeight)).toBe(true);
-
-  await page.setViewportSize({ width: 600, height: 500 });
-  await expect.poll(async () => (await sheet.boundingBox())!.width).toBe(600 - 32);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
@@ -291,7 +283,7 @@ test("a single word of lettering keeps the swash of its W, which a box the heigh
 });
 
 // What a finger enlarges is the desktop's table, compact on a tablet held sideways and whole on a phone held upright. A
-// phone held sideways has the scaled table, with sizes of its own, which its own tests look at.
+// phone held sideways has the phone's table, with sizes of its own, which its own tests look at.
 for (const [width, height] of [
   [1280, 800],
   [390, 844],
@@ -368,9 +360,11 @@ for (const [width, height] of [
 }
 
 test.describe("under a mouse", () => {
-  test.use({ viewport: { width: 844, height: 390 }, hasTouch: false, isMobile: false });
+  test.use({ viewport: { width: 960, height: 600 }, hasTouch: false, isMobile: false });
 
   test("the same table is drawn as it always was: the fan and the strip at the table's own scale", async ({ page }) => {
+    // The whole table, which a mouse has in an upright window that is not wide.
+    await page.setViewportSize({ width: 690, height: 900 });
     await page.goto("/look.html?shot=hand-8-cards");
     await page.waitForSelector("body[data-ready]");
     expect(await page.evaluate(() => getComputedStyle(document.querySelector(".hand")!).scale)).toBe("none");
@@ -393,13 +387,12 @@ test.describe("under a mouse", () => {
   });
 });
 
-// The smallest windows a mouse works in, and every sheet that needs no server: nothing runs off the side or the top, and
-// every control is within reach, by scrolling the sheet to it. A finger has the scaled table's sheets here.
+// The smallest windows a mouse has the desktop's dialogs in, and every sheet that needs no server: nothing runs off the side or
+// the top, and every control is within reach, by scrolling the sheet to it. Smaller ones have the phone's sheets, which the
+// sheets' own tests look at.
 for (const [width, height] of [
-  [844, 390],
-  [832, 384],
-  [740, 360],
-  [754, 247],
+  [960, 600],
+  [1162, 584],
 ]) {
   test.describe(`a window of ${width} by ${height} under a mouse`, () => {
     test.use({ viewport: { width, height }, hasTouch: false, isMobile: false });
@@ -415,7 +408,7 @@ for (const [width, height] of [
         expect(box.x + box.width).toBeLessThanOrEqual(width);
         expect(box.y).toBeGreaterThanOrEqual(16);
         expect(box.y + box.height).toBeLessThanOrEqual(height);
-        // A page's Back button is for the scaled table, and is not there for a mouse.
+        // A page's Back button is for the phone's table, and is not there for a mouse.
         for (const button of await sheet.locator("button:not(:disabled):not(.page-back), input:not(:disabled)").all()) {
           // About's question, which stands in place of its buttons, is hidden until Forget asks it.
           if (!(await button.isVisible())) {
@@ -525,9 +518,8 @@ for (const [touch, pointer] of [
           [744, 1133],
         ]
       : [
-          [844, 390],
-          [740, 360],
-          [900, 700],
+          [690, 900],
+          [600, 1000],
         ]) {
       for (const seatCount of [3, 4, 5, 6]) {
         test(`${seatCount} players, in a window of ${width} by ${height}, have their panels and racks at the table's own places`, async ({ page }) => {
@@ -577,10 +569,7 @@ const ACTION_SHEETS = [
 
 for (const [width, height] of [
   [1280, 760],
-  [844, 390],
-  [832, 384],
-  [740, 360],
-  [754, 247],
+  [960, 600],
 ] as const) {
   test.describe(`in Romanian, in a window of ${width} by ${height} under a mouse`, () => {
     test.use({ viewport: { width, height }, hasTouch: false, isMobile: false });

@@ -12,12 +12,12 @@ export interface Sheet {
 
 // A page's bar holds its Back button, its title, its one action and, where the form is long, the line that says what keeps
 // it from going ahead, and stays where it is while the rest scrolls under it. The title, the line and the action are the
-// sheet's own elements, moved into the bar for the scaled table and put back where they were for the desktop's dialog.
+// sheet's own elements, moved into the bar for the phone's table and put back where they were for the desktop's dialog.
 const homes = new WeakMap<HTMLElement, { primary: HTMLElement | null; before: Node | null; reason: HTMLElement | null; bar: HTMLElement }>();
 
-function arrangePage(sheet: HTMLElement, scaled: boolean): void {
+function arrangePage(sheet: HTMLElement, phone: boolean): void {
   const home = homes.get(sheet);
-  if (scaled && home === undefined) {
+  if (phone && home === undefined) {
     const back = sheet.querySelector(":scope > .page-back");
     const title = sheet.querySelector(":scope > .sheet-title");
     const name = sheet.dataset.sheet ?? "";
@@ -29,7 +29,7 @@ function arrangePage(sheet: HTMLElement, scaled: boolean): void {
     homes.set(sheet, { primary, before: primary?.nextSibling ?? null, reason, bar });
     bar.append(...[back, title, reason, primary].filter((node): node is Element | HTMLElement => node !== null));
     sheet.prepend(bar);
-  } else if (!scaled && home !== undefined) {
+  } else if (!phone && home !== undefined) {
     const parent = sheet.querySelector(":scope > .sheet-actions");
     const [back, title] = [home.bar.querySelector(".page-back"), home.bar.querySelector(".sheet-title")];
     if (home.primary !== null && parent !== null) {
@@ -61,10 +61,10 @@ export class SheetLayer {
   private tookKeyboard = false;
   private readonly beside: HTMLElement[] = [];
   private readonly besideAsks = new Set<string>();
-  private scaledPlacement = false;
+  private phonePlacement = false;
   private readonly watcher: ResizeObserver;
 
-  // `back` is what the Back button of a page does, on the scaled table.
+  // `back` is what the Back button of a page does, on the phone's table.
   constructor(
     private readonly sheets: readonly Sheet[],
     back: () => void = () => undefined,
@@ -96,19 +96,19 @@ export class SheetLayer {
     }
   }
 
-  // Draws the sheets as the scaled table's side, bottom and page sheets, or as the desktop's centred dialog. The
+  // Draws the sheets as the phone's side, bottom and page sheets, or as the desktop's centred dialog. The
   // stylesheet places the first by the attribute, and the dialog is placed here.
-  setScaledPlacement(scaled: boolean): void {
-    if (scaled === this.scaledPlacement) {
+  setPhonePlacement(phone: boolean): void {
+    if (phone === this.phonePlacement) {
       return;
     }
-    this.scaledPlacement = scaled;
+    this.phonePlacement = phone;
     const focused = document.activeElement;
     const held = focused instanceof HTMLElement && this.open?.element.contains(focused) === true ? focused : null;
     const ringed = held?.matches(":focus-visible") === true;
     for (const sheet of this.sheets) {
       if (placementFor(nameOf(sheet), true) === "page") {
-        arrangePage(sheet.element, scaled);
+        arrangePage(sheet.element, phone);
       }
     }
     this.placeAll();
@@ -134,14 +134,14 @@ export class SheetLayer {
 
   private placeAll(): void {
     for (const sheet of this.sheets) {
-      sheet.element.dataset.placement = placementFor(nameOf(sheet), this.scaledPlacement);
+      sheet.element.dataset.placement = placementFor(nameOf(sheet), this.phonePlacement);
     }
   }
 
   // The open sheet in the middle, on whole pixels, as Qt places it: a half pixel would be drawn blurred.
   private place(): void {
     const node = this.open?.element;
-    if (node === undefined || this.scaledPlacement) {
+    if (node === undefined || this.phonePlacement) {
       return;
     }
     // The sheet is as wide as its table, which is measured once the sheet is shown.

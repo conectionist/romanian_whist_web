@@ -1,6 +1,5 @@
 import { el } from "../dom/el";
 import { t } from "../i18n/t";
-import { DISMISSED_KEY } from "../storage/keys";
 import { touched } from "./pointer";
 
 // Full screen, which takes the browser's bars away: on a touch screen, which it holds sideways where the browser
@@ -52,16 +51,19 @@ export function fullscreenFacts(): FullscreenFacts {
   };
 }
 
-// What a table drawn smaller than designed says, if anything: to take the whole screen, or, where the browser
-// has no full screen, to add the page to the home screen. Nothing once the page has the whole screen, was opened
-// from the home screen, is not on a touch screen, or the notice was put away.
-export type SmallNotice = "fullscreen" | "home-screen" | null;
+// What the control beside the phone table's buttons offers when the table is drawn smaller than designed: full screen where
+// the browser has it, or, on a touch screen whose browser has none, how to get a bigger table by adding the web app to the
+// home screen. Nothing once the web app has the whole screen or was opened from the home screen.
+export type PhoneControlKind = "fullscreen" | "bigger" | null;
 
-export function smallNoticeFor(facts: FullscreenFacts, shrunk: boolean, dismissed: boolean): SmallNotice {
-  if (!shrunk || dismissed || !facts.coarse || facts.active || facts.installed) {
+export function controlFor(facts: FullscreenFacts, shrunk: boolean): PhoneControlKind {
+  if (!shrunk || facts.active || facts.installed) {
     return null;
   }
-  return facts.enabled ? "fullscreen" : "home-screen";
+  if (facts.enabled) {
+    return "fullscreen";
+  }
+  return facts.coarse ? "bigger" : null;
 }
 
 // Asks for the whole screen and then, where `turn`, for the phone to be held sideways. Either may be refused, which
@@ -146,26 +148,5 @@ export function watchFullscreen(changed: () => void): void {
     for (const query of ["(display-mode: fullscreen)", "(display-mode: standalone)", "(pointer: coarse)"]) {
       window.matchMedia(query).addEventListener("change", again);
     }
-  }
-}
-
-// Whether the notice about a small table was put away in this visit. Kept for the visit only, in the session's
-// storage, which a private window may refuse.
-export function smallNoticeDismissed(): boolean {
-  try {
-    return window.sessionStorage.getItem(DISMISSED_KEY) === "1";
-  } catch {
-    return dismissedHere;
-  }
-}
-
-let dismissedHere = false;
-
-export function dismissSmallNotice(): void {
-  dismissedHere = true;
-  try {
-    window.sessionStorage.setItem(DISMISSED_KEY, "1");
-  } catch {
-    // Kept in memory for the visit.
   }
 }

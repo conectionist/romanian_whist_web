@@ -50,13 +50,11 @@
   user-select: text;
 }
 
-/* The rules and the forms are laid out for the full width of a sheet. So are the scores: they open from the scaled
-   table and become a dialog when a phone is turned upright, where a narrower sheet wraps the Last trick tab. */
+/* The rules and the forms are laid out for the full width of a sheet. */
 .sheet[data-sheet="rules"],
 .sheet[data-sheet="create-table"],
 .sheet.online,
-.sheet.lobby,
-.sheet.scores {
+.sheet.lobby {
   width: min(720px, calc(100% - 32px));
 }
 

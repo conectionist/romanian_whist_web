@@ -59,11 +59,11 @@ const TOUCH: [number, number, Record<string, Form>][] = [
   [390, 844, { bidding: "below", "table-bidding-8": "below" }],
   [1920, 1080, { bidding: "question", "table-bidding-8": "question" }],
 ];
-// Windows the table fills whole under a mouse: one as low as 1366 wide goes, and one narrower than the compact table's
-// least. A larger window is laid out or compact, in tests/look/layout.spec.ts.
+// Windows the table is drawn whole in under a mouse: upright ones, no wider than a phone. Any other is laid out, compact or
+// the phone's, in tests/look/layout.spec.ts and tests/look/phone.spec.ts.
 const MOUSE: [number, number][] = [
-  [1366, 580],
-  [900, 700],
+  [690, 900],
+  [600, 1000],
 ];
 
 function expectApart(strip: Box, tray: Box, handTop: number, handBottom: number, panelBottom: number, form: string | undefined): void {
@@ -194,7 +194,7 @@ test.describe("the bid strip under a mouse follows the window's size", () => {
     for (const [width, height] of [
       [1920, 1080],
       [1366, 640],
-      [1366, 580],
+      [1366, 590],
       [1366, 640],
     ] as const) {
       await page.setViewportSize({ width, height });
@@ -210,7 +210,7 @@ test.describe("the bid strip under a mouse follows the window's size", () => {
 
 for (const [width, height] of [
   [1366, 640],
-  [1366, 580],
+  [1366, 590],
 ] as const) {
   test.describe(`the trump tray at ${width} by ${height}`, () => {
     test.use({ viewport: { width, height } });
@@ -237,11 +237,6 @@ for (const [width, height] of [
       await expect(page.locator(".trump-tray")).toHaveAttribute("aria-label", /^Atu: .+/);
     });
 
-    test("has the table's room: the logo is gone", async ({ page }) => {
-      await open(page, "bidding", "en");
-      await expect(page.locator(".table-top > .medal")).toBeHidden();
-    });
-
     test("keeps the words inside the tray's floor, in both languages", async ({ page }) => {
       for (const language of ["en", "ro"]) {
         await open(page, "table-bidding-8", language);
@@ -257,13 +252,36 @@ for (const [width, height] of [
   });
 }
 
-test.describe("the scaled table", () => {
+test.describe("the phone's table", () => {
   test.use({ viewport: { width: 832, height: 384 }, hasTouch: true, isMobile: true });
 
-  test("keeps its logo and has no tray", async ({ page }) => {
-    await open(page, "bidding", "en");
-    await expect(page.locator(".window")).toHaveAttribute("data-layout", "scaled");
-    await expect(page.locator(".trump-tray")).toBeHidden();
-    await expect(page.locator(".table-top > .medal")).toBeVisible();
-  });
+  for (const language of ["en", "ro"]) {
+    test(`has the trump in a tray of its own, with the sash, and the tray says when there is none, in ${language}`, async ({ page }) => {
+      await open(page, "table-trick-4", language);
+      await expect(page.locator(".window")).toHaveAttribute("data-layout", "phone");
+      const tray = page.locator(".trump-tray.small");
+      await expect(tray).toBeVisible();
+      await expect(tray.locator(".tray-sash")).toBeVisible();
+      await expect(tray.locator(".card")).toBeVisible();
+      await expect(tray.locator(".tray-words")).toBeHidden();
+
+      await open(page, "table-bidding-8", language);
+      await expect(tray).toBeVisible();
+      await expect(tray.locator(".tray-sash")).toBeHidden();
+      await expect(tray.locator(".tray-words")).toHaveText(language === "en" ? "No trump" : "Fără atu");
+      // The words are whole inside the tray's floor, at a size to read.
+      const found = await page.evaluate(() => {
+        const floor = document.querySelector(".tray-floor")!.getBoundingClientRect();
+        const words = document.querySelector<HTMLElement>(".tray-words")!;
+        const range = document.createRange();
+        range.selectNodeContents(words);
+        const text = Array.from(range.getClientRects());
+        const scale = words.getBoundingClientRect().width / words.offsetWidth;
+        return { inside: text.every((line) => line.left >= floor.left && line.right <= floor.right && line.top >= floor.top && line.bottom <= floor.bottom), lines: text.length, size: parseFloat(getComputedStyle(words).fontSize) * scale };
+      });
+      expect(found.inside).toBe(true);
+      expect(found.lines).toBeGreaterThan(0);
+      expect(found.size).toBeGreaterThanOrEqual(9);
+    });
+  }
 });

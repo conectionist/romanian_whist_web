@@ -1,0 +1,866 @@
+/* The phone's table: the stage is a window of at least 640 by 360 in its own units, scaled up whole, and everything in it is
+   sized in them. The wood and the played cards are in the table's units, set by the scene. The desktop's touch
+   enlargements do not reach into it. */
+
+.stage {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.stage button {
+  pointer-events: auto;
+}
+
+/* The panels here are small: a shadow and inner lines that fit their size. */
+.stage .panel {
+  border-radius: 8px;
+  box-shadow:
+    inset 0 0 0 2px var(--panel-inner-shadow),
+    inset 0 0 0 3px var(--panel-inner-line),
+    0 4px 10px var(--panel-shadow);
+}
+
+.stage .panel.active {
+  box-shadow:
+    inset 0 0 0 2px var(--panel-inner-shadow),
+    inset 0 0 0 3px var(--panel-inner-line),
+    0 0 0 2px var(--gold-bright),
+    0 0 14px var(--active-glow),
+    0 4px 10px var(--panel-shadow);
+}
+
+/* The played cards and the lead mark are in the table's units, under the transform the scene sets. */
+.stage > .trick {
+  inset: auto;
+  left: 0;
+  top: 0;
+  width: 1536px;
+  height: 1024px;
+  transform-origin: 0 0;
+}
+
+.stage .trick .card .face {
+  border-radius: 9px;
+}
+
+.stage .trick .card.winning .face {
+  transform: none;
+  background: none;
+  box-shadow:
+    0 0 0 5px var(--gold-bright),
+    0 0 34px 12px var(--winning-glow),
+    0 0 80px 30px rgba(242, 211, 140, 0.4),
+    0 16px 24px var(--winning-shadow);
+}
+
+.stage .lead-mark {
+  width: 28px;
+  height: 28px;
+  margin: -14px 0 0 -14px;
+  box-shadow:
+    0 0 0 2px var(--lead-mark-outline),
+    0 0 18px var(--lead-mark-glow);
+}
+
+/* The three buttons at the top left, 40 square. */
+.stage .corner-buttons {
+  position: absolute;
+  left: 6px;
+  top: 6px;
+  z-index: 90;
+  gap: 5px;
+  transform: none;
+}
+
+.stage .corner-buttons .btn.icon {
+  width: 40px;
+  height: 40px;
+  color: var(--gold);
+}
+
+.stage .corner-buttons .btn.icon svg {
+  width: 22px;
+  height: 22px;
+}
+
+/* A touch on what stands at the window's top is made up to 44 pixels high, evenly as far up as the window's edge and the rest
+   downward, over nothing that takes one. Sideways the buttons share the gaps between them. */
+.stage .corner-buttons .btn::after,
+.stage .round-chip::after,
+.stage .phone-control::after {
+  content: "";
+  position: absolute;
+  top: max(-7px, min(0px, (100% - 44px / var(--scale, 1)) / 2));
+  left: 0;
+  width: 100%;
+  height: max(100%, 44px / var(--scale, 1));
+}
+
+.stage .corner-buttons .btn::after {
+  left: -3.5px;
+  width: calc(100% + 7px);
+}
+
+/* The last in the row has the room to its right. */
+.stage .phone-control.icon-only::after {
+  left: -3.5px;
+  width: max(100%, 44px / var(--scale, 1));
+}
+
+.stage .btn:hover,
+.stage .btn:focus-visible {
+  box-shadow:
+    inset 0 0 0 2px var(--panel-inner-shadow),
+    inset 0 0 0 3px var(--panel-inner-line-hover),
+    0 0 12px var(--button-glow),
+    0 4px 10px var(--panel-shadow);
+}
+
+.stage .btn:focus-visible,
+.stage .round-chip:focus-visible,
+.stage .phone-control:focus-visible,
+.stage .bigger-close:focus-visible {
+  outline: 2px solid var(--gold-bright);
+  outline-offset: 2px;
+}
+
+/* The round chip at the top right: two short lines, which open the scores. */
+.stage .round-chip {
+  right: 6px;
+  top: 6px;
+  z-index: 90;
+  display: block;
+  width: max-content;
+  padding: 4px 12px;
+  font-family: var(--f-body);
+  text-align: center;
+  color: var(--cream);
+  cursor: pointer;
+}
+
+.stage .chip-line {
+  display: block;
+  white-space: nowrap;
+}
+
+.stage .chip-first {
+  font-family: var(--f-head);
+  font-size: 15px;
+  line-height: 1.15;
+}
+
+.stage .chip-second {
+  font-size: 13px;
+  line-height: 1.2;
+  color: var(--muted);
+}
+
+.stage .chip-about.called {
+  color: var(--gold-bright);
+}
+
+.stage .chip-bids .strong {
+  font-weight: 700;
+  color: var(--cream);
+}
+
+/* The widest of each line, in no height, so that the chip does not change width as the bids come in. */
+.stage .chip-sizers {
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  white-space: pre;
+}
+
+.stage .chip-sizers .sized-first {
+  font-family: var(--f-head);
+  font-size: 15px;
+}
+
+.stage .chip-sizers .sized-second {
+  font-size: 13px;
+}
+
+/* The others' racks, in the table's units as the played cards are, over the wood and under the plates. */
+.stage > .rack-layer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 10;
+  width: 1536px;
+  height: 1024px;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+
+/* The panels beside your hand, each with its tab over the corner at the window's edge, set in the window's units where the
+   layout puts them. */
+.stage .edge[data-edge] {
+  --tab-w: 46px;
+  --tab-h: 20px;
+  position: absolute;
+  inset: 0;
+  z-index: 88;
+  display: block;
+  width: auto;
+  transform: none;
+  pointer-events: none;
+}
+
+.stage .edge > .panel {
+  position: absolute;
+  left: var(--panel-x, 0);
+  top: var(--panel-y, 0);
+  margin: 0;
+}
+
+.stage .edge > .edge-tab {
+  position: absolute;
+  left: var(--tab-x, 0);
+  top: var(--tab-y, 0);
+  margin: 0;
+}
+
+.stage .edge-tab svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 2.4;
+}
+
+/* A touch on a tab is made up to 44 pixels each way, measured from inside its border: sideways no further than halfway to
+   the tab at the panel's other corner. */
+.stage .edge .edge-tab::after {
+  content: "";
+  position: absolute;
+  inset: calc(-1 * max(1px, (44px / var(--scale, 1) - 18px) / 2)) calc(-1 * min(9px, max(1px, (44px / var(--scale, 1) - 44px) / 2)));
+}
+
+.stage .edge > .edge-tab {
+  border-width: 1px;
+  border-style: solid;
+  border-radius: 6px;
+  background: linear-gradient(180deg, var(--panel-top), var(--panel-bottom));
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
+}
+
+/* The trick's details, as wide as the widest the players' names make them. */
+.stage .trickpanel {
+  width: var(--panel-w, max-content);
+  padding: 5px 10px 6px;
+  font-size: 13.5px;
+  line-height: 1.25;
+}
+
+.stage .tp-title {
+  margin-bottom: 1px;
+  font-size: 16px;
+  line-height: 1.25;
+}
+
+.stage .tp-row {
+  min-height: 1.25em;
+  font-size: 12.5px;
+}
+
+.stage .tp-prompt {
+  min-height: calc(1.25em + 5px);
+  margin-top: 4px;
+  padding-top: 4px;
+}
+
+.stage .trickpanel.brief .tp-prompt {
+  display: none;
+}
+
+/* The scores, with the names whole. They lie over the bids and your hand when the player asks for every column there. */
+.stage .score.no-run .score-grid {
+  grid-template-columns: minmax(0, auto) auto auto auto;
+}
+
+.stage .score.no-run .run-column {
+  display: none;
+}
+
+.stage .score {
+  width: max-content;
+  max-width: none;
+  padding: 3px 10px 4px;
+}
+
+.stage .score-grid .th {
+  padding: 1px 0 1px 14px;
+  font-size: 10px;
+  line-height: 12px;
+  letter-spacing: 0.1em;
+}
+
+.stage .score-grid .th.player {
+  padding-left: 0;
+}
+
+.stage .score-grid .cell {
+  padding: 0 0 0 14px;
+  font-size: 13.5px;
+  line-height: 15px;
+}
+
+.stage .score-grid .cell.player {
+  padding-left: 0;
+}
+
+/* With the fewest columns the panel is as narrow as reads, so that longer names leave it the room to be open, but never
+   narrower than its two tabs side by side, each with the most a touch on it reaches past it. */
+.stage .score.folded {
+  min-width: 110px;
+  padding-left: 8px;
+  padding-right: 8px;
+}
+
+.stage .score.folded .score-grid .number,
+.stage .score.folded .score-grid .sizer:not(.player),
+.stage .score.folded .score-grid .th:not(.player) {
+  padding-left: 9px;
+}
+
+/* The line above your hand, which says what to do. */
+.stage .prompt-line {
+  width: max-content;
+  max-width: 240px;
+  padding: 0 12px;
+  border-radius: 11px;
+  font-size: 13.5px;
+  line-height: 20px;
+  text-align: center;
+  white-space: nowrap;
+  color: var(--gold-bright);
+  transform: translateX(-50%);
+}
+
+/* The plates. An opponent's is flat, so it takes little of the table's height. */
+.seat.plate {
+  transform-origin: 0 0;
+  width: 132px;
+  height: 36px;
+  gap: 5px;
+  padding: 4px 6px 4px 5px;
+}
+
+.seat.plate .portrait {
+  width: 25px;
+  height: 28px;
+  border-radius: 4px;
+}
+
+.seat.plate .who {
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
+}
+
+.seat.plate .name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 1.1;
+}
+
+.seat.plate .marker {
+  margin-right: 3px;
+  font-size: 11px;
+}
+
+.seat.plate .pill {
+  flex: none;
+  max-width: none;
+  padding: 0 5px;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+/* A card held face up over the picture, in a round with cards on the forehead: the picture is under the card, whose middle
+   is 18 across the plate, and the name starts 4 past the card's edge. */
+.seat.plate.holding .portrait {
+  margin-right: calc(18px + var(--held-w, 46px) / 2 + 4px - 35px);
+}
+
+.seat .held-face .face {
+  border-radius: 4px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
+}
+
+/* Yours is one line over the foot of your hand, as low as it goes, so that each card's index shows above it. It is
+   opaque, and a touch on it goes through to the card under it. */
+.seat.mine {
+  width: 184px;
+  height: 26px;
+  gap: 6px;
+  padding: 2px 8px 2px 3px;
+  background: linear-gradient(180deg, rgb(40, 29, 19), rgb(19, 13, 8));
+  pointer-events: none;
+}
+
+.seat.mine .portrait {
+  width: 19px;
+  height: 22px;
+  border-radius: 3px;
+}
+
+.seat.mine .who {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+}
+
+.seat.mine .name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 1.1;
+}
+
+.seat.mine .marker {
+  margin-right: 3px;
+  font-size: 11px;
+}
+
+.seat.mine .pill {
+  flex: none;
+  max-width: none;
+  padding: 0 5px;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.pill[data-state="away"] {
+  color: var(--warn);
+  border-color: var(--warn);
+}
+
+.seat .pill svg {
+  display: block;
+  width: 14px;
+  height: 14px;
+}
+
+/* A computer player that holds the seat, a badge on the portrait. */
+.seat .badge {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--gold-bright);
+  color: var(--bubble-text);
+  box-shadow:
+    0 0 0 1.5px var(--panel-inner-shadow),
+    0 2px 5px rgba(0, 0, 0, 0.6);
+}
+
+.seat.plate .badge {
+  left: 18px;
+  top: 21px;
+  width: 15px;
+  height: 15px;
+}
+
+.seat.mine .badge {
+  left: 12px;
+  top: 12px;
+  width: 13px;
+  height: 13px;
+}
+
+.seat .badge svg {
+  width: 10px;
+  height: 10px;
+}
+
+/* The seconds of your turn's last 15 stand in your line, between the name and the pill. Who is away or replaced is in the
+   pill and the badge. */
+.seat.plate .presence,
+.seat.mine .presence {
+  position: static;
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: var(--f-head);
+  font-size: 13px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.seat.plate .presence:not([data-state="timer"]),
+.seat.mine .presence:not([data-state="timer"]) {
+  display: none;
+}
+
+.seat.plate .ring rect,
+.seat.mine .ring rect {
+  stroke-width: 2;
+}
+
+/* Your hand: a card that can be played stands raised, the one picked higher. */
+.stage .hand {
+  scale: none;
+}
+
+.stage .hcard .face {
+  border-radius: 6px;
+  box-shadow: -2px 3px 8px var(--held-shadow);
+}
+
+.stage .hcard.playable .face,
+.stage .hcard.playable:hover .face {
+  transform: translateY(calc(-1 * var(--lift-legal, 0px)));
+  background: none;
+  box-shadow:
+    0 0 10px rgba(255, 246, 225, 0.35),
+    0 6px 12px rgba(0, 0, 0, 0.5);
+}
+
+.stage .hcard.selected .face,
+.stage .hcard.playable.selected:hover .face {
+  transform: translateY(calc(-1 * var(--lift-sel, 0px)));
+  background: none;
+  box-shadow:
+    0 0 0 2px var(--gold-bright),
+    0 0 16px var(--raised-glow),
+    0 8px 14px var(--raised-shadow);
+}
+
+/* Under a mouse one press plays the card, so the one under it is marked. Not for a finger, whose hover stays on the card
+   after it lifts. */
+@media (hover: hover) {
+  .stage .hcard.playable:not(.selected):hover .face {
+    transform: translateY(calc(-1 * var(--lift-sel, 0px)));
+    box-shadow:
+      0 0 0 2px var(--gold-bright),
+      0 0 16px var(--raised-glow),
+      0 8px 14px var(--raised-shadow);
+  }
+}
+
+.stage .hcard:focus-visible:not(.selected) {
+  outline: none;
+}
+
+.stage .hcard.playable:focus-visible:not(.selected) .face {
+  box-shadow:
+    0 0 0 2px var(--gold-bright),
+    0 6px 12px rgba(0, 0, 0, 0.5);
+}
+
+/* The bid strip: one row, "Your bid" beside the bids. The scene places it. What it asks and the note on how the bids
+   stand are for a screen reader. */
+.stage .bidstrip {
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 0 8px;
+  width: max-content;
+  max-width: none;
+  text-align: left;
+  pointer-events: auto;
+  translate: -50% 0;
+  scale: none;
+}
+
+/* A bid cannot be taken back, so a touch or a click meant for what was there before must not place one. */
+.stage .bidstrip[data-row] {
+  animation: strip-settles 400ms step-end;
+}
+
+/* Every button here takes a touch, but a bid only while the row does. */
+.stage .bidstrip .opt {
+  pointer-events: inherit;
+}
+
+.stage .bidstrip .bid-question,
+.stage .bidstrip .bid-note {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.bid-label {
+  display: none;
+}
+
+.stage .bid-label {
+  display: block;
+  flex: none;
+  font-family: var(--f-head);
+  font-size: 17px;
+  white-space: nowrap;
+}
+
+.stage .bid-row {
+  flex: none;
+  gap: 6px;
+  margin-top: 0;
+}
+
+.stage .opt {
+  position: relative;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 7px;
+  font-size: 22px;
+}
+
+/* Nine bids beside which there is room for the scores on the narrowest windows. */
+.stage .bidstrip[data-row="close"] .opt {
+  width: 36px;
+}
+
+.stage .bid-label[hidden] {
+  display: none;
+}
+
+.stage .opt::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+}
+
+/* A bid said out loud. */
+.stage .bubble {
+  z-index: 65;
+}
+
+.stage .bubble-pill {
+  width: max-content;
+  padding: 2px 10px;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+/* The trump's tray, the desktop's made smaller: the words and the sash are larger in it, to be read. */
+.stage .trump-tray.small .tray-words {
+  top: 50%;
+  translate: -50% -50%;
+  font-size: 35px;
+  line-height: 1.15;
+  letter-spacing: 2px;
+}
+
+.stage .trump-tray.small .sash-band {
+  left: calc(100% - 47px);
+  top: calc(100% - 47px);
+  height: 38px;
+}
+
+.stage .trump-tray.small .sash-word {
+  margin-right: -1px;
+  font-size: 25px;
+  letter-spacing: 1px;
+}
+
+.stage .trump-tray.small.empty .tray-sash {
+  display: none;
+}
+
+/* The control beside the buttons, where the table is drawn smaller than it was designed: a gold pill, or its icon alone. */
+.stage .phone-control {
+  z-index: 96;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 20px;
+  background: linear-gradient(180deg, var(--gold-bright), var(--gold));
+  font-family: var(--f-head);
+  font-size: 15px;
+  white-space: nowrap;
+  color: var(--bubble-text);
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+}
+
+.stage .phone-control svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--bubble-text);
+}
+
+.stage .phone-control.icon-only {
+  padding: 0;
+}
+
+.stage .phone-control.icon-only .control-label {
+  display: none;
+}
+
+.stage .phone-control:hover,
+.stage .phone-control:focus-visible {
+  background: linear-gradient(180deg, var(--logo-text-top), var(--gold-bright));
+}
+
+.stage .bigger-panel {
+  z-index: 96;
+  width: 250px;
+  padding: 8px 44px 10px 14px;
+  pointer-events: auto;
+}
+
+.stage .bigger-title {
+  margin: 0 0 3px;
+  font-family: var(--f-head);
+  font-size: 17px;
+  font-weight: 400;
+  line-height: 1.25;
+  color: var(--gold-bright);
+}
+
+.stage .bigger-text {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.3;
+  color: var(--cream);
+}
+
+.stage .bigger-close {
+  position: absolute;
+  right: 0;
+  top: 0;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--gold-bright);
+  cursor: pointer;
+}
+
+/* Made up to 44 pixels each way for a touch, into the panel: a touch outside it only closes it too. */
+.stage .bigger-close::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: max(100%, 44px / var(--scale, 1));
+  height: max(100%, 44px / var(--scale, 1));
+}
+
+.stage .bigger-close svg {
+  width: 18px;
+  height: 18px;
+}
+
+.stage .bigger-close:hover {
+  color: var(--cream);
+}
+
+/* A touch anywhere else only shuts the panel. */
+.stage .bigger-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 94;
+  pointer-events: auto;
+}
+
+.rotate-hint .hint-btn {
+  margin-top: 10px;
+  font-size: 17px;
+  pointer-events: auto;
+}
+
+/* What a window too small for the table is told, over the whole window. */
+.too-small {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: radial-gradient(ellipse at 50% 42%, var(--room-centre) 0%, var(--room-middle) 58%, var(--room-edge) 100%);
+  text-align: center;
+}
+
+.too-small .panel {
+  position: relative;
+  max-width: 420px;
+  padding: 18px 22px 20px;
+}
+
+.too-small h2 {
+  margin: 0 0 8px;
+  font-family: var(--f-head);
+  font-size: 22px;
+  font-weight: 400;
+}
+
+.too-small p {
+  margin: 6px 0 0;
+  font-size: 16px;
+  line-height: 1.35;
+}
+
+.too-small p.small {
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.too-small .sheet-btn {
+  margin-top: 14px;
+}
+
+/* The notices keep clear of the buttons and the control at the left and the chip at the right, which are drawn at the
+   scale. */
+.window[data-layout="phone"] .notices {
+  max-width: calc(100% - 2 * var(--corner, 194px) * var(--scale, 1));
+}
+
+/* The restart banner is two small lines here, and what shares the top with it stands below it, by the room the web app
+   measured, in the units of the phone's window, which the scale draws smaller. With one line it is as high as keeps the X far
+   enough from the window's edge for a finger. */
+.window[data-layout="phone"] .notice[data-kind="restart"] {
+  margin: -6px -4px 0;
+  min-height: 28px;
+  padding: 2px 18px 2px 10px;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+/* The X stands in the banner's padding, which is narrower here. What it adds to the width goes half to each side: all of it
+   at the right would reach over the round chip. */
+.window[data-layout="phone"] .notice-close {
+  --close-w: 18px;
+}
+
+.window[data-layout="phone"] .notice-close svg {
+  width: 12px;
+  height: 12px;
+}
+
+.window[data-layout="phone"]:has(.notice[data-kind="restart"]) .menu-page {
+  padding-top: calc(var(--banner-room, 52px) / var(--scale, 1));
+}
+
+.window[data-layout="phone"]:has(.notice[data-kind="restart"]) .menu-lang {
+  top: calc(18px + var(--banner-room, 0px) / var(--scale, 1));
+}
+
+/* The phone's cards run off the foot of the window, and a focus or a scroll into view must not carry the table up to show
+   them: a clipped box cannot be scrolled. */
+.view.phone {
+  overflow: clip;
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ServerMessage } from "../../src/net/protocol";
-import { ForeheadNotice, type Replay } from "../../src/play/foreheadNotice";
+import { ForeheadNotice } from "../../src/play/foreheadNotice";
 import type { Pace } from "../../src/play/motion";
 import { LONGEST_GAP_MS, PlaybackQueue, type Stage } from "../../src/play/queue";
 import { Store } from "../../src/play/store";
@@ -49,6 +49,7 @@ function setup(options: { pace?: Pace; hidden?: boolean } = {}) {
     now: () => clock.now,
     held: () => notice.isUp,
     arrived: (message, at) => notice.arrived(message, at),
+    replayBy: () => notice.closesAt(),
     onApply: (message) => {
       applied.push(name(message));
       notice.applied(message, store.state, clock.now);
@@ -85,10 +86,10 @@ async function send(run: ReturnType<typeof setup>, at: number, message: ServerMe
   await tick();
 }
 
-// The player closes the notice at this time, and the queue is told to replay what waited as asked.
-function close(run: ReturnType<typeof setup>, at: number, replay: Replay | null): void {
+// The player closes the notice at this time, and the queue replays what waited, or lets it all go at once.
+function close(run: ReturnType<typeof setup>, at: number, replay = true): void {
   run.clock.now = at;
-  expect(run.notice.press(at)).not.toBeNull();
+  expect(run.notice.press(at)).toBe(true);
   run.queue.resume(replay);
 }
 
@@ -112,9 +113,8 @@ describe("the playback queue behind the Forehead notice", () => {
     await send(run, 2000, betPlaced(1));
     await send(run, 2300, betRequested(2));
     await send(run, 5000, prompt(5, null));
-    await send(run, 5000, tableState("playing"));
     expect(run.applied).toEqual(["roundStarted"]);
-    expect(run.queue.waiting).toBe(5);
+    expect(run.queue.waiting).toBe(4);
     expect(run.notice.isUp).toBe(true);
   });
 
@@ -125,7 +125,7 @@ describe("the playback queue behind the Forehead notice", () => {
     await send(run, 5400, prompt(5, null));
     expect(run.queue.waiting).toBe(3);
 
-    close(run, 10_000, { by: null });
+    close(run, 10_000);
     await tick();
     // The first goes at once, the second 400 ms later as it came, and the third a second later, not 3 seconds.
     expect(run.applied).toEqual(["roundStarted", "betRequested1"]);
@@ -140,9 +140,9 @@ describe("the playback queue behind the Forehead notice", () => {
     const run = reading();
     await send(run, 2000, betRequested(1));
     await send(run, 3000, betPlaced(1));
-    await send(run, 4000, prompt(5, 10_000));
-    // The gaps are 1000 and 1000, and 1000 ms are left: each shrinks to half.
-    close(run, 10_000, { by: 11_000 });
+    await send(run, 4000, prompt(5, 14_000));
+    // The gaps are 1000 and 1000, and half of the time to bid is gone in 1000 ms: each shrinks to half.
+    close(run, 10_000);
     await tick();
     expect(await run.wait()).toBe(500);
     expect(await run.wait()).toBe(500);
@@ -154,9 +154,11 @@ describe("the playback queue behind the Forehead notice", () => {
     const run = reading();
     await send(run, 2000, betRequested(1));
     await send(run, 2200, betPlaced(1));
-    close(run, 10_000, { by: 20_000 });
+    await send(run, 2600, prompt(5, 60_000));
+    close(run, 10_000);
     await tick();
     expect(await run.wait()).toBe(200);
+    expect(await run.wait()).toBe(400);
   });
 
   it("draws everything at once when no time is left", async () => {
@@ -164,7 +166,8 @@ describe("the playback queue behind the Forehead notice", () => {
     await send(run, 2000, betRequested(1));
     await send(run, 3000, betPlaced(1));
     await send(run, 4000, prompt(5, 10_000));
-    close(run, 10_000, { by: 9000 });
+    // Half of the time was gone at 9000.
+    close(run, 10_000);
     await tick();
     expect(run.sleeps).toEqual([]);
     expect(run.applied).toEqual(["roundStarted", "betRequested1", "betPlaced1", "prompt5"]);
@@ -174,7 +177,7 @@ describe("the playback queue behind the Forehead notice", () => {
     const run = reading();
     await send(run, 2000, betRequested(1));
     await send(run, 3000, betPlaced(1));
-    close(run, 10_000, null);
+    close(run, 10_000, false);
     await tick();
     expect(run.sleeps).toEqual([]);
     expect(run.applied).toEqual(["roundStarted", "betRequested1", "betPlaced1"]);
@@ -184,7 +187,7 @@ describe("the playback queue behind the Forehead notice", () => {
     const run = reading({ hidden: true });
     await send(run, 2000, betRequested(1));
     await send(run, 3000, betPlaced(1));
-    close(run, 10_000, { by: null });
+    close(run, 10_000);
     await tick();
     expect(run.sleeps).toEqual([]);
     expect(run.applied).toEqual(["roundStarted", "betRequested1", "betPlaced1"]);
@@ -194,7 +197,7 @@ describe("the playback queue behind the Forehead notice", () => {
     const run = reading({ pace: "off" });
     await send(run, 2000, betRequested(1));
     await send(run, 3000, betPlaced(1));
-    close(run, 10_000, { by: null });
+    close(run, 10_000);
     await tick();
     expect(await run.wait()).toBe(1000);
     expect(run.applied).toEqual(["roundStarted", "betRequested1", "betPlaced1"]);
@@ -209,7 +212,7 @@ describe("the playback queue behind the Forehead notice", () => {
     await send(run, 2000, betPlaced(2));
     await send(run, 2000, betRequested(3));
     await send(run, 2000, prompt(5, null));
-    close(run, 10_000, { by: null });
+    close(run, 10_000);
     await tick();
     while ((await run.wait()) !== null) {
       // Each bid is drawn, with its pause, after the one before.
@@ -233,7 +236,7 @@ describe("the playback queue behind the Forehead notice", () => {
     const run = reading();
     await send(run, 2000, betRequested(1));
     await send(run, 2500, betPlaced(1));
-    close(run, 10_000, { by: null });
+    close(run, 10_000);
     await tick();
     expect(run.applied).toEqual(["roundStarted", "betRequested1"]);
     await send(run, 10_100, betRequested(2));
@@ -247,7 +250,7 @@ describe("the playback queue behind the Forehead notice", () => {
     await send(run, 2000, betRequested(1));
     await send(run, 3000, betPlaced(1));
     await send(run, 4000, betRequested(2));
-    close(run, 10_000, { by: null });
+    close(run, 10_000);
     await tick();
     expect(run.applied).toEqual(["roundStarted", "betRequested1"]);
     expect(run.sleeps).toHaveLength(1);
@@ -268,10 +271,96 @@ describe("the playback queue behind the Forehead notice", () => {
     expect(run.notice.isUp).toBe(true);
     expect(run.stage.animated.at(-1)).toBe(false);
     await send(run, 2000, betPlaced(1));
-    close(run, 10_000, { by: null });
+    close(run, 10_000);
     await tick();
     expect(await run.wait()).toBe(1000);
     expect(run.stage.animated.slice(-2)).toEqual([true, true]);
+  });
+});
+
+describe("a question that arrives during the replay", () => {
+  it("is drawn before half of its time is gone: the pauses that are left shrink to it", async () => {
+    const run = reading();
+    for (const [at, message] of [[2000, betPlaced(1)], [3000, betPlaced(2)], [4000, betPlaced(3)]] as const) {
+      await send(run, at, message);
+    }
+    close(run, 4500);
+    await tick();
+    expect(run.applied).toEqual(["roundStarted", "betPlaced1"]);
+    // The pauses end at 5500 and 6500. The question comes at 5000 with 2 seconds to answer it, so half is gone at 6000.
+    await send(run, 5000, prompt(5, 2000));
+    run.sleeps.shift();
+    expect(await run.wait()).toBeCloseTo(1000 / 3, 6);
+    expect(run.applied).toEqual(["roundStarted", "betPlaced1", "betPlaced2"]);
+    expect(await run.wait()).toBeCloseTo(2000 / 3, 6);
+    expect(run.clock.now).toBeCloseTo(6000, 6);
+    expect(run.applied).toEqual(["roundStarted", "betPlaced1", "betPlaced2", "betPlaced3", "prompt5"]);
+  });
+
+  it("leaves the pauses as they are with no time limit, or where they end in time", async () => {
+    for (const deadline of [null, 60_000]) {
+      const run = reading();
+      await send(run, 2000, betPlaced(1));
+      await send(run, 3000, betPlaced(2));
+      close(run, 3500);
+      await tick();
+      // It comes 500 ms into the pause of a second, which goes on.
+      await send(run, 4000, prompt(5, deadline));
+      expect(run.applied).toEqual(["roundStarted", "betPlaced1"]);
+      expect(run.sleeps).toHaveLength(1);
+      expect(await run.wait()).toBe(1000);
+      expect(run.applied).toEqual(["roundStarted", "betPlaced1", "betPlaced2", "prompt5"]);
+    }
+  });
+});
+
+describe("what goes ahead of the bids that wait", () => {
+  it("a table that is still playing, behind the notice: what is set and who is there is known at once", async () => {
+    const run = reading();
+    await send(run, 2000, betPlaced(1));
+    await send(run, 2500, tableState("playing", "AAAAAA"));
+    expect(run.applied).toEqual(["roundStarted", "tableState"]);
+    expect(run.store.state.table?.code).toBe("AAAAAA");
+    expect(run.notice.isUp).toBe(true);
+    expect(run.queue.waiting).toBe(1);
+    await send(run, 2600, tableState("playing", "BBBBBB"));
+    expect(run.store.state.table?.code).toBe("BBBBBB");
+    expect(run.queue.waiting).toBe(1);
+  });
+
+  it("one that was waiting already when the notice opened", async () => {
+    const run = setup();
+    run.queue.push(normalRound());
+    run.queue.push(roundStarted());
+    run.queue.push(betRequested(1));
+    run.queue.push(tableState("playing"));
+    run.queue.push(betPlaced(1));
+    await tick();
+    expect(run.applied).toEqual(["roundStarted", "roundStarted", "tableState"]);
+    expect(run.notice.isUp).toBe(true);
+    expect(run.queue.waiting).toBe(2);
+  });
+
+  it("one that arrives during the replay, which goes on with the pause it was in", async () => {
+    const run = reading();
+    await send(run, 2000, betPlaced(1));
+    await send(run, 3000, betPlaced(2));
+    close(run, 10_000);
+    await tick();
+    await send(run, 10_400, tableState("playing"));
+    expect(run.applied).toEqual(["roundStarted", "betPlaced1", "tableState"]);
+    run.sleeps.shift();
+    expect(await run.wait()).toBe(600);
+    expect(run.applied).toEqual(["roundStarted", "betPlaced1", "tableState", "betPlaced2"]);
+  });
+
+  it("none in a round with no notice, where everything keeps its order", async () => {
+    const run = setup();
+    for (const message of [normalRound(), betRequested(1), tableState("playing"), betPlaced(1)]) {
+      run.queue.push(message);
+    }
+    await tick();
+    expect(run.applied).toEqual(["roundStarted", "betRequested1", "tableState", "betPlaced1"]);
   });
 });
 
@@ -351,7 +440,7 @@ describe("what ends the hold on the queue", () => {
     await send(run, 2000, betRequested(1));
     await send(run, 3000, betPlaced(1));
     await send(run, 4000, betRequested(2));
-    close(run, 10_000, { by: null });
+    close(run, 10_000);
     await tick();
     expect(run.applied).toEqual(["roundStarted", "betRequested1"]);
     // The queue sleeps for the second message, and a sync comes in.

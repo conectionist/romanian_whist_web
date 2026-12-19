@@ -562,6 +562,11 @@
     },
     {
       "context": "announce",
+      "source": "Press OK to bid.",
+      "translation": "Apasă OK ca să licitezi."
+    },
+    {
+      "context": "announce",
       "source": "%1: %2, total %3.",
       "translation": "%1: %2, total %3."
     },

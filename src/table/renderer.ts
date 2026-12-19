@@ -534,7 +534,7 @@ export class TableScene {
         biddingOpen,
         human: index === model.humanSeat,
         look: spot.look,
-        face: this.faceFor(seat, spot),
+        face: this.faceFor(model, index, spot),
       });
       this.followPanel(index, spot);
 
@@ -570,16 +570,18 @@ export class TableScene {
     await flights;
   }
 
-  // The card a seat holds face up over its portrait, in a Forehead round. The phone's plates show it as large as a card on the
-  // felt, where the desktop's racks show it small; the other panels draw it larger when it is pointed at.
-  private faceFor(seat: TableModel["seats"][number], spot: Spot): HeldFace | null {
-    const { faces } = shownFor(seat);
-    const card = faces[0];
+  // The card a seat holds face up over its portrait. The phone's plates show it as large as a card on the felt, where the
+  // desktop's racks show it small. The other panels draw it larger when it is pointed at, in a Forehead round only, and never
+  // yours: in any other round the one hand that is seen is your own, which lies in front of you.
+  private faceFor(model: TableModel, seat: number, spot: Spot): HeldFace | null {
+    const card = shownFor(model.seats[seat]).faces[0];
     if (card === undefined) {
       return null;
     }
-    // A Forehead round deals one card, and the larger one is shown for that only.
-    return spot.face === undefined ? (faces.length === 1 ? foreheadFaceFor(card, spot.look) : null) : { card, size: spot.face, across: PORTRAIT_MIDDLE, down: spot.face.down };
+    if (spot.look === "plate") {
+      return spot.face === undefined ? null : { card, size: spot.face, across: PORTRAIT_MIDDLE, down: spot.face.down };
+    }
+    return model.roundType === "forehead" && seat !== model.humanSeat ? foreheadFaceFor(card, spot.look) : null;
   }
 
   // The table in the form the window gives it: where each seat stands, on the phone's table, laid out or whole.
@@ -629,7 +631,7 @@ export class TableScene {
         const spot = arrangement.spots[seat];
         if (spot !== null) {
           this.panels[seat].place(spot.panel, spot.look, seat === model.humanSeat);
-          this.panels[seat].hold(model.seats[seat], this.faceFor(model.seats[seat], spot));
+          this.panels[seat].hold(model.seats[seat], this.faceFor(model, seat, spot));
           this.followPanel(seat, spot);
         }
       });

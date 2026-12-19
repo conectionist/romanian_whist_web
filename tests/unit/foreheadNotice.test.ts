@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { decode } from "../../src/net/decode";
 import type { ServerMessage } from "../../src/net/protocol";
-import { ForeheadNotice, IGNORE_MS } from "../../src/play/foreheadNotice";
+import { ForeheadNotice, IGNORE_MS, type Handling } from "../../src/play/foreheadNotice";
 import { Store } from "../../src/play/store";
 import { FIXTURES, betPlaced, betRequested, closed, game, normalRound, opening, prompt, roundStarted, sync, tableState, watching, type Json } from "./support/foreheadMessages";
 
@@ -12,7 +12,7 @@ class Run {
   readonly notice = new ForeheadNotice();
   readonly store = new Store();
 
-  push(message: ServerMessage, now: number): boolean {
+  push(message: ServerMessage, now: number): Handling {
     return this.notice.arrived(message, now);
   }
 
@@ -22,10 +22,10 @@ class Run {
   }
 
   // Both at once, for a message that does not wait.
-  deliver(message: ServerMessage, now: number): boolean {
-    const ended = this.push(message, now);
+  deliver(message: ServerMessage, now: number): Handling {
+    const handling = this.push(message, now);
     this.apply(message, now);
-    return ended;
+    return handling;
   }
 }
 
@@ -56,7 +56,7 @@ describe("when the Forehead notice opens", () => {
     const run = begun();
     run.deliver(roundStarted((snapshot) => (snapshot.round.index = 14)), 2000);
     expect(run.notice.isUp).toBe(true);
-    expect(run.notice.press(3000)).not.toBeNull();
+    expect(run.notice.press(3000)).toBe(true);
     expect(run.notice.isUp).toBe(false);
     run.deliver(roundStarted(undefined, 2), 4000);
     expect(run.notice.isUp).toBe(true);
@@ -66,7 +66,7 @@ describe("when the Forehead notice opens", () => {
     const run = new Run();
     run.deliver(tableState("playing", "AAAAAA"), 0);
     run.deliver(roundStarted(), 1000);
-    expect(run.notice.press(2000)).not.toBeNull();
+    expect(run.notice.press(2000)).toBe(true);
     run.deliver(tableState("closed", "AAAAAA"), 3000);
     run.deliver(tableState("playing", "BBBBBB"), 4000);
     run.deliver(roundStarted(), 5000);
@@ -76,13 +76,13 @@ describe("when the Forehead notice opens", () => {
 
 describe("what waits behind the Forehead notice", () => {
   it.each([
-    ["the question for a bid", () => betRequested(1)],
-    ["a bid of another seat", () => betPlaced(1)],
-    ["the prompt for a bid", () => prompt(5, null)],
-    ["a table that is still playing", () => tableState("playing")],
-  ])("%s waits, and the notice stays up", (_name, message) => {
+    ["the question for a bid", "waits", () => betRequested(1)],
+    ["a bid of another seat", "waits", () => betPlaced(1)],
+    ["the prompt for a bid", "waits", () => prompt(5, null)],
+    ["a table that is still playing", "passes", () => tableState("playing")],
+  ] as const)("%s %s, and the notice stays up", (_name, handling, message) => {
     const run = begun();
-    expect(run.push(message(), 1500)).toBe(false);
+    expect(run.push(message(), 1500)).toBe(handling);
     expect(run.notice.isUp).toBe(true);
   });
 
@@ -99,19 +99,19 @@ describe("what waits behind the Forehead notice", () => {
     ["a hold", () => decode(readFileSync(join(FIXTURES, "held.json"), "utf8"))],
     ["an error", () => decode(readFileSync(join(FIXTURES, "error.json"), "utf8"))],
     ["the server restarting", () => decode(readFileSync(join(FIXTURES, "restarting.json"), "utf8"))],
-  ])("%s may not wait: it takes the notice down, and is urgent with no notice up too", (_name, message) => {
+  ])("%s may not wait: it takes the notice down, and ends a replay with no notice up too", (_name, message) => {
     const run = begun();
-    expect(run.push(message(), 1500)).toBe(true);
+    expect(run.push(message(), 1500)).toBe("ends");
     expect(run.notice.isUp).toBe(false);
-    expect(run.push(message(), 1600)).toBe(true);
+    expect(run.push(message(), 1600)).toBe("ends");
   });
 
   it("takes a bid of yours as your own by the seat in the message's snapshot", () => {
     const run = begun();
     const other = game({ kind: "betPlaced", seat: 2, bet: 0 }, opening((snapshot) => (snapshot.you = 3)));
-    expect(run.push(other, 1500)).toBe(false);
+    expect(run.push(other, 1500)).toBe("waits");
     const own = game({ kind: "betPlaced", seat: 3, bet: 0 }, opening((snapshot) => (snapshot.you = 3)));
-    expect(run.push(own, 1600)).toBe(true);
+    expect(run.push(own, 1600)).toBe("ends");
   });
 
   it("does not come back with a sync for the same round once a message took it down", () => {
@@ -139,7 +139,7 @@ describe("the Forehead notice after a sync", () => {
 
   it("takes the notice down at once, since a sync says what is true now", () => {
     const run = begun();
-    expect(run.push(sync(), 2000)).toBe(true);
+    expect(run.push(sync(), 2000)).toBe("ends");
     expect(run.notice.isUp).toBe(false);
   });
 
@@ -183,14 +183,14 @@ describe("the Forehead notice after a sync", () => {
 
   it("does not open it for a round it was closed for", () => {
     const run = begunAt("AAAAAA");
-    expect(run.notice.press(2000)).not.toBeNull();
+    expect(run.notice.press(2000)).toBe(true);
     run.deliver(syncAt("AAAAAA"), 3000);
     expect(run.notice.isUp).toBe(false);
   });
 
   it("opens it at another table, whose game and round have the same numbers as the one it was closed for", () => {
     const run = begunAt("AAAAAA");
-    expect(run.notice.press(2000)).not.toBeNull();
+    expect(run.notice.press(2000)).toBe(true);
     run.deliver(syncAt("BBBBBB"), 3000);
     expect(run.notice.isUp).toBe(true);
   });
@@ -206,7 +206,7 @@ describe("the Forehead notice after a sync", () => {
 
   it("opens it for a round it was not closed for, after a sync into another round", () => {
     const run = begun();
-    expect(run.notice.press(2000)).not.toBeNull();
+    expect(run.notice.press(2000)).toBe(true);
     run.deliver(
       sync((state) => {
         state.snapshot = opening((snapshot) => (snapshot.round.index = 14));
@@ -247,29 +247,29 @@ describe("the Forehead notice after a sync", () => {
     const run = begun();
     const message = sync((state) => (state.snapshot = opening()));
     run.deliver(message, 5000);
-    expect(run.notice.press(5000 + IGNORE_MS - 1)).toBeNull();
-    expect(run.notice.press(5000 + IGNORE_MS)).not.toBeNull();
+    expect(run.notice.press(5000 + IGNORE_MS - 1)).toBe(false);
+    expect(run.notice.press(5000 + IGNORE_MS)).toBe(true);
   });
 });
 
 describe("pressing OK", () => {
   it("does nothing when the notice is not up", () => {
     const run = new Run();
-    expect(run.notice.press(10_000)).toBeNull();
+    expect(run.notice.press(10_000)).toBe(false);
   });
 
   it("does nothing in the first 0.4 seconds", () => {
     const run = begun(1000);
-    expect(run.notice.press(1000)).toBeNull();
-    expect(run.notice.press(1000 + IGNORE_MS - 1)).toBeNull();
+    expect(run.notice.press(1000)).toBe(false);
+    expect(run.notice.press(1000 + IGNORE_MS - 1)).toBe(false);
     expect(run.notice.isUp).toBe(true);
   });
 
   it("closes the notice from 0.4 seconds on, once", () => {
     const run = begun(1000);
-    expect(run.notice.press(1000 + IGNORE_MS)).toEqual({ by: null });
+    expect(run.notice.press(1000 + IGNORE_MS)).toBe(true);
     expect(run.notice.isUp).toBe(false);
-    expect(run.notice.press(9000)).toBeNull();
+    expect(run.notice.press(9000)).toBe(false);
   });
 });
 
@@ -316,11 +316,6 @@ describe("when half of the time to bid is gone", () => {
     expect(run.notice.closesAt()).toBe(7000);
   });
 
-  it("is what a press asks the replay to end by", () => {
-    const run = asked(10_000);
-    expect(run.notice.press(2000)).toEqual({ by: 6500 });
-  });
-
   it("is asked of nothing once the prompt has closed", () => {
     const run = asked(10_000);
     run.deliver(closed(5), 2000);
@@ -329,7 +324,7 @@ describe("when half of the time to bid is gone", () => {
 
   it("only ends an open notice", () => {
     const run = asked(10_000);
-    expect(run.notice.press(2000)).not.toBeNull();
+    expect(run.notice.press(2000)).toBe(true);
     expect(run.notice.expire(1e9)).toBe(false);
   });
 

@@ -340,6 +340,38 @@ for (const [width, height] of [
   });
 }
 
+// The hand you see in any other round is your own: it lies in front of you, and is held up over no picture, a hand of one card
+// either. On every table, under a finger, and under a mouse on the panel it points at.
+const OTHER_ROUNDS = ["table-trick-4", "table-trick-6", "hand-8-cards", "hand-4-cards", "hand-1-card", "table-bidding-8"];
+
+const heldUp = (page: Page): Promise<string[]> =>
+  page.evaluate(() =>
+    Array.from(document.querySelectorAll(".seat:not([hidden])"))
+      .filter((seat) => Array.from(seat.querySelectorAll(".held-face")).some((face) => face.getClientRects().length > 0) || seat.classList.contains("holding"))
+      .map((seat) => `seat ${(seat as HTMLElement).dataset.seat}`),
+  );
+
+for (const [width, height, touch] of [[832, 384, true], [667, 375, true], [960, 600, true], [1024, 768, true], [1180, 746, true], [1366, 1024, true], [390, 844, true], [1024, 640, false], [1366, 686, false], [1920, 1080, false]] as const) {
+  test.describe(`a round that is no Forehead round in a window of ${width} by ${height} under a ${touch ? "finger" : "mouse"}`, () => {
+    test.use({ viewport: { width, height }, hasTouch: touch, isMobile: touch });
+
+    test("has no card held up over a picture", async ({ page }) => {
+      for (const shot of OTHER_ROUNDS) {
+        await open(page, shot, "en", false);
+        expect(await heldUp(page), shot).toEqual([]);
+        // Near both ends of each panel, since your hand may lie over the middle of yours.
+        for (const seat of touch ? [] : await page.locator(".seat:not([hidden])").all()) {
+          const box = (await seat.boundingBox())!;
+          for (const across of [4, box.width - 4]) {
+            await page.mouse.move(box.x + across, box.y + box.height - 4);
+            expect(await heldUp(page), `${shot}, pointed at`).toEqual([]);
+          }
+        }
+      }
+    });
+  });
+}
+
 // The panels are placed again, in another look, when a window is resized: each holds its card as it is drawn there.
 for (const [shot, others] of [
   ["table-forehead-open", [1, 2, 3]],

@@ -8,8 +8,8 @@ import { Controller } from "./play/controller";
 import { modelOf, type TableModel } from "./play/model";
 import { currentPace, storePace, storedPace } from "./play/motion";
 import { Flow, type Memory } from "./play/flow";
-import { announcementFor, promptAnnouncement } from "./play/announce";
-import { ForeheadNotice, type Replay } from "./play/foreheadNotice";
+import { announcementFor, noticeAnnouncement, promptAnnouncement } from "./play/announce";
+import { ForeheadNotice } from "./play/foreheadNotice";
 import { Keyboard } from "./play/keyboard";
 import { atTable, gameOn, type SheetName } from "./play/sheets";
 import { PlaybackQueue } from "./play/queue";
@@ -550,7 +550,7 @@ window.setInterval(() => {
   const now = performance.now();
   scene.updateCountdown(now);
   if (foreheadNotice.expire(now)) {
-    noticeDown(null);
+    noticeDown(false);
   }
   const state = store.state;
   showWaiting();
@@ -578,6 +578,7 @@ const queue = new PlaybackQueue(
     now: () => performance.now(),
     held: () => foreheadNotice.isUp,
     arrived: (message, at) => foreheadNotice.arrived(message, at),
+    replayBy: () => foreheadNotice.closesAt(),
     onApply: (message, change) => {
       // Whether a sheet waits for this answer, asked before the flow takes the answer in.
       const answers = flow.asking();
@@ -587,7 +588,8 @@ const queue = new PlaybackQueue(
       controller.onApply(message, change);
       foreheadNotice.applied(message, store.state, performance.now());
       flow.onApply(message);
-      const said = announcementFor(message, modelOf(store.state));
+      // A round that begins says the notice's words with its own. A sync brings the notice back with no other word.
+      const said = message.type === "sync" && foreheadNotice.isUp ? noticeAnnouncement() : announcementFor(message, modelOf(store.state));
       if (said !== null) {
         announcer.say(said);
       }
@@ -613,7 +615,7 @@ const queue = new PlaybackQueue(
 // OK, Enter or Space on the notice: it comes down, and the messages that waited behind it go on. A question that a
 // sync brought, which the notice kept from being asked, is said now; a question that waited in the queue is said when
 // it is reached.
-function noticeDown(replay: Replay | null): void {
+function noticeDown(replay: boolean): void {
   const asking = store.state.prompt?.body.kind === "bet";
   void redraw();
   queue.resume(replay);
@@ -631,9 +633,8 @@ function pressNotice(): boolean {
   if (!foreheadNotice.isUp) {
     return false;
   }
-  const replay = foreheadNotice.press(performance.now());
-  if (replay !== null) {
-    noticeDown(replay);
+  if (foreheadNotice.press(performance.now())) {
+    noticeDown(true);
   }
   return true;
 }

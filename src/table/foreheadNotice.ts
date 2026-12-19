@@ -8,7 +8,7 @@ import type { Point, Size } from "./space";
 
 // The text the desktop explains the round with, and the sentence that is all a touch screen or the phone's table has
 // room for, where nothing is hovered over.
-function titleText(): string {
+export function foreheadTitle(): string {
   return t("ForeheadNotice", "Forehead round");
 }
 
@@ -48,7 +48,7 @@ export interface NoticeFit {
 
 export class ForeheadNoticeView {
   readonly element: HTMLElement;
-  private readonly title = el("div", { class: "notice-title", attrs: { id: "forehead-title" }, text: titleText() });
+  private readonly title = el("div", { class: "notice-title", attrs: { id: "forehead-title" }, text: foreheadTitle() });
   private readonly body = el("div", { class: "notice-body" });
   private readonly ok = el("button", { class: "notice-ok", attrs: { type: "button" }, text: okText() });
   private short: boolean | null = null;

@@ -1,5 +1,5 @@
 import type { ServerMessage } from "../net/protocol";
-import type { Replay } from "./foreheadNotice";
+import type { Handling } from "./foreheadNotice";
 import { animates, type Pace } from "./motion";
 import type { Change, Store } from "./store";
 
@@ -22,12 +22,14 @@ export interface QueueOptions {
   onApply?(message: ServerMessage, change: Change): void;
   // Told of a message the table could not draw. By default the error is thrown where the page sees it.
   onError?(error: unknown): void;
-  // While this is true nothing is applied and what arrives waits: a notice is up.
+  // While this is true what arrives waits: a notice is up.
   held?(): boolean;
-  // Told of each message as it arrives, before it waits, and again of what is waiting when a hold begins. Says whether
-  // the message is urgent: an urgent one ends the hold, and everything then goes on at once, in order.
-  arrived?(message: ServerMessage, receivedAt: number): boolean;
-  // A pause of this many milliseconds, which an urgent message cuts short.
+  // Told of each message as it arrives, before it waits, and again of what is waiting when a hold begins. Says what becomes of
+  // it behind a hold, and behind the pauses of the replay after one.
+  arrived?(message: ServerMessage, receivedAt: number): Handling;
+  // The time by which a replay should have drawn everything, or none.
+  replayBy?(): number | null;
+  // A pause of this many milliseconds, which a message that does not wait cuts short.
   sleep?(ms: number): Promise<void>;
 }
 
@@ -39,6 +41,8 @@ interface Waiting {
   // When a message that waited is drawn at the earliest, so that the bids made while the notice was read come one
   // after another.
   due?: number;
+  // Set on what goes ahead of the rest, also through a hold.
+  passes?: boolean;
 }
 
 // The longest gap a message that waited keeps from the one before it.
@@ -74,44 +78,83 @@ export class PlaybackQueue {
     // A prompt's countdown starts from when the page received it, not from when it is reached.
     const waiting: Waiting = { message, receivedAt: this.options.now() };
     const held = this.options.held?.() === true;
-    const urgent = this.options.arrived?.(message, waiting.receivedAt) === true || message.type === "sync";
+    const handling = this.options.arrived?.(message, waiting.receivedAt) ?? "waits";
     if (message.type === "sync") {
       this.pending.length = 0;
       this.catchingUp = false;
       this.stage.finishMotion();
-    } else if (urgent && held) {
-      this.letGo(null);
-    } else if (urgent) {
+    } else if (handling === "ends" && held) {
+      this.letGo(false);
+    } else if (handling === "ends") {
       this.pending.forEach((other) => (other.due = undefined));
     }
-    if (urgent) {
+    if (handling === "passes" && (held || this.replaying)) {
+      this.letPass([waiting]);
+    } else {
+      this.pending.push(waiting);
+    }
+    this.squeeze();
+    if (message.type === "sync" || handling !== "waits") {
       this.wake?.();
     }
-    this.pending.push(waiting);
     void this.drain();
   }
 
-  // The hold is over, by the player's word: what waited goes on, in order. With a replay, each message waits as long as it
-  // arrived after the one before it, and no longer than a second, and all of them are drawn by the time asked, so that the
-  // bids appear one after another as they were made.
-  resume(replay: Replay | null): void {
+  // The hold is over: what waited goes on, in order. In a replay each message waits as long as it arrived after the one before
+  // it, and no longer than a second, so that the bids appear one after another as they were made.
+  resume(replay: boolean): void {
     this.letGo(replay);
+    this.squeeze();
     void this.drain();
   }
 
-  private letGo(replay: Replay | null): void {
+  private get replaying(): boolean {
+    return this.pending.some((waiting) => waiting.due !== undefined);
+  }
+
+  // Puts messages ahead of what waits, behind the ones already there.
+  private letPass(messages: Waiting[]): void {
+    messages.forEach((waiting) => (waiting.passes = true));
+    const behind = this.pending.findIndex((waiting) => waiting.passes !== true);
+    this.pending.splice(behind < 0 ? this.pending.length : behind, 0, ...messages);
+  }
+
+  private letGo(replay: boolean): void {
     this.catchingUp = false;
-    const now = this.options.now();
-    const gaps = this.pending.map((waiting, index) => (index === 0 ? 0 : Math.min(LONGEST_GAP_MS, Math.max(0, waiting.receivedAt - this.pending[index - 1].receivedAt))));
-    const total = gaps.reduce((sum, gap) => sum + gap, 0);
-    const room = replay === null || replay.by === null ? Infinity : Math.max(0, replay.by - now);
-    const squeeze = total > room ? room / total : 1;
-    let at = now;
+    let due = this.options.now();
     this.pending.forEach((waiting, index) => {
-      at += gaps[index] * squeeze;
+      due += index === 0 ? 0 : Math.min(LONGEST_GAP_MS, Math.max(0, waiting.receivedAt - this.pending[index - 1].receivedAt));
       waiting.waited = true;
-      waiting.due = replay === null ? undefined : at;
+      waiting.due = replay ? due : undefined;
     });
+  }
+
+  // Shortens the pauses that are left, all alike, where the last would end after the time a replay has. The time can become
+  // known only during it, when the question arrives.
+  private squeeze(): void {
+    const by = this.options.replayBy?.() ?? null;
+    const now = this.options.now();
+    const last = Math.max(now, ...this.pending.map((waiting) => waiting.due ?? now));
+    if (by === null || last <= by || last === now) {
+      return;
+    }
+    const part = Math.max(0, by - now) / (last - now);
+    for (const waiting of this.pending) {
+      if (waiting.due !== undefined) {
+        waiting.due = now + Math.max(0, waiting.due - now) * part;
+      }
+    }
+    this.wake?.();
+  }
+
+  // What already waited when the hold began is asked about too: it may hold something that ends it again, before it is drawn.
+  private holdBegan(): void {
+    const passing = this.pending.filter((waiting) => this.options.arrived?.(waiting.message, waiting.receivedAt) === "passes");
+    if (this.options.held?.() === true && passing.length > 0) {
+      const rest = this.pending.filter((waiting) => !passing.includes(waiting));
+      this.pending.splice(0, this.pending.length, ...rest);
+      this.letPass(passing);
+    }
   }
 
   private async pause(ms: number): Promise<void> {
@@ -126,29 +169,27 @@ export class PlaybackQueue {
     }
     this.draining = true;
     try {
-      while (this.pending.length > 0 && this.options.held?.() !== true) {
+      while (this.pending.length > 0 && (this.options.held?.() !== true || this.pending[0].passes === true)) {
         if (this.pending.filter((waiting) => waiting.waited !== true).length > this.catchUpAt) {
           this.catchingUp = true;
         }
         const head = this.pending[0];
         const wait = head.due === undefined ? 0 : head.due - this.options.now();
-        if (wait > 0 && !this.options.hidden() && !this.catchingUp) {
+        if (wait >= 1 && !this.options.hidden() && !this.catchingUp) {
+          // What arrives in the pause may empty the queue, go ahead in it or shorten the pause, so the head is looked at again.
           await this.pause(wait);
-          // A sync that came in the pause emptied the queue.
-          if (this.pending[0] !== head) {
-            continue;
-          }
+          continue;
         }
         const next = this.pending.shift() as Waiting;
         if (this.pending.length === 0) {
           this.catchingUp = false;
         }
         const animate = animates(this.options.pace()) && !this.options.hidden() && !this.catchingUp;
+        const held = this.options.held?.() === true;
         const change = this.store.apply(next.message, next.receivedAt);
         this.options.onApply?.(next.message, change);
-        if (this.options.held?.() === true) {
-          // What already waited when the hold began may hold something urgent, which ends it again before it is drawn.
-          this.pending.forEach((waiting) => this.options.arrived?.(waiting.message, waiting.receivedAt));
+        if (!held && this.options.held?.() === true) {
+          this.holdBegan();
         }
         try {
           await this.stage.relayout(change, animate);

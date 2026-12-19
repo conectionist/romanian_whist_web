@@ -4,10 +4,9 @@ import type { StoreState } from "./store";
 // A press this soon after the notice opens does nothing, so that a double press on Continue cannot close it unread.
 export const IGNORE_MS = 400;
 
-// How the notice's close is replayed: the time by which the waiting messages should all be drawn, or none.
-export interface Replay {
-  by: number | null;
-}
+// What becomes of a message that arrives while the notice is up, or while the bids are replayed after it: it waits its turn, it
+// goes ahead of what waits, or it ends the waiting, and everything is drawn at once, in order.
+export type Handling = "waits" | "passes" | "ends";
 
 // A round, by its table, its game and its place there: the server numbers the games of each table from one.
 interface Round {
@@ -44,10 +43,9 @@ export class ForeheadNotice {
     return this.open;
   }
 
-  // Told of each message as it arrives, before it waits or is applied, and says whether it is urgent: whether it may
-  // not wait behind the notice, nor for the bids that are replayed after it. An urgent message takes the notice down.
-  // The queue tells it again of what already waited when the notice opened.
-  arrived(message: ServerMessage, now: number): boolean {
+  // Told of each message as it arrives, before it waits or is applied, and says what becomes of it. One that ends the
+  // waiting takes the notice down. The queue tells it again of what already waited when the notice opened.
+  arrived(message: ServerMessage, now: number): Handling {
     if (message.type === "prompt" && message.kind === "bet") {
       this.asked = { id: message.id, receivedAt: now, deadline: message.deadline };
     } else if (message.type === "promptClosed" && this.asked?.id === message.id) {
@@ -55,8 +53,9 @@ export class ForeheadNotice {
     } else if (message.type === "game" && message.event.kind === "roundStarted") {
       this.asked = null;
     }
-    if (this.mayWait(message)) {
-      return false;
+    const handling = this.handlingOf(message);
+    if (handling !== "ends") {
+      return handling;
     }
     if (this.open && message.type === "sync") {
       this.upBeforeSync = true;
@@ -64,26 +63,24 @@ export class ForeheadNotice {
     } else if (this.open) {
       this.close();
     }
-    return true;
+    return handling;
   }
 
-  // What may wait while the notice is up: the bids before yours and the question that comes after them, and a table
-  // that is still playing. Anything else is the game moving on, or a way out of it.
-  private mayWait(message: ServerMessage): boolean {
+  // The bids before yours and the question that comes after them wait. A table that is still playing says nothing of the
+  // round, only who is there and what is set, so it goes ahead. Anything else is the game moving on, or a way out of it.
+  private handlingOf(message: ServerMessage): Handling {
     switch (message.type) {
       case "game": {
         const { event } = message;
-        if (event.kind === "betRequested") {
-          return true;
-        }
-        return event.kind === "betPlaced" && event.seat !== (message.snapshot?.you ?? this.you);
+        const before = event.kind === "betRequested" || (event.kind === "betPlaced" && event.seat !== (message.snapshot?.you ?? this.you));
+        return before ? "waits" : "ends";
       }
       case "prompt":
-        return message.kind === "bet";
+        return message.kind === "bet" ? "waits" : "ends";
       case "tableState":
-        return message.state === "playing";
+        return message.state === "playing" ? "passes" : "ends";
       default:
-        return false;
+        return "ends";
     }
   }
 
@@ -143,20 +140,19 @@ export class ForeheadNotice {
     this.closedFor = this.current;
   }
 
-  // When half of the time to answer the open prompt is gone, or none where it has no limit.
+  // When half of the time to answer the open prompt is gone, or none where it has no limit. The bids that waited are all drawn
+  // by then.
   closesAt(): number | null {
     return this.asked === null || this.asked.deadline === null ? null : this.asked.receivedAt + this.asked.deadline / 2;
   }
 
-  // OK, Enter or Space. Null while the notice is not up or has only just opened; else the notice is down and the
-  // queue is to replay what waited, in the time that is left before half of the time to bid is gone.
-  press(now: number): Replay | null {
+  // OK, Enter or Space. Says whether it took the notice down: not while it has only just opened.
+  press(now: number): boolean {
     if (!this.open || now - this.openedAt < IGNORE_MS) {
-      return null;
+      return false;
     }
-    const by = this.closesAt();
     this.close();
-    return { by };
+    return true;
   }
 
   // Whether the time to read is over: half of the time to bid is gone. Takes the notice down when it is.

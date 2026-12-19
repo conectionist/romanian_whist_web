@@ -215,6 +215,51 @@ test.describe("with nothing moving", () => {
     await expect(notice(page)).toHaveCount(0);
   });
 
+  test("a setting changed while it is up is kept: Settings opens with it, and a second change does not undo it", async ({ page }) => {
+    const sent: { botSpeed: number; waitAfterRound: boolean }[] = [];
+    page.on("websocket", (socket) =>
+      socket.on("framesent", (frame) => {
+        const message = JSON.parse(String(frame.payload)) as { type: string; settings: { botSpeed: number; waitAfterRound: boolean } };
+        if (message.type === "updateSettings") {
+          sent.push(message.settings);
+        }
+      }),
+    );
+    await page.goto(SOLO);
+    await expect(notice(page)).toBeVisible();
+    const speed = sheet(page, "settings").locator('input[type="range"]').first();
+    await page.locator('[data-menu="settings"]').click();
+    await speed.focus();
+    await page.keyboard.press("Home");
+    const slowest = await speed.inputValue();
+    await expect.poll(() => sent.length).toBe(1);
+    await page.keyboard.press("Escape");
+    await expect(sheet(page, "settings")).toHaveCount(0);
+
+    await page.locator('[data-menu="settings"]').click();
+    await expect(speed).toHaveValue(slowest);
+    await sheet(page, "settings").locator('input[type="checkbox"]').first().click();
+    await expect.poll(() => sent.length).toBe(2);
+    expect(sent[1].botSpeed).toBe(sent[0].botSpeed);
+    expect(sent[1].waitAfterRound).toBe(!sent[0].waitAfterRound);
+    await page.keyboard.press("Escape");
+    await expect(notice(page)).toBeVisible();
+    await readNotice(page);
+    await expect(strip(page)).toBeVisible();
+  });
+
+  test("a screen reader is told that OK must be pressed, when the round starts and when a reload brings it back", async ({ page }) => {
+    await page.goto(SOLO);
+    await expect(notice(page)).toBeVisible();
+    const said = page.locator('[role="log"][aria-live="polite"]');
+    await expect(said).toContainText("You see everyone's card but your own. Press OK to bid.");
+    await page.reload();
+    await expect(notice(page)).toBeVisible();
+    await expect(said).toHaveText("Forehead round. You see everyone's card but your own. Press OK to bid.");
+    await readNotice(page);
+    await expect(said).toContainText("Your bid.");
+  });
+
   test("Main menu, New Game and Exit are not held behind it", async ({ page }) => {
     await page.goto(SOLO);
     await expect(notice(page)).toBeVisible();

@@ -346,7 +346,7 @@ the fonts are not asked for again.
   a face in a rack), and a card of the hand says on your turn whether it is playable, and is a pressed
   button while it is the pick, as a bid is; each name panel has a name too ("Ana, Taken/Bid: 1/2, to
   move"). A polite live region says each round begun, with its trump (and, in a Forehead round you play in, that you
-  see everyone's card but your own), the question put to you, and each
+  see everyone's card but your own, and that OK must be pressed to bid), the question put to you, and each
   bid, card ("Ana played the queen of hearts"), trick taken, round scored and the game's end, in the
   page's language, and nothing else. In Romanian a card is a rank in a word, "de" and its suit:
   "Ana a pus damă de inimă roșie", "Atu: Zece de inimă neagră".

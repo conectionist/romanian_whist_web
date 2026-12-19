@@ -14,6 +14,8 @@ import { pageSourceUrl, serverSourceUrl, type Versions } from "../about/links";
 
 export interface MenuPageActions {
   newGame(): void;
+  // The tutorial's lesson, offered where the table is laid out for a computer.
+  tutorial(): void;
   playOnline(): void;
   // Opens the language dialog again.
   language(): void;
@@ -36,6 +38,7 @@ function button(label: string, picture: IconName, action: string): HTMLButtonEle
 export class MenuPage {
   readonly element: HTMLElement;
   readonly newGame = button(t("MainMenuPage", "New Game"), "new-game", "new-game");
+  readonly tutorial = button(t("MainMenuPage", "Tutorial"), "tutorial", "tutorial");
   readonly online = button(t("lobby", "Play online"), "online", "online");
   // The flag of the language the page is in, which opens the dialog again.
   readonly language = el(
@@ -89,12 +92,14 @@ export class MenuPage {
         "div",
         { class: "menu-column" },
         el("div", { class: "menu-logo", attrs: { role: "img", "aria-label": lines.join(" ") } }, plaque),
-        el("div", { class: "menu-actions" }, el("div", { class: "menu-buttons" }, this.newGame, this.online), el("div", { class: "menu-foot" }, settings, rules, full), source),
+        el("div", { class: "menu-actions" }, el("div", { class: "menu-buttons" }, this.newGame, this.tutorial, this.online), el("div", { class: "menu-foot" }, settings, rules, full), source),
       ),
       this.language,
     );
     this.element.hidden = true;
+    this.tutorial.hidden = true;
     this.newGame.addEventListener("click", () => actions.newGame());
+    this.tutorial.addEventListener("click", () => actions.tutorial());
     this.online.addEventListener("click", () => actions.playOnline());
     this.language.addEventListener("click", () => actions.language());
     this.about.addEventListener("click", () => actions.about());
@@ -108,5 +113,10 @@ export class MenuPage {
 
   show(shown: boolean): void {
     this.element.hidden = !shown;
+  }
+
+  // The lesson's button shows where the table is laid out for a computer.
+  offerTutorial(offered: boolean): void {
+    this.tutorial.hidden = !offered;
   }
 }

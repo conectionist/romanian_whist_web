@@ -269,7 +269,8 @@ as a browser that has been through the dialog; the tests of the dialog start wit
 server of its own on port 8091 with a drain of five seconds, stops it with a game in progress, and checks
 the banner, the refusal of a new game, the game cut at the deadline and the exit with no failure. Three
 more start one on port 8092 that asks whether you are still there after two seconds, and check the
-question answered by its button and by a move, and left unanswered. The
+question answered by its button and by a move, and left unanswered. Two more start one on port 8094, and kill
+it or have it restart in the middle of the tutorial. The
 server's limits per address are lifted in `tests/e2e/server.json`, since every test is one address. The tests need
 Playwright's Chromium once: `npx playwright install chromium`.
 
@@ -421,6 +422,25 @@ the fonts are not asked for again.
   shows that card larger over their picture. A finger always sees it larger, and the phone's table holds the cards up
   already. Under a finger and on the phone's table the notice says only "You see everyone's card but your own.", and
   its OK is 44 pixels each way. On the phone's table it stands where it covers no plate, card or button.
+
+## The tutorial
+
+A Tutorial button on the main menu, between New Game and Play online, starts the desktop's lesson: one round of
+the table's own game, with a coach that dims all but what a step is about, rings the one thing it asks for in gold
+and says it in a bubble. Its 45 steps end with Next or with the one press they ask for, and nothing is timed. It is
+offered where the table is laid out for a computer (see "Laid out tables"): a window of 1366 by 686 or more, or a
+mouse's of 1162 by 584 and up. The compact table and the phone's get it later.
+
+The server has no part in it. `src/tutorial/` plays the server's part from the script that the desktop's lesson
+has: the cards, the computer players' answers and the messages, which pass the same decoder as the server's.
+What is pressed is checked twice, by a guard over the window and by the lesson's own table: a wrong card, a bid
+that is not asked for, the menus, Esc and the shortcuts do nothing, and Leave tutorial, in the bubble, is always
+there. The other players' cards lie face up beside their names, which no other game shows. The words are the
+desktop's, in the `tutorial` context. A screen reader is told each step, and what is dimmed is out of its reach.
+
+`look.html` plays it for pictures: `look.html?lesson=12&lang=ro` shows step 12. `tests/look/tutorial.spec.ts` plays
+it through at 1920 by 1080, 1366 by 686 and 1162 by 584, in both languages, and checks each step, and
+`tests/e2e/tutorial.spec.ts` plays it by the mouse and by the keyboard alone.
 
 ## The Romanian
 

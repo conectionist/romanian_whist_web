@@ -74,3 +74,15 @@
     inset 0 0 0 calc(1px * var(--rail-k)) var(--rail-edge),
     0 calc(2px * var(--rail-k)) calc(3px * var(--rail-k)) var(--rail-shadow);
 }
+
+/* A seat's open cards, which only the tutorial shows: flat and upright beside the name, placed and scaled from the layout. */
+.open-cards {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+  z-index: 55;
+  pointer-events: none;
+}

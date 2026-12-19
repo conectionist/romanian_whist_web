@@ -102,6 +102,8 @@ export interface RenderContext {
   leaving?: boolean;
   // What About says of the page and the server it is talking to.
   versions?: Versions;
+  // The seat of the tutorial's lesson that is told "You win", while the lesson is on.
+  lesson?: number;
 }
 
 // The sheets over the layer. Each is made once, and filled from the store when it is shown.
@@ -216,7 +218,7 @@ export class Sheets {
       case "game-over": {
         const result = resultFor(state);
         const failed = state.stopped || result === null || state.snapshot?.status === "stopped";
-        this.gameOver.update(failed ? failureFields() : gameOverFields(result), { online: isOnline(state) });
+        this.gameOver.update(failed ? failureFields() : gameOverFields(result, context.lesson ?? null), { online: isOnline(state), lesson: context.lesson !== undefined });
         break;
       }
       case "rules":

@@ -5,6 +5,7 @@ import {
   BUTTON,
   CORNER_AIR,
   EDGE,
+  FOREHEAD_NOTICE_WIDTH,
   GAP,
   MARK,
   MINE,
@@ -17,6 +18,7 @@ import {
   handPlacement,
   inside,
   layoutPhone,
+  noticeBox,
   overlaps,
   phoneScale,
   rowHasWords,
@@ -29,7 +31,7 @@ import {
   type PlayedBox,
 } from "../../src/table/geometry/phone";
 import { MOST_CARDS, extent, frameRotation, railRect } from "../../src/table/geometry/rack";
-import type { Point } from "../../src/table/space";
+import type { Point, Size } from "../../src/table/space";
 
 // The panels' sizes as the browser measures them: with short names in English, and with the longest names in Romanian, which
 // make them widest. The scores are a row of 15 for each player under their heading.
@@ -856,6 +858,89 @@ describe("a game watched, with no seat of your own", () => {
         }
       }
     }
+  });
+});
+
+describe("the Forehead notice on the phone's table", () => {
+  // Its height as the browser sets it: the title and the sentence in two lines, 100 units with the air round them, and OK,
+  // 44 of the screen's pixels. And a little more, for a font that sets them taller.
+  const sizesAt = (scale: number): Size[] => [0, 8].map((more) => ({ w: FOREHEAD_NOTICE_WIDTH, h: Math.ceil(100 + 44 / scale) + more }));
+
+  it("is inside the window and covers no plate, card, button or panel's tab, for every window and 2 to 6 players", () => {
+    for (const wide of [false, true]) {
+      for (const players of PLAYERS) {
+        for (const [w, h] of GRID) {
+          const layout = layoutFor(w, h, players, false, measuresOf(players, wide, 100));
+          for (const size of sizesAt(phoneScale(w, h))) {
+            const where = `${players} players${wide ? ", wide" : ""}, ${w} by ${h}, ${size.h} high`;
+            const box = noticeBox(layout, size);
+            expect([box.w, box.h], where).toEqual([size.w, size.h]);
+            expect(inside(box, layout.w, layout.h, EDGE), `${where}: inside the window`).toBe(true);
+            for (const { name, box: other } of [...boxes(layout), ...panelBoxes(layout)]) {
+              // The bid row and its prompt are not shown while the notice is.
+              if (name !== "row" && name !== "prompt") {
+                expect(overlaps(box, other), `${where}: notice and ${name}`).toBe(false);
+              }
+            }
+            layout.faces.forEach((face, step) => step > 0 && face.w > 0 && expect(overlaps(box, face), `${where}: face ${step}`).toBe(false));
+            // Your own card, which shows above your plate.
+            const mine = handPlacement(layout.hand!, 1, 0);
+            const card = { x: mine.x - layout.hand!.cw / 2, y: mine.y - layout.hand!.ch / 2, w: layout.hand!.cw, h: layout.hand!.ch };
+            expect(overlaps(box, card), `${where}: your card`).toBe(false);
+          }
+        }
+      }
+    }
+  }, 60_000);
+});
+
+describe("what the Forehead notice keeps clear of", () => {
+  // A table where the notice stands in the middle, and a thing put over that place: the notice must move off it.
+  const layout = layoutFor(832, 384, 4);
+  const size = { w: FOREHEAD_NOTICE_WIDTH, h: 134 };
+  const home = noticeBox(layout, size);
+  const over: Box = { x: home.x + home.w / 2 - 20, y: home.y + home.h / 2 - 15, w: 40, h: 30 };
+
+  const things: [string, PhoneLayout][] = [
+    ["a button", { ...layout, buttons: [over] }],
+    ["the round chip", { ...layout, chip: over }],
+    ["the control", { ...layout, control: over }],
+    ["a panel's tab", { ...layout, panels: { ...layout.panels, trick: { ...layout.panels.trick, tab: over } } }],
+    ["the scores' tab", { ...layout, panels: { ...layout.panels, scores: { ...layout.panels.scores, tab: over } } }],
+    ["the trick panel", { ...layout, panels: { ...layout.panels, trick: { ...layout.panels.trick, fits: true, box: over } } }],
+    ["the scores", { ...layout, panels: { ...layout.panels, scores: { ...layout.panels.scores, fits: true, box: over } } }],
+    ["the columns' tab", { ...layout, panels: { ...layout.panels, scores: { ...layout.panels.scores, fits: true, columns: over } } }],
+    ["a plate", { ...layout, plates: [layout.plates[0], { ...layout.plates[1], ...over }, ...layout.plates.slice(2)] }],
+    ["a card held up", { ...layout, faces: [layout.faces[0], over, ...layout.faces.slice(2)] }],
+  ];
+
+  it("is in the middle of the felt where nothing is in the way", () => {
+    expect(Math.abs(home.x + home.w / 2 - layout.table.cx)).toBeLessThanOrEqual(2);
+    expect(Math.abs(home.y + home.h / 2 - layout.table.cy)).toBeLessThanOrEqual(2);
+  });
+
+  it.each(things)("moves off %s", (_name, changed) => {
+    const box = noticeBox(changed, size);
+    expect(overlaps(box, over)).toBe(false);
+    expect(inside(box, changed.w, changed.h, EDGE)).toBe(true);
+  });
+
+  it("moves off your own card", () => {
+    const fan = layout.hand!;
+    const place = handPlacement(fan, 1, 0);
+    // The fan is moved so that its one card lies over the middle of the notice.
+    const moved = { ...layout, hand: { ...fan, cx: fan.cx + (home.x + home.w / 2 - place.x), top: fan.top + (home.y + home.h / 2 - place.y) } };
+    const card = handPlacement(moved.hand, 1, 0);
+    const box = noticeBox(moved, size);
+    expect(overlaps(box, { x: card.x - fan.cw / 2, y: card.y - fan.ch / 2, w: fan.cw, h: fan.ch })).toBe(false);
+  });
+
+  it("stays inside the window, over the least it can, where nothing is clear", () => {
+    // Everything above the window's foot is covered.
+    const blocked = { ...layout, chip: { x: 0, y: 0, w: layout.w, h: layout.h - 60 } };
+    const box = noticeBox(blocked, size);
+    expect(inside(box, blocked.w, blocked.h, EDGE)).toBe(true);
+    expect(box.y).toBeGreaterThan(layout.h / 2);
   });
 });
 

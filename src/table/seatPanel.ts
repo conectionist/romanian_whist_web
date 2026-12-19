@@ -8,7 +8,7 @@ import { t } from "../i18n/t";
 import { presenceText } from "../lobby/lobby";
 import { seatLabelFor } from "./names";
 import type { SeatView } from "../play/model";
-import { PORTRAIT_MIDDLE } from "./geometry/phone";
+import { sizeForHeight } from "./cardSize";
 import type { Rect, Size } from "./space";
 import { z } from "./space";
 
@@ -126,11 +126,28 @@ function compactLook(look: Look): boolean {
   return look === "plate" || look === "mine" || look === "row";
 }
 
-// A card held face up over a plate's portrait: how large it is, and how far down the plate its middle.
+// A card held face up over a panel's portrait: how large it is, and how far across and down the panel its middle.
 export interface HeldFace {
   card: Card;
   size: Size;
+  across: number;
   down: number;
+}
+
+// A card pointed at in a Forehead round is this much taller than the portrait it lies over, as the desktop draws it.
+const FOREHEAD_OVER = 1.08;
+
+// The portrait of the plaque and of its slim form: its middle in the panel's own units, and its height.
+const PORTRAITS = { plaque: { across: 52, down: 58, height: 100 }, slim: { across: 37.92, down: 42, height: 68 } } as const;
+
+// The card a plaque or its slim form shows larger over its portrait when it is pointed at, centred on the portrait. The other
+// looks have no such card: the plate's is the phone's, which the layout sizes, and your own panel holds none.
+export function foreheadFaceFor(card: Card, look: Look): HeldFace | null {
+  if (look !== "plaque" && look !== "slim") {
+    return null;
+  }
+  const portrait = PORTRAITS[look];
+  return { card, size: sizeForHeight(portrait.height * FOREHEAD_OVER), across: portrait.across, down: portrait.down };
 }
 
 // A seat's name panel: its portrait, its name and its Taken/Bid pill.
@@ -145,7 +162,8 @@ export class SeatPanel {
   private readonly ring: SVGRectElement;
   private readonly ringBox: SVGSVGElement;
   private readonly badge: HTMLElement;
-  // A card held face up over the portrait, in a Forehead round, on the phone's plates.
+  // A card held face up over the portrait, in a Forehead round: always on the phone's plates, and elsewhere when the stylesheet
+  // shows it.
   private readonly held = new CardView("played");
   private look: Look = "plaque";
   // What was last drawn, to draw again when a new look changes what the panel says.
@@ -201,12 +219,13 @@ export class SeatPanel {
   update(seat: SeatView, panel: Rect, state: { active: boolean; biddingOpen: boolean; human: boolean; look?: Look; face?: HeldFace | null }): void {
     this.place(panel, state.look ?? "plaque", state.human);
     this.fill(seat, state);
-    this.hold(seat, state.look === "plate" ? (state.face ?? null) : null);
+    this.hold(seat, state.face ?? null);
   }
 
-  // Shows a card face up over the portrait, as large as a card on the felt, or puts the portrait back. The card is named
-  // with whose it is, as the rack names it.
-  private hold(seat: SeatView, face: HeldFace | null): void {
+  // Shows a card face up over the portrait, or puts the portrait back. The card is named with whose it is, as the rack names
+  // it, and a screen reader hears it once: where the rack stands beside the panel it is the rack's. A panel placed in another
+  // look without being drawn again must be told its card again, as the card's size and place follow the look.
+  hold(seat: SeatView, face: HeldFace | null): void {
     if (face === null) {
       this.held.hide();
       this.element.classList.remove("holding");
@@ -215,7 +234,8 @@ export class SeatPanel {
     this.held.setCard(face.card);
     this.held.setBox(face.size);
     this.held.element.querySelector("img")?.setAttribute("alt", t("cardname", "%1: %2", [seat.name, cardNameFor(face.card)]));
-    this.held.placeAt({ x: PORTRAIT_MIDDLE, y: face.down, rotation: 0 });
+    setAttr(this.held.element, "aria-hidden", this.look === "plate" ? null : "true");
+    this.held.placeAt({ x: face.across, y: face.down, rotation: 0 });
     this.held.show();
     this.element.style.setProperty("--held-w", `${face.size.w}px`);
     this.element.classList.add("holding");

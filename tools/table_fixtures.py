@@ -9,6 +9,10 @@
                        not allowed, and there is no trump.
     table-trick-4,     the server's 4-player and 6-player tables with your card down too: a full trick, waiting to
     table-trick-6      be cleared.
+    table-forehead-3,  the opening of a Forehead round at a table of 3, 4, 5 and 6 players: nobody has bid, you see the card
+    table-forehead-open,  of each of the others and not your own, and the notice that opens the round is up.
+    table-forehead-5,
+    table-forehead-6
 
 The files it writes are committed.
 """
@@ -95,6 +99,37 @@ def full_trick(name):
     return fixture
 
 
+# The cards the others hold to their foreheads, from the seat after yours.
+FOREHEAD_CARDS = ['KH', 'JC', '9S', 'QS', '8D', 'AC']
+
+
+def forehead_opening(players):
+    fixture = source(f'table-{players}-players')
+    state = fixture['state']
+    snapshot = state['snapshot']
+    count = snapshot['round']['count']
+
+    snapshot['round'] = {'count': count, 'index': count - 2, 'leader': 1, 'trick': 0, 'tricks': 1, 'trump': 'QD', 'type': 'forehead'}
+    snapshot['phase'] = 'betting'
+    snapshot['active'] = None
+    snapshot['bets'] = {'placed': 0, 'sum': 0}
+    snapshot['forbiddenBet'] = None
+    snapshot['table'] = {'cards': [], 'leadSuit': None, 'ledBy': 1}
+    for index, seat in enumerate(snapshot['seats']):
+        seat['bet'] = None
+        seat['bidOrder'] = (index - 1) % players + 1
+        seat['cards'] = 1
+        seat['won'] = 0
+        seat['roundScore'] = 0
+        seat.pop('hand', None)
+        if index > 0:
+            seat['hand'] = [FOREHEAD_CARDS[index - 1]]
+    state['prompt'] = None
+    state['lastTrick'] = None
+    state['history'] = []
+    return fixture
+
+
 def write(name, fixture):
     fixture['shot'] = {'file': f'{name}.png', 'width': 1920, 'height': 1080, 'view': 'window'}
     OUT.mkdir(parents=True, exist_ok=True)
@@ -107,6 +142,9 @@ def main():
     write('table-bidding-8', bidding_8())
     write('table-trick-4', full_trick('table-4-players'))
     write('table-trick-6', full_trick('table-6-players'))
+    for players in (3, 5, 6):
+        write(f'table-forehead-{players}', forehead_opening(players))
+    write('table-forehead-open', forehead_opening(4))
 
 
 if __name__ == '__main__':

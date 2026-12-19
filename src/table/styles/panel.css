@@ -185,3 +185,30 @@
   color: var(--bad);
   border-color: var(--bad);
 }
+
+/* The card a player holds to the forehead, drawn larger over the portrait while the player is pointed at, or their card in
+   the rack is, and always under a finger, which cannot hover. The phone's plates always show it, in their own size. */
+.seat:not(.plate) .held-face {
+  display: none;
+  pointer-events: none;
+}
+
+.seat:not(.plate):hover .held-face:not([hidden]) {
+  display: block;
+}
+
+/* A rule of its own: a browser without :has() drops the whole rule it is in. */
+.rack:has(.rack-card.face:hover) + .seat:not(.plate) .held-face:not([hidden]) {
+  display: block;
+}
+
+@media (pointer: coarse) {
+  .seat:not(.plate) .held-face:not([hidden]) {
+    display: block;
+  }
+}
+
+.seat:not(.plate) .held-face .face {
+  border-radius: 5px;
+  box-shadow: 2px 4px 6px rgba(0, 0, 0, 0.47);
+}

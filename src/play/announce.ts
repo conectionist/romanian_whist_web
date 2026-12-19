@@ -1,6 +1,7 @@
 import { winnerAnnouncement } from "../sheets/gameOverSheet";
 import { sheetNumber } from "../sheets/parts";
 import { cardInSentence, cardNameFor, suitName } from "../table/cardNames";
+import { foreheadSentence, foreheadTitle } from "../table/foreheadNotice";
 import { cardsText, roundText, roundTypeText } from "../table/roundText";
 import { yourTurn } from "../table/trickPanel";
 import type { TableModel } from "./model";
@@ -33,7 +34,22 @@ export function roundStartAnnouncement(snapshot: Snapshot): string {
     parts.push(roundTypeText(round.type));
   }
   parts.push(round.trump === null ? t("roundsheet", "No trump") : t("announce", "Trump: %1", [cardNameFor(round.trump)]));
-  return parts.map((part) => `${part}.`).join(" ");
+  const said = parts.map((part) => `${part}.`);
+  // The notice that opens a Forehead round is for the player in it, so a watcher is not told what they cannot do.
+  if (round.type === "forehead" && snapshot.you !== null) {
+    said.push(foreheadSentence(), pressText());
+  }
+  return said.join(" ");
+}
+
+// What a screen reader is told to do, since the question is not asked before the notice is closed.
+function pressText(): string {
+  return t("announce", "Press OK to bid.");
+}
+
+// The Forehead notice's own words, for when it comes back with no round begun: after a reload or a lost connection.
+export function noticeAnnouncement(): string {
+  return `${foreheadTitle()}. ${foreheadSentence()} ${pressText()}`;
 }
 
 // What you are asked, in the trick panel's own sentence: said when the question comes, which the screen

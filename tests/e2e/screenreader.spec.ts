@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { answer, decide, waitForTurn } from "./support";
+import { NOTICE, answer, decide, waitForTurn } from "./support";
 
 // Nothing flies, so what is on the table is what the server last said.
 test.beforeEach(async ({ page }) => {
@@ -136,7 +136,7 @@ test("the game's end is said with who won", async ({ page }) => {
   const over = page.locator('.sheet[data-sheet="game-over"]:not([hidden])');
   const until = Date.now() + 100_000;
   while (Date.now() < until && (await over.count()) === 0) {
-    if ((await page.locator(".bidstrip:not([hidden]) .opt:not(:disabled), .hand .hcard.playable").count()) > 0) {
+    if ((await page.locator(`.bidstrip:not([hidden]) .opt:not(:disabled), .hand .hcard.playable, ${NOTICE}`).count()) > 0) {
       await decide(page);
     } else {
       await page.waitForTimeout(20);

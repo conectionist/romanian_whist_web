@@ -43,6 +43,11 @@ export async function dealByKeys(page: Page, options: { waitForMe: boolean }): P
 // One answer to what the table asks: the lowest bid or the first card that can be played. The arrows
 // and Enter on the odd turns, the digits on the even, so both ways are used.
 export async function answerByKeys(page: Page, turn: number): Promise<boolean> {
+  // A Forehead round opens with a notice that Space reads, and nothing is asked until it has been.
+  if (await page.evaluate(() => document.querySelector(".forehead-notice:not([hidden])") !== null)) {
+    await page.keyboard.press("Space");
+    return false;
+  }
   const asking = await page.evaluate(() => {
     const strip = document.querySelector(".bidstrip:not([hidden])");
     if (strip !== null) {

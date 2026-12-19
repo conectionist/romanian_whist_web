@@ -1,0 +1,65 @@
+/* The notice that opens a Forehead round, src/table/ForeheadNoticeItem.cpp: on the felt, over the panels and under the bid
+   strip. The table sets --nt and --nb, the sizes of its title and its body, in pixels, and its width, left and top, which
+   are its middle. It is opaque, so that the trump under it does not show through the words. */
+.forehead-notice {
+  --nt: 34px;
+  --nb: 17px;
+  --ok-least: 0px;
+  z-index: 89;
+  box-sizing: border-box;
+  padding: calc(var(--nb) * 1.1);
+  translate: -50% -50%;
+  text-align: center;
+  background: linear-gradient(180deg, rgb(40, 29, 19), rgb(19, 13, 8));
+}
+
+.notice-title {
+  font-family: var(--f-head);
+  font-size: var(--nt);
+  line-height: 1.15;
+  color: var(--cream);
+}
+
+.notice-body {
+  margin-top: calc(var(--nb) * 0.5);
+  font-size: var(--nb);
+  line-height: 1.3;
+  text-wrap: balance;
+  color: var(--cream);
+}
+
+.notice-ok {
+  display: block;
+  min-width: max(var(--ok-least), calc(var(--nt) * 3.2));
+  min-height: max(var(--ok-least), calc(var(--nt) * 1.7));
+  margin: calc(var(--nb) * 0.9) auto 0;
+  padding: 0 12px;
+  border: 1.5px solid var(--button-border);
+  border-radius: 6px;
+  background: linear-gradient(180deg, var(--button-top), var(--button-bottom));
+  font-family: var(--f-head);
+  font-size: var(--nt);
+  color: var(--cream);
+  cursor: pointer;
+}
+
+.notice-ok:hover,
+.notice-ok:focus-visible {
+  border-color: var(--gold-bright);
+  color: var(--gold-bright);
+}
+
+.notice-ok:focus-visible {
+  outline: 2px solid var(--gold-bright);
+  outline-offset: 2px;
+}
+
+/* The phone's table: the notice is 200 of the window's units wide, and its OK 44 pixels each way at the stage's scale. It
+   takes a touch itself, so that one on it reaches nothing under it. */
+.stage .forehead-notice {
+  --nt: 17px;
+  --nb: 14px;
+  --ok-least: calc(44px / var(--scale, 1));
+  padding: 10px 10px 12px;
+  pointer-events: auto;
+}

@@ -333,8 +333,9 @@ the fonts are not asked for again.
   and `1` to `8` play that card of the hand, counted from the left, if a click on it would. Only bare
   digits, the keypad's too, and never a held key. Left and Right pick a card that can be played, or a
   bid, and Enter takes the pick; it is raised as the cursor raises a card. Space lets a held round
-  go, Esc raises the pause menu or closes a sheet, and Alt+N, Alt+S, Alt+R and Alt+X are New Game,
-  Settings, Rules and Exit. No key acts while a sheet holds the table, nor while the language dialog is
+  go, and with Enter presses OK on the Forehead notice while the keyboard is on nothing, Esc raises
+  the pause menu or closes a sheet, and Alt+N, Alt+S, Alt+R and Alt+X are New Game, Settings, Rules
+  and Exit. No key acts while a sheet holds the table, nor while the language dialog is
   over the page, nor in a text field. Tab reaches every control, the hand being one stop, and the
   focus is always drawn. The tabs at the table's edges fold the scores and hide the trick panel, by a click,
   Enter or Space; a mouse press on one leaves the keyboard where it was, on the table. Once used, a tab's
@@ -344,7 +345,8 @@ the fonts are not asked for again.
 - **Screen readers.** Every picture of a card has a name ("Queen of spades", "Ana: Queen of hearts" for
   a face in a rack), and a card of the hand says on your turn whether it is playable, and is a pressed
   button while it is the pick, as a bid is; each name panel has a name too ("Ana, Taken/Bid: 1/2, to
-  move"). A polite live region says each round begun, with its trump, the question put to you, and each
+  move"). A polite live region says each round begun, with its trump (and, in a Forehead round you play in, that you
+  see everyone's card but your own, and that OK must be pressed to bid), the question put to you, and each
   bid, card ("Ana played the queen of hearts"), trick taken, round scored and the game's end, in the
   page's language, and nothing else. In Romanian a card is a rank in a word, "de" and its suit:
   "Ana a pus damă de inimă roșie", "Atu: Zece de inimă neagră".
@@ -410,6 +412,15 @@ the fonts are not asked for again.
   your card under your hand where there is the room, and a tablet is told to turn sideways, in a hint that can be put
   away until the tab is closed. `tools/last_form.py` has these rules too, with their answers in
   `tests/unit/fixtures/compactForm.json`.
+- **Forehead rounds.** A Forehead round you play in opens with a notice on the felt, as on the desktop: a title,
+  a sentence and OK. Nothing is asked and no bid is shown until OK, Enter or Space is pressed (a press in the first
+  0.4 seconds does nothing); the bids made meanwhile then appear one after another, at the pace they were made and at
+  most a second apart. With a turn timer the notice closes by itself when half of the time to bid is gone. After a
+  lost connection it comes back only while nobody has bid or if it was up, and never for a round it was closed for.
+  A reload forgets that it was closed, so it comes back then if nobody has bid. A watched game has none. With a mouse, pointing at a player, or at their card on the table,
+  shows that card larger over their picture. A finger always sees it larger, and the phone's table holds the cards up
+  already. Under a finger and on the phone's table the notice says only "You see everyone's card but your own.", and
+  its OK is 44 pixels each way. On the phone's table it stands where it covers no plate, card or button.
 
 ## The Romanian
 

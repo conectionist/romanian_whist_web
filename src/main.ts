@@ -5,14 +5,15 @@ import type { ClientMessage, Profile, ServerMessage, TableState } from "./net/pr
 import { StillHere } from "./net/stillHere";
 import { socketUrl } from "./net/socket";
 import { Controller } from "./play/controller";
-import { modelOf } from "./play/model";
+import { modelOf, type TableModel } from "./play/model";
 import { currentPace, storePace, storedPace } from "./play/motion";
 import { Flow, type Memory } from "./play/flow";
-import { announcementFor } from "./play/announce";
+import { announcementFor, promptAnnouncement } from "./play/announce";
+import { ForeheadNotice, type Replay } from "./play/foreheadNotice";
 import { Keyboard } from "./play/keyboard";
 import { atTable, gameOn, type SheetName } from "./play/sheets";
 import { PlaybackQueue } from "./play/queue";
-import { NO_CHANGE, Store } from "./play/store";
+import { NO_CHANGE, Store, type Change } from "./play/store";
 import { Announcer } from "./dom/announcer";
 import { el } from "./dom/el";
 import { preload, retryWhenOnline } from "./dom/pictures";
@@ -57,6 +58,7 @@ import "./table/styles/strip.css";
 import "./table/styles/touch.css";
 import "./table/styles/phone.css";
 import "./table/styles/compact.css";
+import "./table/styles/notice.css";
 import "./sheets/styles/sheet.css";
 import "./lobby/styles/lobby.css";
 import "./sheets/styles/phone.css";
@@ -92,9 +94,23 @@ const store = new Store();
 // Whether the table moves for what is drawn now: the viewer's pace, and not in a background tab.
 const animates = () => currentPace() !== "off" && document.visibilityState !== "hidden";
 
+const foreheadNotice = new ForeheadNotice();
+
+// The table as it is drawn and as the keys read it: an answer that waits to be taken counted, and no question while the
+// Forehead notice is up, so that nothing to answer shows, or can be answered, before the notice is read.
+function shownModel(): TableModel | null {
+  const model = controller.adjust(modelOf(store.state));
+  return model !== null && foreheadNotice.isUp ? { ...model, prompt: null } : model;
+}
+
+function draw(change: Change, animate: boolean): Promise<void> {
+  scene.setForeheadNotice(foreheadNotice.isUp);
+  return scene.relayout(shownModel(), change, animate);
+}
+
 // Draws the table as it stands, for a click. With the table's pace, so the flight your card has just
 // started is not cut short.
-const redraw = (): Promise<void> => scene.relayout(controller.adjust(modelOf(store.state)), NO_CHANGE, animates());
+const redraw = (): Promise<void> => draw(NO_CHANGE, animates());
 
 const connection: Connection = new Connection({
   url: socketUrl(window.location),
@@ -292,13 +308,14 @@ function coverPage(): void {
 }
 
 const keyboard = new Keyboard({
-  model: () => controller.adjust(modelOf(store.state)),
+  model: shownModel,
   live: () => !view.root.inert && !appElement.inert,
   menuLive: () => !appElement.inert,
   sheet: () => shownSheet,
   play: (slot) => controller.onPlay(slot),
   bid: (bet) => controller.onBid(bet),
   continueRound: () => flow.continueRound(),
+  pressNotice: () => pressNotice(),
   shortcut: (which) => menuBar.press(which),
   draw: (selected, focus) => {
     scene.hand.select(selected?.kind === "card" ? selected.value : null, focus && selected?.kind === "card");
@@ -321,6 +338,7 @@ const keyboard = new Keyboard({
     }
   },
 });
+scene.onForeheadOk(() => void pressNotice());
 scene.hand.setHandler((slot, pointer) => keyboard.press(slot, pointer));
 scene.hand.setFocusHandler((slot) => keyboard.focused("card", slot));
 scene.bidStrip.setFocusHandler((bet) => keyboard.focused("bid", bet));
@@ -529,7 +547,11 @@ document.addEventListener("keydown", (event) => {
 // Time passes: the ring round your name panel counts down a prompt's last 15 seconds, and a game that
 // waits for a person or a round hold that has a deadline says how long is left.
 window.setInterval(() => {
-  scene.updateCountdown(performance.now());
+  const now = performance.now();
+  scene.updateCountdown(now);
+  if (foreheadNotice.expire(now)) {
+    noticeDown(null);
+  }
   const state = store.state;
   showWaiting();
   showStillHere();
@@ -545,7 +567,7 @@ const queue = new PlaybackQueue(
   store,
   {
     relayout: async (change, animate) => {
-      await scene.relayout(controller.adjust(modelOf(store.state)), change, animate);
+      await draw(change, animate);
       render();
     },
     finishMotion: () => scene.finishMotion(),
@@ -554,6 +576,8 @@ const queue = new PlaybackQueue(
     pace: currentPace,
     hidden: () => document.visibilityState === "hidden",
     now: () => performance.now(),
+    held: () => foreheadNotice.isUp,
+    arrived: (message, at) => foreheadNotice.arrived(message, at),
     onApply: (message, change) => {
       // Whether a sheet waits for this answer, asked before the flow takes the answer in.
       const answers = flow.asking();
@@ -561,6 +585,7 @@ const queue = new PlaybackQueue(
         syncedHere = true;
       }
       controller.onApply(message, change);
+      foreheadNotice.applied(message, store.state, performance.now());
       flow.onApply(message);
       const said = announcementFor(message, modelOf(store.state));
       if (said !== null) {
@@ -584,6 +609,34 @@ const queue = new PlaybackQueue(
     },
   },
 );
+
+// OK, Enter or Space on the notice: it comes down, and the messages that waited behind it go on. A question that a
+// sync brought, which the notice kept from being asked, is said now; a question that waited in the queue is said when
+// it is reached.
+function noticeDown(replay: Replay | null): void {
+  const asking = store.state.prompt?.body.kind === "bet";
+  void redraw();
+  queue.resume(replay);
+  render();
+  if (asking) {
+    const said = promptAnnouncement(shownModel());
+    if (said !== null) {
+      announcer.say(said);
+    }
+  }
+}
+
+// Whether the notice is up, which takes the press even where it is too soon to count.
+function pressNotice(): boolean {
+  if (!foreheadNotice.isUp) {
+    return false;
+  }
+  const replay = foreheadNotice.press(performance.now());
+  if (replay !== null) {
+    noticeDown(replay);
+  }
+  return true;
+}
 
 // A game asked for in the address is made once, when the server says the member is at no table.
 const solo = soloRequestFrom(window.location.search);

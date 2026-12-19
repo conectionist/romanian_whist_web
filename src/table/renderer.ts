@@ -10,11 +10,12 @@ import { BidStrip } from "./bidStrip";
 import { CornerButtons } from "./buttons";
 import { EdgePanel } from "./edgePanel";
 import { edgeMiddles, seatRects } from "./geometry/edges";
-import { FREE, WIDEST_FAN, layOut, layOutCompact, roundLinesFor, tabReach, wantedFor, type Layout, type Sizes } from "./geometry/layout";
-import { CORNER_AIR as CORNER_PHONE_AIR, EDGE, layoutPhone, type PhoneLayout, type PhoneMeasures } from "./geometry/phone";
+import { FREE, QUESTION_TEXT, TRICK_TEXT, WIDEST_FAN, layOut, layOutCompact, roundLinesFor, tabReach, wantedFor, type Layout, type Sizes } from "./geometry/layout";
+import { CORNER_AIR as CORNER_PHONE_AIR, EDGE, FOREHEAD_NOTICE_WIDTH, PORTRAIT_MIDDLE, layoutPhone, noticeBox, type PhoneLayout, type PhoneMeasures } from "./geometry/phone";
 import { humanSeated } from "./geometry/seats";
 import { desktopArrangement, laidArrangement, phoneArrangement, phoneFan, yourCardTop, type Arrangement, type Spot } from "./geometry/spots";
 import { leadSeat } from "./geometry/trick";
+import { ForeheadNoticeView, NOTICE_BODY_LEAST, NOTICE_TITLE_LEAST } from "./foreheadNotice";
 import { HandView } from "./hand";
 import { LeadMark } from "./leadMark";
 import { ColumnsTab, PhoneChip, PromptLine } from "./phoneChrome";
@@ -24,8 +25,8 @@ import { RackView, shownFor } from "./rack";
 import { TabletHint } from "./rotateHint";
 import { RoundPanel, type RoundForm } from "./roundPanel";
 import { Scoreboard } from "./scoreboard";
-import { SeatPanel, countdownFor, panelScale, type HeldFace } from "./seatPanel";
-import { centre, fitBox, type Size } from "./space";
+import { SeatPanel, countdownFor, foreheadFaceFor, panelScale, type HeldFace } from "./seatPanel";
+import { bidStripWidth, centre, feltRadius, fitBox, hudScale, type Rect, type Size } from "./space";
 import { TableTop } from "./tableTop";
 import { TrickView } from "./trick";
 import { TrickPanel } from "./trickPanel";
@@ -118,6 +119,7 @@ export class TableScene {
   private readonly trickPanel = new TrickPanel();
   private readonly buttons = new CornerButtons();
   private readonly hint = new TabletHint();
+  private readonly notice = new ForeheadNoticeView();
   // The trick panel hides at the left edge and the scores fold at the right. Each choice is kept for the web app's
   // life, across games and layouts; with none, a laid-out table opens each where it has room.
   private readonly trickEdge = new EdgePanel({
@@ -160,6 +162,8 @@ export class TableScene {
   // faces, whichever moment of the game it is.
   private phoneSizes: { generation: number; measures: PhoneMeasures } | null = null;
   private phonePlaced: PhoneLayout | null = null;
+  // Where the Forehead notice stands on the phone's table, for the layout and the size it was found for.
+  private noticeAt: { layout: PhoneLayout; size: Size; box: Rect } | null = null;
   private last: TableModel | null = null;
   private arrangement: Arrangement | null = null;
   // The desktop's layout the table is drawn in: none while it is drawn whole.
@@ -188,8 +192,8 @@ export class TableScene {
     private readonly options: SceneOptions = { pace: () => "off" },
   ) {
     view.space.append(this.top.element, this.tray.element, this.trick.element, this.leadMark.element, this.hand.element);
-    // Tab goes through the hud in this order.
-    view.hud.append(this.buttons.element, this.roundPanel.element, this.trickEdge.element, this.scoreEdge.element, this.hint.element);
+    // Tab goes through the hud in this order. The notice is the last, over the panels it stands among.
+    view.hud.append(this.buttons.element, this.roundPanel.element, this.trickEdge.element, this.scoreEdge.element, this.hint.element, this.notice.element);
     view.top.append(this.bidStrip.element);
     // A resize that keeps the desktop's table places the seats, the strip and the panels again, and is told by the
     // view alone.
@@ -253,7 +257,7 @@ export class TableScene {
       this.tray.leaveSmall();
       this.phonePlaced = null;
       this.columns.element.remove();
-      hud.append(this.buttons.element, this.roundPanel.element, this.trickEdge.element, this.scoreEdge.element, this.hint.element);
+      hud.append(this.buttons.element, this.roundPanel.element, this.trickEdge.element, this.scoreEdge.element, this.hint.element, this.notice.element);
       space.append(this.top.element, this.tray.element, this.trick.element, this.leadMark.element, this.hand.element);
       this.racks.forEach((rack, seat) => space.append(rack.element, this.panels[seat].element, this.bubbles[seat].element));
       top.append(this.bidStrip.element);
@@ -280,6 +284,7 @@ export class TableScene {
       this.bidStrip.element,
       this.prompt.element,
       ...this.control.elements,
+      this.notice.element,
     );
     this.buttons.setIconsOnly(true);
     this.buttons.setMenu(true, this.options.online?.() ?? false);
@@ -347,6 +352,7 @@ export class TableScene {
     if (model !== null) {
       this.chip.update(model, this.scoreEdge.isOpen);
     }
+    this.placeNotice();
   }
 
   // Puts the phone's panels and their tabs where the layout has them, open where they cover nothing until the player chooses.
@@ -564,11 +570,16 @@ export class TableScene {
     await flights;
   }
 
-  // The card a seat holds face up over its portrait, in a Forehead round, as large as a card on the felt: the phone's plates
-  // show it where the desktop's racks do.
+  // The card a seat holds face up over its portrait, in a Forehead round. The phone's plates show it as large as a card on the
+  // felt, where the desktop's racks show it small; the other panels draw it larger when it is pointed at.
   private faceFor(seat: TableModel["seats"][number], spot: Spot): HeldFace | null {
-    const card = shownFor(seat).faces[0];
-    return card === undefined || spot.face === undefined ? null : { card, size: spot.face, down: spot.face.down };
+    const { faces } = shownFor(seat);
+    const card = faces[0];
+    if (card === undefined) {
+      return null;
+    }
+    // A Forehead round deals one card, and the larger one is shown for that only.
+    return spot.face === undefined ? (faces.length === 1 ? foreheadFaceFor(card, spot.look) : null) : { card, size: spot.face, across: PORTRAIT_MIDDLE, down: spot.face.down };
   }
 
   // The table in the form the window gives it: where each seat stands, on the phone's table, laid out or whole.
@@ -618,6 +629,7 @@ export class TableScene {
         const spot = arrangement.spots[seat];
         if (spot !== null) {
           this.panels[seat].place(spot.panel, spot.look, seat === model.humanSeat);
+          this.panels[seat].hold(model.seats[seat], this.faceFor(model.seats[seat], spot));
           this.followPanel(seat, spot);
         }
       });
@@ -787,6 +799,7 @@ export class TableScene {
       this.fitStrip(model);
       this.placeEdges(model);
       this.placeHint(model);
+      this.placeNotice();
       return;
     }
     this.hint.hide();
@@ -809,6 +822,7 @@ export class TableScene {
       scale: laid.scales.strip / laid.board,
       question: laid.question,
     });
+    this.placeNotice();
   }
 
   // What only the compact form has: the menu button, the round panel in its form, how far a finger's touch on each tab
@@ -874,6 +888,69 @@ export class TableScene {
     this.view.hud.style.setProperty("--edge-right", `${middles.right}px`);
   }
 
+  // The Forehead notice is up or down, as the game says: nobody bids until it is read.
+  setForeheadNotice(up: boolean): void {
+    if (up === this.notice.isUp) {
+      return;
+    }
+    this.notice.setUp(up);
+    this.placeNotice();
+  }
+
+  // Told when the notice's OK is pressed.
+  onForeheadOk(handler: () => void): void {
+    this.notice.onOk(handler);
+  }
+
+  // Stands the notice where the table has room for it: over the middle of the felt, as wide as the bid strip and narrower
+  // where its corners would leave the felt, or on the phone's table where the layout finds it room. The words are the
+  // shorter where nothing can be hovered over, on a touch screen and on the phone's table.
+  private placeNotice(): void {
+    if (!this.notice.isUp) {
+      return;
+    }
+    if (this.layout.kind === "phone") {
+      if (this.phonePlaced !== null) {
+        this.placePhoneNotice(this.phonePlaced);
+      }
+      return;
+    }
+    this.notice.setShort(touched());
+    const placement = this.view.placement;
+    const laid = this.laid;
+    if (laid !== null) {
+      this.notice.fit({
+        centre: laid.centre,
+        title: Math.max(NOTICE_TITLE_LEAST, QUESTION_TEXT * laid.scales.strip),
+        body: Math.max(NOTICE_BODY_LEAST, TRICK_TEXT * laid.scales.trick),
+        widest: laid.strip.w,
+        reach: feltRadius * laid.board,
+      });
+    } else if (placement !== null) {
+      const { fit } = placement;
+      // The whole table's text is the stylesheet's: the strip is enlarged under a finger, and the panels' text is never under
+      // half its size there.
+      const strip = fit.scale * this.bidStrip.enlargement();
+      const hud = touched() ? Math.max(hudScale * fit.scale, 0.55) : hudScale * fit.scale;
+      this.notice.fit({
+        centre: { x: fit.x + (centre.x - fitBox.x) * fit.scale, y: fit.y + (centre.y - fitBox.y) * fit.scale },
+        title: Math.max(NOTICE_TITLE_LEAST, QUESTION_TEXT * strip),
+        body: Math.max(NOTICE_BODY_LEAST, TRICK_TEXT * hud),
+        widest: bidStripWidth * strip,
+        reach: feltRadius * fit.scale,
+      });
+    }
+  }
+
+  private placePhoneNotice(layout: PhoneLayout): void {
+    this.notice.setShort(true);
+    const size = this.notice.measure(FOREHEAD_NOTICE_WIDTH);
+    const kept = this.noticeAt;
+    const box = kept !== null && kept.layout === layout && kept.size.w === size.w && kept.size.h === size.h ? kept.box : noticeBox(layout, size);
+    this.noticeAt = { layout, size, box };
+    this.notice.stand({ x: box.x + box.w / 2, y: box.y + box.h / 2 });
+  }
+
   // Says whether the window is one the hint to turn the tablet sideways is for.
   setTurnHint(wanted: boolean): void {
     this.turnHint = wanted;
@@ -900,6 +977,7 @@ export class TableScene {
   // it where the control takes room from the hand.
   refreshControl(): void {
     this.placeHint();
+    this.placeNotice();
     if (this.control.refresh() && this.last !== null) {
       this.phoneSizes = null;
       void this.relayout(this.last, NO_CHANGE, false);
@@ -949,6 +1027,7 @@ export class TableScene {
   // The table's own measurements again, once its faces have loaded.
   refit(): void {
     const layout = this.layout;
+    this.notice.forget();
     this.roundPanel.measure();
     this.scoreboard.measure();
     // Also while another table is drawn: the window may become a phone's later.

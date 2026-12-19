@@ -2,6 +2,21 @@ import { expect, type Locator, type Page } from "@playwright/test";
 
 const ASK = ".bidstrip:not([hidden]) .opt:not(:disabled), .hand .hcard.playable";
 
+// The notice that opens a Forehead round: nothing is asked until its OK is pressed.
+export const NOTICE = ".forehead-notice:not([hidden])";
+
+// Reads the notice that is up: presses its OK, by a click or by a tap, until it is down. A press in its first 0.4 seconds
+// does nothing, so one that comes too soon is pressed again.
+export async function readNotice(page: Page, how: "click" | "tap" = "click"): Promise<void> {
+  const notice = page.locator(NOTICE);
+  await expect(async () => {
+    if ((await notice.count()) > 0) {
+      await notice.locator(".notice-ok")[how]({ timeout: 1000 });
+    }
+    await expect(notice).toHaveCount(0, { timeout: 700 });
+  }).toPass({ timeout: 15_000 });
+}
+
 // Opens New Game's folded sections that are not open yet: Technical options stands inside More options.
 export async function unfold(game: Locator, ...names: ("more" | "technical")[]): Promise<void> {
   for (const name of names) {
@@ -50,7 +65,7 @@ export async function keepSetup(page: Page, change: object): Promise<void> {
 // The desktop's screenshot tool's rule for the person: the lowest bid the strip offers, and the first
 // legal card in the order the hand is shown. A decision is a bid or a card.
 export async function decide(page: Page): Promise<void> {
-  await page.locator(ASK).first().waitFor();
+  await waitForTurn(page);
   if ((await page.locator(".bidstrip:not([hidden])").count()) > 0) {
     await page.locator(".bidstrip:not([hidden]) .opt:not(:disabled)").first().click();
     return;
@@ -63,8 +78,15 @@ export async function decide(page: Page): Promise<void> {
   await page.locator(`.hand .hcard.playable[data-slot="${slot}"]`).click();
 }
 
+// Waits until the table asks for a bid or a card, reading the Forehead notice of a round that opens with one.
 export async function waitForTurn(page: Page): Promise<void> {
-  await page.locator(ASK).first().waitFor();
+  for (;;) {
+    await page.locator(`${ASK}, ${NOTICE}`).first().waitFor();
+    if ((await page.locator(NOTICE).count()) === 0) {
+      return;
+    }
+    await readNotice(page);
+  }
 }
 
 // The question the table is on: its round, and the bidding or the trick. The person answers each once.

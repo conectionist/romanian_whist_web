@@ -1164,6 +1164,11 @@
       "translation": "Fără atu"
     },
     {
+      "context": "ForeheadNotice",
+      "source": "You see everyone's card but your own.",
+      "translation": "Vezi cartea fiecăruia, în afară de a ta."
+    },
+    {
       "context": "WindowMenus",
       "source": "Exit",
       "translation": "Ieșire"

@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { createTable } from "./online";
-import { keepSetup, questionOf, swipe, tapCard, tapNothing, taken, unfold } from "./support";
+import { NOTICE, keepSetup, questionOf, readNotice, swipe, tapCard, tapNothing, taken, unfold } from "./support";
 
 // A phone held sideways: a touch screen of 844 by 390, which Chromium emulates with touch events and
 // the coarse pointer the stylesheet asks about. Every answer here is a tap. A window smaller than 1100 by
@@ -111,7 +111,10 @@ for (const [width, height, layout] of [
           await next.tap();
           continue;
         }
-        if ((await bids(page).count()) > 0) {
+        if ((await page.locator(NOTICE).count()) > 0) {
+          // A Forehead round opens with a notice, read before anything is asked.
+          await readNotice(page, "tap");
+        } else if ((await bids(page).count()) > 0) {
           // A bid takes one tap: there is no card to pick first.
           await bids(page).first().tap();
           answered += 1;

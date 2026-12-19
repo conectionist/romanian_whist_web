@@ -1190,6 +1190,66 @@ export function layoutPhone(window: Size, seatCount: number, watched: boolean, m
   };
 }
 
+// How wide the Forehead notice is on the phone's table, in the window's own units, and how far it keeps from what it must not
+// cover.
+export const FOREHEAD_NOTICE_WIDTH = 200;
+const NOTICE_AIR = 3;
+const NOTICE_STEP = 2;
+
+// What the Forehead notice must not cover on the phone's table: every plate, the card held over each of the others' (their
+// racks are not drawn while they are held up), the buttons and what stands with them at the top, the two panels with their
+// tabs, and your own card. The bid row and its prompt are not shown while the notice is up.
+function noticeObstacles(layout: PhoneLayout): Box[] {
+  const watched = layout.hand === null;
+  const faces = layout.faces.filter((face, step) => face.w > 0 && (watched || step > 0));
+  const plates = layout.plates.filter((plate) => plate.w > 0);
+  const own = layout.hand === null ? [] : [cardBox(layout.hand)];
+  const { trick, scores } = layout.panels;
+  const panels = [trick.tab, scores.tab, ...(trick.fits ? [trick.box] : []), ...(scores.fits ? [scores.box] : []), ...(scores.fits && scores.columns !== null ? [scores.columns] : [])];
+  return [...plates, ...faces, ...layout.buttons, layout.chip, ...(layout.control === null ? [] : [layout.control]), ...panels, ...own];
+}
+
+// The box of the one card of your hand in a Forehead round.
+function cardBox(fan: HandFan): Box {
+  const place = handPlacement(fan, 1, 0);
+  return { x: place.x - fan.cw / 2, y: place.y - fan.ch / 2, w: fan.cw, h: fan.ch };
+}
+
+// Where the Forehead notice of this size stands on the phone's table: the place nearest the middle of the felt where it
+// covers no card, plate or button and stays inside the window. Where there is none it stands where it covers the least,
+// which no window of the table's size and no number of players needs.
+export function noticeBox(layout: PhoneLayout, size: Size): Box {
+  const obstacles = noticeObstacles(layout);
+  const { cx, cy } = layout.table;
+  const free = (box: Box): boolean => obstacles.every((other) => !overlaps(box, other, NOTICE_AIR));
+  const covered = (box: Box): number =>
+    obstacles.reduce((sum, other) => sum + Math.max(0, Math.min(box.x + box.w, other.x + other.w) - Math.max(box.x, other.x)) * Math.max(0, Math.min(box.y + box.h, other.y + other.h) - Math.max(box.y, other.y)), 0);
+  const [right, bottom] = [layout.w - EDGE - size.w, layout.h - EDGE - size.h];
+  let clear: Box | null = null;
+  let nearest = Infinity;
+  let least: Box | null = null;
+  let leastCovered = Infinity;
+  for (let y = EDGE; y <= bottom; y += NOTICE_STEP) {
+    for (let x = EDGE; x <= right; x += NOTICE_STEP) {
+      const far = Math.hypot(x + size.w / 2 - cx, y + size.h / 2 - cy);
+      const box = { x, y, w: size.w, h: size.h };
+      if (far < nearest && free(box)) {
+        clear = box;
+        nearest = far;
+      }
+      // Where nothing is clear, the place that covers least; counted only once nothing clear has been found.
+      if (clear === null) {
+        const under = covered(box);
+        if (under < leastCovered) {
+          least = box;
+          leastCovered = under;
+        }
+      }
+    }
+  }
+  return clear ?? least ?? { x: Math.max(0, (layout.w - size.w) / 2), y: Math.max(0, (layout.h - size.h) / 2), w: size.w, h: size.h };
+}
+
 // A table unit's place in the window's own units: the table is drawn `2 * R / BOX` times its size with its centre at the
 // circle's.
 export function tableScale(layout: Pick<PhoneLayout, "table">): number {

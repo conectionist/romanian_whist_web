@@ -40,6 +40,11 @@
   height: 100%;
 }
 
+/* Only a card that can be seen takes the pointer: pointing at it shows it larger over its player's picture. */
+.rack-card.face {
+  pointer-events: auto;
+}
+
 /* A face reads from its top at the raised end, so it is turned half round. */
 .rack-card.face img {
   transform: rotate(180deg);

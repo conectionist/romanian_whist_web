@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { createTable, sheet } from "./online";
-import { questionOf, tapCard, taken, unfold } from "./support";
+import { NOTICE, questionOf, readNotice, tapCard, taken, unfold } from "./support";
 
 // The sheets and pages of the phone's table, played by touch at the window of a phone held sideways: where each opens,
 // that it closes to the one it was opened from, and the games that go through them.
@@ -28,6 +28,11 @@ async function opens(page: Page, name: string, placement: string): Promise<void>
 
 // Answers what the table asks, by touch: a bid is one tap and a card is two, the first picking it.
 async function answerByTouch(page: Page): Promise<boolean> {
+  // A Forehead round opens with a notice, which is read first and is not an answer.
+  if ((await page.locator(NOTICE).count()) > 0) {
+    await readNotice(page, "tap");
+    return false;
+  }
   if ((await bids(page).count()) > 0) {
     await bids(page).first().tap();
     return true;

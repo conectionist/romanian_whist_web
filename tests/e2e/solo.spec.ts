@@ -141,7 +141,7 @@ test.describe("with the cards flying", () => {
 
     const asked = page.locator(".bidstrip:not([hidden]) .opt:not(:disabled), .hand .hcard.playable");
     for (;;) {
-      await asked.first().waitFor();
+      await waitForTurn(page);
       if ((await page.locator(".bidstrip:not([hidden])").count()) === 0) {
         break;
       }

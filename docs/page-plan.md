@@ -204,6 +204,14 @@ assets/    the generated asset manifest (§9)
   which should not happen, because the page offers only legal moves.
 - **The countdown.** A prompt's deadline shows as a ring on your name panel for its last 15 s,
   counted from when the page received the prompt.
+- **The Forehead notice holds the queue.** While the notice that opens a Forehead round is up, the queue
+  is held: the bids before yours and the prompt that follows them wait, and what cannot wait (a sync, your
+  own bid, a table that closes, anything that is not a bid) ends the hold and plays at once. When OK, Enter
+  or Space closes the notice, the waiting messages are let go in order, each as long after the one before as
+  it arrived after it and never more than a second, squeezed so that the last is drawn before half of the
+  time to bid is gone. Closed by the timer, or in a background tab, they are let go at once,
+  and so are the ones still waiting when a message that cannot wait arrives. `src/play/foreheadNotice.ts`
+  is the state machine, with no DOM and no timer of its own.
 
 ---
 
@@ -328,6 +336,12 @@ Paths are in the desktop repository.
   phones held sideways work. In the first version, a phone held upright gets a "turn your phone"
   hint. A phone gets a layout of its own in [phase 8b](#phase-8b-the-phone-layout--l--complete): scaled as
   the desktop's is, the table is too small to read on one.
+- **The Forehead notice and the card pointed at:** a Forehead round opens with a notice (title, sentence, OK),
+  as wide as the bid strip and narrower until its corners are on the felt. Under a finger, and on the phone's
+  table, it has only the first sentence and its OK is 44 px each way; on the phone's table
+  `noticeBox` in `src/table/geometry/phone.ts` finds the place nearest the middle that covers no plate, card or
+  button, and `layoutPhone` does not change. A card held up is drawn larger over its player's picture, 1.08 times
+  its height, while the player or their card in the rack is hovered over, and always under a finger.
 
 ---
 

@@ -37,6 +37,7 @@ import "../table/styles/strip.css";
 import "../table/styles/touch.css";
 import "../table/styles/phone.css";
 import "../table/styles/compact.css";
+import "../table/styles/notice.css";
 import "../sheets/styles/sheet.css";
 import "../lobby/styles/lobby.css";
 import "../sheets/styles/phone.css";
@@ -144,9 +145,18 @@ async function main(): Promise<void> {
   // What is open over the table, drawn again where the layout changes.
   const drawSheet = () => sheets.render(sheetFor(store.state, ui), store.state, { continued: false, joinCode: null, address: "", waiting: "", asking: false, withoutBar: barlessNow, versions: VERSIONS });
 
-  const draw = (change: Parameters<typeof scene.relayout>[1]) => {
+  // The Forehead notice, which a capture asks for with ?notice=1 and a test raises or takes down. While it is up the table is
+  // drawn with no question, as the web app draws it.
+  let noticeUp = params.get("notice") === "1";
+  const shownModel = (): TableModel | null => {
     const model = modelOf(store.state);
-    return scene.relayout(model !== null && order !== undefined ? inGivenOrder(model, order) : model, change, false);
+    const ordered = model !== null && order !== undefined ? inGivenOrder(model, order) : model;
+    return ordered !== null && noticeUp ? { ...ordered, prompt: null } : ordered;
+  };
+  const draw = (change: Parameters<typeof scene.relayout>[1]) => {
+    const model = shownModel();
+    scene.setForeheadNotice(noticeUp && model !== null);
+    return scene.relayout(model, change, false);
   };
 
   // The table the window gets, as the live web app chooses it: in a window smaller than the desktop's, the phone's table,
@@ -222,7 +232,13 @@ async function main(): Promise<void> {
     apply: async (text: string, animate: boolean) => {
       const message: ServerMessage = decode(text);
       const change = store.apply(message, 0);
-      await scene.relayout(modelOf(store.state), change, animate);
+      scene.setForeheadNotice(noticeUp);
+      await scene.relayout(shownModel(), change, animate);
+    },
+    // The Forehead notice up or down over the table, drawn again.
+    notice: async (up: boolean) => {
+      noticeUp = up;
+      await draw(NO_CHANGE);
     },
     // The ring round your plate for a prompt's last seconds, at this moment of the page's clock.
     tick: (now: number) => scene.updateCountdown(now),

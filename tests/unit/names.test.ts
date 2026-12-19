@@ -210,13 +210,16 @@ describe("what the live region says of a game", () => {
   it("says a round begun: which, how many cards, a Forehead or Hidden one by name, and what is trump", () => {
     const round = (change: object) => ({ ...snapshot, round: { ...snapshot.round, ...change } });
     expect(announcementFor(game({ kind: "roundStarted" }, round({ index: 7, count: 26, tricks: 5, type: "normal", trump: "9S" })))).toBe("Round 8 of 26. 5 cards. Trump: 9 of spades.");
-    expect(announcementFor(game({ kind: "roundStarted" }, round({ index: 0, count: 26, tricks: 1, type: "forehead", trump: "QH" })))).toBe("Round 1 of 26. 1 card. Forehead. Trump: Queen of hearts.");
+    expect(announcementFor(game({ kind: "roundStarted" }, round({ index: 0, count: 26, tricks: 1, type: "forehead", trump: "QH" })))).toBe("Round 1 of 26. 1 card. Forehead. Trump: Queen of hearts. You see everyone's card but your own.");
+    // A watcher sees the same cards, and is not told that they cannot see their own.
+    expect(announcementFor(game({ kind: "roundStarted" }, { ...round({ index: 0, count: 26, tricks: 1, type: "forehead", trump: "QH" }), you: null }))).toBe("Round 1 of 26. 1 card. Forehead. Trump: Queen of hearts.");
     expect(announcementFor(game({ kind: "roundStarted" }, round({ index: 9, count: 26, tricks: 8, type: "normal", trump: null })))).toBe("Round 10 of 26. 8 cards. No trump.");
     expect(announcementFor(game({ kind: "roundStarted" }, round({ index: 25, count: 26, tricks: 1, type: "hidden", trump: "TD" })))).toBe("Round 26 of 26. 1 card. Hidden. Trump: 10 of diamonds.");
     setLanguage("ro");
     expect(announcementFor(game({ kind: "roundStarted" }, round({ index: 7, count: 26, tricks: 5, type: "normal", trump: "9H" })))).toBe("Runda 8 din 26. 5 cărți. Atu: Nouă de inimă roșie.");
     expect(announcementFor(game({ kind: "roundStarted" }, round({ index: 7, count: 26, tricks: 5, type: "normal", trump: "TS" })))).toBe("Runda 8 din 26. 5 cărți. Atu: Zece de inimă neagră.");
     expect(announcementFor(game({ kind: "roundStarted" }, round({ index: 9, count: 26, tricks: 8, type: "normal", trump: null })))).toBe("Runda 10 din 26. 8 cărți. Fără atu.");
+    expect(announcementFor(game({ kind: "roundStarted" }, round({ index: 0, count: 26, tricks: 1, type: "forehead", trump: "QH" })))).toBe("Runda 1 din 26. 1 carte. Fruntea. Atu: Damă de inimă roșie. Vezi cartea fiecăruia, în afară de a ta.");
   });
 
   it("says what you are asked when the question comes, in the trick panel's sentence", () => {

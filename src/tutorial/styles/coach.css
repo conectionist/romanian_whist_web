@@ -1,0 +1,220 @@
+/* The lesson's layer over the table: the dim with holes, the shield, the rings, and the bubble. It takes no press but
+   the bubble's own; the lesson's code keeps the rest of the window from answering. */
+
+.coach-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 150;
+  pointer-events: none;
+}
+
+.coach-layer[hidden] {
+  display: none;
+}
+
+.coach-dim {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.coach-dim-fill {
+  fill: var(--scrim);
+}
+
+.coach-shield {
+  fill: transparent;
+  pointer-events: all;
+}
+
+.coach-ring {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px solid var(--gold-bright);
+  border-radius: 10px;
+  box-shadow: 0 0 6px 2px rgba(242, 211, 140, 0.24);
+  pointer-events: none;
+}
+
+.coach-bubble {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  padding: calc(var(--coach-pad, 24px) * 0.83) var(--coach-pad, 24px) calc(var(--coach-pad, 24px) * 0.75);
+  border: 1px solid var(--panel-border);
+  border-radius: 9px;
+  background: linear-gradient(180deg, var(--panel-top), var(--panel-bottom));
+  box-shadow:
+    inset 0 0 0 3px var(--panel-inner-shadow),
+    inset 0 0 0 4px var(--panel-inner-line),
+    0 12px 26px var(--panel-shadow);
+  color: var(--cream);
+  font-family: var(--f-body);
+  pointer-events: auto;
+  outline: none;
+}
+
+.coach-title {
+  margin: 0 0 calc(var(--coach-body, 19px) * 0.4);
+  font-family: var(--f-head);
+  font-size: var(--coach-title, 26px);
+  font-weight: 400;
+  line-height: var(--lh-head);
+  color: var(--gold-bright);
+}
+
+.coach-text {
+  font-size: var(--coach-body, 19px);
+  line-height: var(--lh-body);
+  min-height: 0;
+}
+
+.coach-bubble[data-scrolls="true"] .coach-text {
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--panel-border) transparent;
+}
+
+/* A line of its own inside a paragraph is a heading over it. */
+.coach-text p {
+  margin: 0;
+  white-space: pre-line;
+}
+
+.coach-text p + p {
+  margin-top: calc(var(--coach-body, 19px) * 0.6);
+}
+
+.coach-foot {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: none;
+  box-sizing: border-box;
+  min-height: var(--coach-foot, 38px);
+  margin-top: calc(var(--coach-body, 19px) * 0.8);
+  padding-top: calc(var(--coach-body, 19px) * 0.5);
+  border-top: 1px solid rgba(201, 164, 92, 0.27);
+  font-size: var(--coach-small, 15px);
+}
+
+.coach-leave {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--muted);
+  text-decoration: underline;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.coach-leave:hover,
+.coach-leave:focus-visible {
+  color: var(--gold-bright);
+  outline: none;
+}
+
+.coach-count {
+  position: absolute;
+  top: 50%;
+  margin-top: calc(var(--coach-body, 19px) * 0.35 - 0.6em);
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.coach-next {
+  box-sizing: border-box;
+  height: var(--coach-foot, 38px);
+  padding: 0 var(--coach-next-pad, 22px);
+  border: 1px solid var(--button-border);
+  border-radius: 8px;
+  background: linear-gradient(180deg, var(--button-top), var(--button-bottom));
+  font-family: var(--f-head);
+  font-size: var(--coach-body, 19px);
+  line-height: 1;
+  color: var(--cream);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.coach-next[hidden] {
+  display: none;
+}
+
+.coach-next:hover,
+.coach-next:focus-visible {
+  border-color: var(--gold-bright);
+  color: var(--gold-bright);
+  outline: none;
+}
+
+/* The pointer: a gold-edged triangle on the bubble's edge, drawn pointing down and turned about the middle of its base. */
+.coach-pointer {
+  position: absolute;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.coach-pointer svg {
+  position: absolute;
+  left: -14px;
+  top: -1px;
+  width: 28px;
+  height: 16px;
+  transform-origin: 14px 1px;
+  fill: var(--panel-top);
+  stroke: var(--gold);
+  stroke-width: 1.5;
+}
+
+.coach-bubble[data-side="none"] .coach-pointer {
+  display: none;
+}
+
+.coach-bubble[data-side="bottom"] .coach-pointer {
+  top: calc(100% - 0.5px);
+}
+
+.coach-bubble[data-side="bottom"] .coach-pointer svg {
+  fill: var(--panel-bottom);
+}
+
+.coach-bubble[data-side="top"] .coach-pointer {
+  top: 0.5px;
+}
+
+.coach-bubble[data-side="top"] .coach-pointer svg {
+  transform: rotate(180deg);
+}
+
+.coach-bubble[data-side="left"] .coach-pointer {
+  left: 0.5px;
+}
+
+.coach-bubble[data-side="left"] .coach-pointer svg {
+  transform: rotate(90deg);
+}
+
+.coach-bubble[data-side="right"] .coach-pointer {
+  left: calc(100% - 0.5px);
+}
+
+.coach-bubble[data-side="right"] .coach-pointer svg {
+  transform: rotate(-90deg);
+}
+
+/* A lesson shows no notice, and leaves no room for one, which would move an open sheet away from its light. Both are there
+   again when it ends. */
+.window[data-lesson] {
+  --banner-room: initial !important;
+}
+
+.window[data-lesson] .notices {
+  visibility: hidden;
+}

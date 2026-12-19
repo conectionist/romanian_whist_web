@@ -198,13 +198,18 @@ export class SheetTable {
         text: column.heading,
       }),
     );
-    for (const row of fields.rows) {
+    fields.rows.forEach((row, at) => {
       if (isNote(row)) {
-        nodes.push(el("div", { class: "td span", text: row.note }));
+        nodes.push(el("div", { class: "td span", text: row.note, data: { row: String(at) } }));
       } else {
-        row.forEach((cell, column) => nodes.push(cellFor(cell, fields.columns[column], column === 0, slots[column] ?? "")));
+        // The row each cell is in, which names it where the table is a flat grid.
+        row.forEach((cell, column) => {
+          const node = cellFor(cell, fields.columns[column], column === 0, slots[column] ?? "");
+          node.dataset.row = String(at);
+          nodes.push(node);
+        });
       }
-    }
+    });
     this.element.replaceChildren(...nodes);
     this.settle();
   }

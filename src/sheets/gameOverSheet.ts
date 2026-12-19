@@ -9,12 +9,17 @@ import { SheetButton, SheetTable, actions, joinNames, sheetNumber, type TableFie
 
 // Who won, in a sentence, from the winners and not the standings: the first row of a drawn game names
 // only one of them. A score below zero has its own sentence, which needs no plural form.
-export function winnerAnnouncement(winners: readonly Standing[]): string {
+export function winnerAnnouncement(winners: readonly Standing[], you: number | null = null): string {
   if (winners.length === 0) {
     return "";
   }
   // Every winner is on the same score by construction.
   const points = winners[0].score;
+  if (winners.length === 1 && winners[0].seat === you) {
+    return points < 0
+      ? t("gameover", "You win with a score of %1.", [points])
+      : t("gameover", "You win with %n points.", [], { n: points, one: "You win with %n point." });
+  }
   if (winners.length === 1) {
     const name = winners[0].name;
     return points < 0
@@ -80,10 +85,11 @@ export function standingsFor(result: Result): TableFields {
   };
 }
 
-export function fieldsFor(result: Result): GameOverFields {
+// `you` is the seat that is told "You win", which only the tutorial's final results say.
+export function fieldsFor(result: Result, you: number | null = null): GameOverFields {
   return {
     title: t("GameOverPanel", "Final results"),
-    announcement: winnerAnnouncement(result.winners),
+    announcement: winnerAnnouncement(result.winners, you),
     table: standingsFor(result),
     failed: false,
   };
@@ -137,9 +143,10 @@ export class GameOverSheet implements Sheet {
 
   // At an online table the ways on are the table's: back to it, where the next game is started, or
   // out of it.
-  update(fields: GameOverFields, options: { online: boolean } = { online: false }): void {
+  // In the tutorial the green button starts a game of your own, which Play again would not.
+  update(fields: GameOverFields, options: { online: boolean; lesson?: boolean } = { online: false }): void {
     this.mainMenu.setLabel(options.online ? t("online", "Leave table") : t("GameOverPanel", "Main menu"));
-    this.playAgain.setLabel(options.online ? t("online", "Back to the table") : t("GameOverPanel", "Play again"));
+    this.playAgain.setLabel(options.online ? t("online", "Back to the table") : options.lesson === true ? t("GameOverPanel", "New Game") : t("GameOverPanel", "Play again"));
     setText(this.title, fields.title);
     setText(this.announcement, fields.announcement);
     this.table.element.hidden = fields.table === null;

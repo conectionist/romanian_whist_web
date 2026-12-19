@@ -12,11 +12,12 @@ import { EdgePanel } from "./edgePanel";
 import { edgeMiddles, seatRects } from "./geometry/edges";
 import { FREE, QUESTION_TEXT, TRICK_TEXT, WIDEST_FAN, layOut, layOutCompact, roundLinesFor, tabReach, wantedFor, type Layout, type Sizes } from "./geometry/layout";
 import { CORNER_AIR as CORNER_PHONE_AIR, EDGE, FOREHEAD_NOTICE_WIDTH, PORTRAIT_MIDDLE, layoutPhone, noticeBox, type PhoneLayout, type PhoneMeasures } from "./geometry/phone";
-import { humanSeated } from "./geometry/seats";
+import { humanSeated, isTop, stepsFromBottom } from "./geometry/seats";
 import { desktopArrangement, laidArrangement, phoneArrangement, phoneFan, yourCardTop, type Arrangement, type Spot } from "./geometry/spots";
 import { leadSeat } from "./geometry/trick";
 import { ForeheadNoticeView, NOTICE_BODY_LEAST, NOTICE_TITLE_LEAST } from "./foreheadNotice";
 import { HandView } from "./hand";
+import { OpenCardsView, placeRow, toTable } from "./openCards";
 import { LeadMark } from "./leadMark";
 import { ColumnsTab, PhoneChip, PromptLine } from "./phoneChrome";
 import { PhoneControl } from "./phoneControl";
@@ -111,6 +112,7 @@ export class TableScene {
   private readonly tray = new TrumpTray();
   private readonly panels: SeatPanel[] = [];
   private readonly racks: RackView[] = [];
+  private readonly opens: OpenCardsView[] = [];
   private readonly bubbles: BidBubble[] = [];
   private readonly trick = new TrickView();
   private readonly leadMark = new LeadMark();
@@ -383,6 +385,13 @@ export class TableScene {
     this.chip.element.setAttribute("aria-expanded", String(this.scoreEdge.isOpen));
   }
 
+  // Both edge panels are held open, or let go to the player's own choice, and the table is fitted again.
+  holdPanelsOpen(held: boolean): void {
+    this.trickEdge.hold(held);
+    this.scoreEdge.hold(held);
+    this.chosen();
+  }
+
   // The player chose a panel open or shut with its tab or the chip: the desktop's table is fitted again, and the phone's
   // panels are placed.
   private chosen(): void {
@@ -431,11 +440,15 @@ export class TableScene {
       const bubble = new BidBubble();
       into.append(bubble.element);
       this.bubbles.push(bubble);
+      const open = new OpenCardsView();
+      this.view.space.append(open.element);
+      this.opens.push(open);
     }
     for (let seat = count; seat < this.panels.length; seat++) {
       this.panels[seat].hide();
       this.racks[seat].hide();
       this.bubbles[seat].dismiss();
+      this.opens[seat].hide();
     }
   }
 
@@ -526,6 +539,7 @@ export class TableScene {
       if (spot === null) {
         this.panels[index].hide();
         this.racks[index].hide();
+        this.opens[index].hide();
         return;
       }
       this.panels[index].update(seat, spot.panel, {
@@ -537,6 +551,7 @@ export class TableScene {
         face: this.faceFor(model, index, spot),
       });
       this.followPanel(index, spot);
+      this.opens[index].update(model.open?.[index] ?? [], seat.name, index);
 
       // Every rack but yours: your hand is the fan at the bottom. A watcher's seat 0 has one on the
       // rim, in line with its panel. A card the phone's plate holds up is not in the rack too.
@@ -790,9 +805,11 @@ export class TableScene {
   // bid strip and which edge panels are open. Whole, they are the stylesheet's.
   private placeTable(model: TableModel | null): void {
     if (this.layout.kind !== "desktop") {
+      this.opens.forEach((open) => open.hide());
       return;
     }
     const laid = this.laid;
+    this.placeOpen(laid, model);
     const hud = this.view.hud.style;
     if (laid === null) {
       this.leaveLaid();
@@ -825,6 +842,25 @@ export class TableScene {
       question: laid.question,
     });
     this.placeNotice();
+  }
+
+  // The open cards of each seat, beside its panel where the table is laid out; the other forms draw none.
+  private placeOpen(laid: Layout | null, model: TableModel | null): void {
+    const seatCount = model === null ? 0 : model.seats.length;
+    this.opens.forEach((open, seat) => {
+      const cards = model === null ? [] : (model.open?.[seat] ?? []);
+      if (model === null || laid === null || laid.compact || this.laidView === null || cards.length === 0 || seat >= seatCount) {
+        open.hide();
+        return;
+      }
+      const position = stepsFromBottom(seatCount, model.humanSeat, seat);
+      const row = placeRow(laid, position, position === 0 || isTop(seatCount, position), this.laidView.w);
+      if (row === null) {
+        open.hide();
+        return;
+      }
+      open.stand(toTable(laid, row), row.scale / laid.board, row.room);
+    });
   }
 
   // What only the compact form has: the menu button, the round panel in its form, how far a finger's touch on each tab
@@ -1024,6 +1060,11 @@ export class TableScene {
   // Everything in the air lands where it was going.
   finishMotion(): void {
     this.trick.finishAll();
+  }
+
+  // Ends when nothing is in the air, the card you played included, which no drawing waits for.
+  async landed(): Promise<void> {
+    await this.trick.landed();
   }
 
   // The table's own measurements again, once its faces have loaded.

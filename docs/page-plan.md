@@ -1639,9 +1639,11 @@ thing that ends it.
   22 names the phone's two arrows, and steps 43 and 44 name the buttons at the top left where there is no menu bar
   (`How` in `steps.ts`). Steps 22 and 41 hold every column of the phone's scores shown while they are on show, and
   let them go after. The hint to turn the tablet or the phone sideways, the phone's Full screen or Bigger table control
-  with its panel, and the menu bar's Full screen button stay lit and usable at every step, and the bubble stands off them.
-  When the table changes under a step, by a window turned or resized, Full screen or a panel put up, the coach lights and
-  places the step again.
+  with its panel, and the menu bar's Full screen button stay lit and usable at every step, and the bubble stands off them;
+  the turn hint does too where the browser has no full screen to offer, and so no button. Enter and Space on them press
+  them, on a step that ends with Next as on any other (`onKept` in `guard.ts`). When the table changes under a step, by a
+  window turned or resized, Full screen or a panel put up, the coach lights and places the step again; a value written
+  again as it was, as the game's clock does to the name panels, is no change.
 - **The bubble folds away.** A bubble that covers more than a twentieth of the area of any one place its step lights
   (`coversLit` in `placement.ts`, on the holes the dim draws) has a button in its corner, and its title keeps clear of
   it. The button folds the bubble to a tab that shows the step's count, which `placeFixed` places off what is lit and

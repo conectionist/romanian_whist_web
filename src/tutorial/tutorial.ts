@@ -221,10 +221,17 @@ export class Tutorial {
   }
 
   // The table changes without a message of the lesson: a window turned or resized, Full screen entered, a hint or the Bigger
-  // table panel put up or away. What the layer draws itself does not count, or it would never rest.
+  // table panel put up or away. What the layer draws itself does not count, or it would never rest, and neither does a value
+  // written again as it was, as the game's clock does to the name panels four times a second.
   private watch(): void {
+    const changed = (record: MutationRecord): boolean => {
+      if (record.type === "attributes") {
+        return record.oldValue !== (record.target as Element).getAttribute(record.attributeName ?? "");
+      }
+      return record.type === "childList" || record.oldValue !== record.target.textContent;
+    };
     this.watcher = new MutationObserver((records) => {
-      if (this.redrawing || records.every((record) => this.layer.element.contains(record.target))) {
+      if (this.redrawing || records.every((record) => this.layer.element.contains(record.target) || !changed(record))) {
         return;
       }
       this.redrawing = true;
@@ -233,7 +240,7 @@ export class Tutorial {
         this.rendered();
       });
     });
-    this.watcher.observe(this.host.frame, { subtree: true, childList: true, attributes: true, characterData: true });
+    this.watcher.observe(this.host.frame, { subtree: true, childList: true, attributes: true, attributeOldValue: true, characterData: true, characterDataOldValue: true });
   }
 
   // The elements the step asks to be pressed.
@@ -263,8 +270,9 @@ export class Tutorial {
       nextShown: step !== null && step.ending === "next",
       askedDigit,
       onLeave: active === this.layer.leave,
-      onAsked: active !== null && [...asked, ...this.targets.kept()].some((node) => node.contains(active)),
+      onAsked: active !== null && asked.some((node) => node.contains(active)),
       onFold: this.layer.isFold(active),
+      onKept: active !== null && this.targets.kept().some((node) => node.contains(active)),
     };
   }
 

@@ -201,12 +201,19 @@ export class Targets {
   }
 
   // Whether a press on one of the buttons of this element, or on it if it is one, reaches it: nothing but the lesson's own layer
-  // lies over its middle.
+  // lies over its middle. The turn hint takes a touch only on its button, which a browser with no full screen does not show; it
+  // is then kept while no sheet or notice lies over its middle.
   private reachable(node: HTMLElement): boolean {
+    const topAt = (part: HTMLElement): Element | undefined => {
+      const box = part.getBoundingClientRect();
+      return document.elementsFromPoint(box.left + box.width / 2, box.top + box.height / 2).find((each) => each.closest(".coach-layer") === null);
+    };
     const buttons = node.matches("button") ? [node] : shown(node.querySelectorAll("button"));
+    if (buttons.length === 0) {
+      return topAt(node)?.closest(".sheet-layer, .notices, .too-small") == null;
+    }
     return buttons.some((button) => {
-      const box = button.getBoundingClientRect();
-      const top = document.elementsFromPoint(box.left + box.width / 2, box.top + box.height / 2).find((each) => each.closest(".coach-layer") === null);
+      const top = topAt(button);
       return top !== undefined && button.contains(top);
     });
   }

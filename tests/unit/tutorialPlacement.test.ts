@@ -250,6 +250,18 @@ describe("where the bubble stands", () => {
     expect(place(tall, { x: 0, y: 0, w: 380, h: 300 }, lit, lit, NOTHING)).toBeNull();
   });
 
+  it("squeezes the narrowest look into a window narrower than every look, and does not leave it without a place", () => {
+    const narrow = { x: 0, y: 0, w: 280, h: 653 };
+    const placed = place((look: Look): Size => ({ w: look.width, h: 400 }), narrow, lit, lit, NOTHING);
+    expect(placed).not.toBeNull();
+    expect(placed?.look).toEqual({ width: 290, scale: 0.79 });
+    expect(placed?.box.w).toBe(280 - 2 * MARGIN);
+    const box = placed?.box as Rect;
+    expect(box.x).toBeGreaterThanOrEqual(MARGIN);
+    expect(right(box)).toBeLessThanOrEqual(narrow.w - MARGIN);
+    expect(bottom(box)).toBeLessThanOrEqual(narrow.h - MARGIN);
+  });
+
   it("keeps off a control that stays usable, as it keeps off what is lit", () => {
     const control: Rect = { x: 600, y: 300, w: 120, h: 80 };
     const other: Rect[] = [{ x: 100, y: 100, w: 100, h: 60 }];

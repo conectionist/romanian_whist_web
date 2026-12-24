@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ruleForKey, type KeyContext, type KeyPress } from "../../src/tutorial/guard";
 
 const press = (key: string, extra: Partial<KeyPress> = {}): KeyPress => ({ key, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, repeat: false, ...extra });
-const context = (extra: Partial<KeyContext> = {}): KeyContext => ({ nextShown: false, askedDigit: null, onLeave: false, onAsked: false, onFold: false, ...extra });
+const context = (extra: Partial<KeyContext> = {}): KeyContext => ({ nextShown: false, askedDigit: null, onLeave: false, onAsked: false, onFold: false, onKept: false, ...extra });
 
 describe("which keys a lesson lets through", () => {
   it("leaves the browser's own keys alone", () => {
@@ -51,6 +51,16 @@ describe("which keys a lesson lets through", () => {
     }
     expect(ruleForKey(press("0"), context({ onFold: true, askedDigit: "0" })), "a digit asked, with the keyboard on the fold button").toBe("pass");
     expect(ruleForKey(press("n"), context({ onFold: true })), "another key").toBe("swallow");
+  });
+
+  it("lets Enter and Space through on a control the lesson keeps usable, and Next does not take them there", () => {
+    for (const key of ["Enter", " "]) {
+      expect(ruleForKey(press(key), context({ onKept: true })), `${key} on a kept control`).toBe("pass");
+      expect(ruleForKey(press(key), context({ onKept: true, nextShown: true })), `${key} on a kept control, where Next is shown`).toBe("pass");
+      expect(ruleForKey(press(key, { repeat: true }), context({ onKept: true, nextShown: true })), `${key} held on a kept control`).toBe("swallow");
+      expect(ruleForKey(press(key, { altKey: true }), context({ onKept: true })), `Alt+${key} on a kept control`).toBe("swallow");
+    }
+    expect(ruleForKey(press("1"), context({ onKept: true, askedDigit: "0" })), "a digit not asked, on a kept control").toBe("swallow");
   });
 
   it("lets a digit through only for the bid or the card that is asked", () => {

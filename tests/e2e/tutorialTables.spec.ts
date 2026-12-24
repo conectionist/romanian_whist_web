@@ -251,6 +251,40 @@ for (const { name, width, height, hint, close } of [
   });
 }
 
+test.describe("a phone held upright, whose browser has no full screen", () => {
+  test.use({ viewport: { width: 390, height: 844 }, ...touch });
+
+  test("keeps the turn hint lit, in a screen reader's reach and clear of the bubble, though it has no button", async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.addInitScript(() => Object.defineProperty(document, "fullscreenEnabled", { value: false, configurable: true }));
+    await begin(page);
+    const hint = page.locator(".rotate-hint");
+    await expect(hint).toBeVisible();
+    await expect(page.locator('.rotate-hint [data-action="fullscreen"]')).toBeHidden();
+    let step = 1;
+    for (const target of [1, 2, 6, 12]) {
+      await playTo(page, target, step);
+      step = target;
+      await onShow(page, step);
+      // The shield has a hole over it, as over what a step lights. The hint lets touches through, so a tap cannot find it.
+      await expect
+        .poll(
+          () =>
+            page.evaluate(() => {
+              const box = document.querySelector(".rotate-hint")!.getBoundingClientRect();
+              return document.elementsFromPoint(box.x + box.width / 2, box.y + box.height / 2).some((each) => each.closest(".coach-shield") !== null);
+            }),
+          { message: `the hint lit at step ${step}` },
+        )
+        .toBe(false);
+      await expect(page.getByRole("note").filter({ hasText: "Turn your phone sideways" }), `the hint in a screen reader's reach at step ${step}`).toBeVisible();
+      const bubble = (await page.locator(at(step)).boundingBox())!;
+      const over = (await hint.boundingBox())!;
+      expect(bubble.y >= over.y + over.height || bubble.y + bubble.height <= over.y || bubble.x >= over.x + over.width || bubble.x + bubble.width <= over.x, `the bubble off the hint at step ${step}`).toBe(true);
+    }
+  });
+});
+
 // Each pair is a window held one way and then the other.
 for (const { name, upright, sideways, before } of [
   { name: "a tablet", upright: { width: 820, height: 1180 }, sideways: { width: 1180, height: 820 }, before: ".tablet-hint" },
@@ -489,8 +523,8 @@ test.describe("the bubble folded away on the smallest phone window", () => {
   });
 });
 
-// The same, from the keyboard, with a mouse's window of the same size.
-test.describe("the bubble folded away from the keyboard", () => {
+// The keyboard, with a mouse's window of the same size.
+test.describe("the keyboard on the smallest phone window, with a mouse", () => {
   test.use({ viewport: { width: 754, height: 247 }, hasTouch: false, isMobile: false });
 
   const click = async (page: Page, selector: string) => {
@@ -608,7 +642,65 @@ test.describe("the bubble folded away from the keyboard", () => {
     expect(await folded(page)).toBe("false");
   });
 
+  test("Enter and Space on Full screen, which the lesson keeps usable, ask for it on a step that ends with Next, and do not move the lesson on", async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.addInitScript(countFullscreen);
+    await page.goto("/");
+    await expect(page.locator("body")).toHaveAttribute("data-status", "at no table");
+    await click(page, '[data-menu-page="tutorial"]');
+    await onShow(page, 1);
+    await expect(page.locator(".stage .phone-control")).toHaveAttribute("data-control", "fullscreen");
+    let presses = 0;
+    for (const key of ["Enter", " "]) {
+      for (let press = 0; press < 6 && (await where(page)) !== "phone-control"; press++) {
+        await page.keyboard.press("Tab");
+      }
+      expect(await where(page)).toBe("phone-control");
+      await page.keyboard.press(key);
+      presses += 1;
+      await expect.poll(() => asked(page), { message: `Full screen asked by ${JSON.stringify(key)}` }).toBe(presses);
+      await onShow(page, 1);
+    }
+    // Next still moves the lesson on.
+    for (let press = 0; press < 6 && (await where(page)) !== "coach-next"; press++) {
+      await page.keyboard.press("Tab");
+    }
+    await page.keyboard.press("Enter");
+    await onShow(page, 2);
+    expect(await asked(page)).toBe(presses);
+  });
+
   async function folded(page: Page): Promise<string | null> {
     return page.locator(BUBBLE).getAttribute("data-folded");
   }
+});
+
+// The game's clock writes the name panels again four times a second, with what they already show. A step being read is not
+// lit and placed again for that.
+test.describe("a step being read", () => {
+  test.use({ viewport: { width: 832, height: 384 }, ...touch });
+
+  // How many changes the lesson's layer has in two seconds, longer than the clock's tick many times over.
+  const changes = (page: Page) =>
+    page.evaluate(
+      () =>
+        new Promise<number>((done) => {
+          let count = 0;
+          const watcher = new MutationObserver((records) => (count += records.length));
+          watcher.observe(document.querySelector(".coach-layer")!, { subtree: true, childList: true, attributes: true, characterData: true });
+          window.setTimeout(() => {
+            watcher.disconnect();
+            done(count);
+          }, 2000);
+        }),
+    );
+
+  test("leaves the bubble as it is while the game's clock ticks", async ({ page }) => {
+    test.setTimeout(60_000);
+    await begin(page);
+    await expect.poll(() => changes(page), { message: "two seconds with nothing drawn again at step 1", timeout: 15_000 }).toBe(0);
+    await tapOn(page, `${at(1)} .coach-next`);
+    await onShow(page, 2);
+    await expect.poll(() => changes(page), { message: "two seconds with nothing drawn again at step 2", timeout: 15_000 }).toBe(0);
+  });
 });

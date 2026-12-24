@@ -331,8 +331,10 @@ export function fitAnywhere(measure: Measure, window: Rect, anchor: Rect | null,
     return chosen;
   }
   const room = { w: Math.max(0, window.w - 2 * MARGIN), h: Math.max(0, window.h - 2 * MARGIN) };
-  // The widest look of the smallest type that the window is wide enough for, which has the least of its text to scroll.
-  const smallest = LOOKS.filter((look) => look.scale === LOOKS[LOOKS.length - 1].scale && look.width <= room.w).find((look) => measure(look) !== null);
+  // The widest look of the smallest type that the window is wide enough for, which has the least of its text to scroll; in a
+  // window narrower than every look, the narrowest, squeezed to the window.
+  const small = LOOKS.filter((look) => look.scale === LOOKS[LOOKS.length - 1].scale);
+  const smallest = [...small.filter((look) => look.width <= room.w), small[small.length - 1]].find((look) => measure(look) !== null);
   const size = smallest === undefined ? null : measure(smallest);
   if (smallest === undefined || size === null) {
     return null;

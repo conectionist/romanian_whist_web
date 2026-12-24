@@ -1,0 +1,142 @@
+{
+  "shot": {
+    "file": "table-forehead-3.png",
+    "height": 1080,
+    "view": "window",
+    "width": 1920
+  },
+  "state": {
+    "game": 1,
+    "held": null,
+    "history": [],
+    "lastTrick": null,
+    "prompt": null,
+    "snapshot": {
+      "active": null,
+      "bets": {
+        "placed": 0,
+        "sum": 0
+      },
+      "forbiddenBet": null,
+      "phase": "betting",
+      "round": {
+        "count": 23,
+        "index": 21,
+        "leader": 1,
+        "trick": 0,
+        "tricks": 1,
+        "trump": "QD",
+        "type": "forehead"
+      },
+      "seats": [
+        {
+          "bet": null,
+          "bidOrder": 3,
+          "cards": 1,
+          "losses": 2,
+          "name": "Player",
+          "roundScore": 0,
+          "total": 17,
+          "wins": 0,
+          "won": 0
+        },
+        {
+          "bet": null,
+          "bidOrder": 1,
+          "cards": 1,
+          "hand": [
+            "KH"
+          ],
+          "losses": 4,
+          "name": "Ana",
+          "roundScore": 0,
+          "total": 4,
+          "wins": 0,
+          "won": 0
+        },
+        {
+          "bet": null,
+          "bidOrder": 2,
+          "cards": 1,
+          "hand": [
+            "JC"
+          ],
+          "losses": 0,
+          "name": "Bogdan",
+          "roundScore": 0,
+          "total": 9,
+          "wins": 1,
+          "won": 0
+        }
+      ],
+      "status": "inProgress",
+      "table": {
+        "cards": [],
+        "leadSuit": null,
+        "ledBy": 1
+      },
+      "you": 0
+    },
+    "table": {
+      "code": "TN4HF9",
+      "host": 0,
+      "mode": "solo",
+      "paused": false,
+      "seats": [
+        {
+          "avatar": "man-white-hair-hat",
+          "gender": "male",
+          "kind": "human",
+          "name": "Player",
+          "presence": "here",
+          "you": true
+        },
+        {
+          "avatar": "woman-shoulder-hair",
+          "gender": "female",
+          "kind": "computer",
+          "level": "low-risk",
+          "name": "Ana"
+        },
+        {
+          "avatar": "man-black-tee",
+          "gender": "male",
+          "kind": "computer",
+          "level": "ducking",
+          "name": "Bogdan"
+        }
+      ],
+      "settings": {
+        "allOneCardForehead": false,
+        "botSpeed": 4,
+        "foreheadAndHidden": true,
+        "seats": [
+          {
+            "avatar": "man-white-hair-hat",
+            "gender": "male",
+            "kind": "human",
+            "name": "Player"
+          },
+          {
+            "avatar": "woman-shoulder-hair",
+            "gender": "female",
+            "kind": "computer",
+            "level": "low-risk",
+            "name": "Ana"
+          },
+          {
+            "avatar": "man-black-tee",
+            "gender": "male",
+            "kind": "computer",
+            "level": "ducking",
+            "name": "Bogdan"
+          }
+        ],
+        "seed": 42,
+        "structure": "1-8-1",
+        "waitAfterRound": false
+      },
+      "state": "playing"
+    }
+  }
+}

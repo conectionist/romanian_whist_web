@@ -115,6 +115,11 @@ export class TrickView {
     }
   }
 
+  // Ends when every card now in the air has landed.
+  landed(): Promise<unknown> {
+    return Promise.all([...this.flights.values()].map((flight) => flight.animation.finished.catch(() => undefined)));
+  }
+
   private finishLeaving(): void {
     for (const [card, flight] of [...this.flights]) {
       if (flight.leaving) {

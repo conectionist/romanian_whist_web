@@ -1,6 +1,8 @@
 import { winnerAnnouncement } from "../sheets/gameOverSheet";
+import { scoreAfter } from "../sheets/historySheet";
 import { sheetNumber } from "../sheets/parts";
 import { cardInSentence, cardNameFor, suitName } from "../table/cardNames";
+import { foreheadSentence, foreheadTitle } from "../table/foreheadNotice";
 import { cardsText, roundText, roundTypeText } from "../table/roundText";
 import { yourTurn } from "../table/trickPanel";
 import type { TableModel } from "./model";
@@ -20,8 +22,9 @@ function signed(points: number): string {
   return points > 0 ? `+${points}` : sheetNumber(points);
 }
 
+// A seat's total in the message is the one it had before the round, so the total said is the one the sheets show after it.
 export function roundAnnouncement(result: RoundResult, snapshot: Snapshot): string {
-  const scores = result.seats.map((seat, index) => t("announce", "%1: %2, total %3.", [nameOf(snapshot, index), signed(seat.roundScore), sheetNumber(seat.total)]));
+  const scores = result.seats.map((seat, index) => t("announce", "%1: %2, total %3.", [nameOf(snapshot, index), signed(seat.roundScore), scoreAfter(seat)]));
   return [t("announce", "Round %1 is scored.", [result.index + 1]), ...scores].join(" ");
 }
 
@@ -33,7 +36,22 @@ export function roundStartAnnouncement(snapshot: Snapshot): string {
     parts.push(roundTypeText(round.type));
   }
   parts.push(round.trump === null ? t("roundsheet", "No trump") : t("announce", "Trump: %1", [cardNameFor(round.trump)]));
-  return parts.map((part) => `${part}.`).join(" ");
+  const said = parts.map((part) => `${part}.`);
+  // The notice that opens a Forehead round is for the player in it, so a watcher is not told what they cannot do.
+  if (round.type === "forehead" && snapshot.you !== null) {
+    said.push(foreheadSentence(), pressText());
+  }
+  return said.join(" ");
+}
+
+// What a screen reader is told to do, since the question is not asked before the notice is closed.
+function pressText(): string {
+  return t("announce", "Press OK to bid.");
+}
+
+// The Forehead notice's own words, for when it comes back with no round begun: after a reload or a lost connection.
+export function noticeAnnouncement(): string {
+  return `${foreheadTitle()}. ${foreheadSentence()} ${pressText()}`;
 }
 
 // What you are asked, in the trick panel's own sentence: said when the question comes, which the screen
@@ -47,8 +65,8 @@ export function promptAnnouncement(model: TableModel | null): string | null {
 }
 
 // The words for a message, or null when it is not worth saying. `model` is the table once the message is
-// applied, which a question is read from.
-export function announcementFor(message: ServerMessage, model: TableModel | null = null): string | null {
+// applied, which a question is read from. `yours` is the seat whose win is said as yours, as the lesson's sheet says it.
+export function announcementFor(message: ServerMessage, model: TableModel | null = null, yours: number | null = null): string | null {
   if (message.type === "prompt") {
     return promptAnnouncement(model);
   }
@@ -70,7 +88,7 @@ export function announcementFor(message: ServerMessage, model: TableModel | null
     case "roundScored":
       return roundAnnouncement(event.result, snapshot);
     case "gameOver":
-      return `${t("trickpanel", "Game over")}. ${winnerAnnouncement(event.winners)}`;
+      return `${t("trickpanel", "Game over")}. ${winnerAnnouncement(event.winners, yours)}`;
     default:
       return null;
   }

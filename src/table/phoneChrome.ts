@@ -141,11 +141,13 @@ export class ColumnsTab {
     return this.shown;
   }
 
-  // Stands the tab in its box, or takes it away where every column shows anyway or the panel is shut.
-  place(box: Rect | null): void {
+  // Stands the tab in its box, or takes it away where every column shows anyway or the panel is shut. `held` says every column
+  // shows for another reason than the player's asking.
+  place(box: Rect | null, held = false): void {
+    const shown = this.shown || held;
     this.element.hidden = box === null;
-    setAttr(this.element, "aria-expanded", String(this.shown));
-    this.element.dataset.points = this.shown ? "right" : "left";
+    setAttr(this.element, "aria-expanded", String(shown));
+    this.element.dataset.points = shown ? "right" : "left";
     if (box !== null) {
       this.element.style.left = `${box.x}px`;
       this.element.style.top = `${box.y}px`;

@@ -17,6 +17,8 @@ export interface KeyboardDeps {
   play(slot: number): void;
   bid(bet: number): void;
   continueRound(): void;
+  // Presses the Forehead notice's OK if it is up, and says whether it is.
+  pressNotice(): boolean;
   shortcut(which: MenuShortcut): void;
   // Shows what is picked, putting the keyboard on it when asked.
   draw(selected: Selected | null, focus: boolean): void;
@@ -178,6 +180,11 @@ export class Keyboard {
       return;
     }
     if (!this.deps.live()) {
+      return;
+    }
+    // The notice is read before anything is answered: its OK takes Enter and Space where the keyboard is on nothing.
+    if ((event.key === "Enter" || event.key === " ") && isPlain(modifiers) && onNothing && this.deps.pressNotice()) {
+      event.preventDefault();
       return;
     }
     // On a card or a bid Enter presses it, as any button; on nothing it answers with what is picked.

@@ -1,6 +1,6 @@
 import { sizeForHeight } from "../cardSize";
 import { centre, playedCardHeight, rackRadius, trumpTraySize, type Placement, type Point, type Rect, type Size } from "../space";
-import { MOST_CARDS, extent, railRect } from "./rack";
+import { MOST_CARDS, extent, frameRotation, railRect } from "./rack";
 import { panelRect } from "./seats";
 
 // The phone's table, in the window's own units: a window of at least 640 by 360, drawn whole and scaled up by the view.
@@ -145,12 +145,13 @@ export interface PlateBox extends Box {
   kind: "plate" | "mine";
 }
 
-// A played card, by its centre.
+// A played card, by its centre, with its turn in degrees as the desktop turns a card towards its player.
 export interface PlayedBox {
   x: number;
   y: number;
   w: number;
   h: number;
+  rotation: number;
 }
 
 export interface PhoneLayout {
@@ -235,12 +236,20 @@ function polygonsOverlap(a: readonly Point[], b: readonly Point[]): boolean {
     for (let i = 0; i < shape.length; i++) {
       const next = shape[(i + 1) % shape.length];
       const axis = { x: shape[i].y - next.y, y: next.x - shape[i].x };
-      const project = (points: readonly Point[]): [number, number] => {
-        const values = points.map((point) => point.x * axis.x + point.y * axis.y);
-        return [Math.min(...values), Math.max(...values)];
-      };
-      const [aLow, aHigh] = project(a);
-      const [bLow, bHigh] = project(b);
+      let aLow = Infinity;
+      let aHigh = -Infinity;
+      let bLow = Infinity;
+      let bHigh = -Infinity;
+      for (const point of a) {
+        const value = point.x * axis.x + point.y * axis.y;
+        aLow = Math.min(aLow, value);
+        aHigh = Math.max(aHigh, value);
+      }
+      for (const point of b) {
+        const value = point.x * axis.x + point.y * axis.y;
+        bLow = Math.min(bLow, value);
+        bHigh = Math.max(bHigh, value);
+      }
       if (aHigh <= bLow || bHigh <= aLow) {
         return false;
       }
@@ -253,6 +262,21 @@ function boxCorners(box: Box, grow = 0): Point[] {
   return corners(box.x + box.w / 2, box.y + box.h / 2, box.w + 2 * grow, box.h + 2 * grow, 0);
 }
 
+function cardCorners(card: PlayedBox): Point[] {
+  return corners(card.x, card.y, card.w, card.h, card.rotation);
+}
+
+// A card's two axes after its turn: across its width and along its height.
+interface Turn {
+  u: Point;
+  v: Point;
+}
+
+function turnOf(degrees: number): Turn {
+  const [sin, cos] = [Math.sin(rad(degrees)), Math.cos(rad(degrees))];
+  return { u: { x: cos, y: sin }, v: { x: -sin, y: cos } };
+}
+
 // A shape as the bands between parallel lines that hold it: a card meets the shape where it meets every one of its bands.
 interface Band {
   nx: number;
@@ -261,45 +285,71 @@ interface Band {
   high: number;
 }
 
-function boxBands(box: Box): Band[] {
-  return [
-    { nx: 1, ny: 0, low: box.x, high: box.x + box.w },
-    { nx: 0, ny: 1, low: box.y, high: box.y + box.h },
-  ];
-}
-
-// The bands of a convex shape: the two of the box around it, and one across each of its sides.
-function shapeBands(points: readonly Point[]): Band[] {
-  const band = (nx: number, ny: number): Band => {
-    const values = points.map((point) => point.x * nx + point.y * ny);
-    return { nx, ny, low: Math.min(...values), high: Math.max(...values) };
-  };
-  return [band(1, 0), band(0, 1), ...points.map((from, at) => band(from.y - points[(at + 1) % points.length].y, points[(at + 1) % points.length].x - from.x))];
-}
-
-// The part of a way out from `from` over which a box of this size, its middle on the way, is within `gap` of a shape, as
-// the distances where it begins and ends. None where it never is.
-function touching(bands: readonly Band[], from: Point, way: Point, size: Size, gap: number): [number, number] | null {
-  let start = -Infinity;
-  let end = Infinity;
-  for (const { nx, ny, low, high } of bands) {
-    const reach = Math.abs(nx) * (size.w / 2 + gap) + Math.abs(ny) * (size.h / 2 + gap);
-    const at = nx * from.x + ny * from.y;
-    const speed = nx * way.x + ny * way.y;
-    if (Math.abs(speed) < 1e-9) {
-      if (at <= low - reach || at >= high + reach) {
-        return null;
-      }
-      continue;
+// The bands of a convex shape that a card of this turn can be told apart from it by: one along each of the card's two axes and
+// one across each side of the shape that is not parallel to another, all across a unit of length.
+function shapeBands(points: readonly Point[], turn: Turn): Band[] {
+  const found: Point[] = [turn.u, turn.v];
+  points.forEach((from, at) => {
+    const to = points[(at + 1) % points.length];
+    const long = Math.hypot(to.x - from.x, to.y - from.y);
+    const axis = { x: (from.y - to.y) / long, y: (to.x - from.x) / long };
+    if (!found.some((other) => Math.abs(axis.x * other.y - axis.y * other.x) < 1e-9)) {
+      found.push(axis);
     }
-    const [one, two] = [(low - reach - at) / speed, (high + reach - at) / speed];
-    start = Math.max(start, Math.min(one, two));
-    end = Math.min(end, Math.max(one, two));
-    if (start >= end) {
-      return null;
+  });
+  return found.map(({ x, y }) => {
+    const values = points.map((point) => point.x * x + point.y * y);
+    return { nx: x, ny: y, low: Math.min(...values), high: Math.max(...values) };
+  });
+}
+
+// Narrows `sweep`, the part of a way out as the distances where it begins and ends, to where a card of this size and turn, its
+// middle on the way, is within `gap` of what lies between two lines across the unit direction (nx, ny). False where never.
+function narrow(sweep: [number, number], nx: number, ny: number, low: number, high: number, from: Point, way: Point, size: Size, turn: Turn, gap: number): boolean {
+  const reach = Math.abs(nx * turn.u.x + ny * turn.u.y) * (size.w / 2) + Math.abs(nx * turn.v.x + ny * turn.v.y) * (size.h / 2) + gap;
+  const at = nx * from.x + ny * from.y;
+  const speed = nx * way.x + ny * way.y;
+  if (Math.abs(speed) < 1e-9) {
+    return at > low - reach && at < high + reach;
+  }
+  const [one, two] = [(low - reach - at) / speed, (high + reach - at) / speed];
+  sweep[0] = Math.max(sweep[0], Math.min(one, two));
+  sweep[1] = Math.min(sweep[1], Math.max(one, two));
+  return sweep[0] < sweep[1];
+}
+
+// Whether a card of this size and turn, its middle on a way out from `from`, comes within `gap` of a shape, and where: the
+// distances at which it begins to and ceases to, left in `sweep`.
+function touching(bands: readonly Band[], from: Point, way: Point, size: Size, turn: Turn, gap: number, sweep: [number, number]): boolean {
+  sweep[0] = -Infinity;
+  sweep[1] = Infinity;
+  for (const { nx, ny, low, high } of bands) {
+    if (!narrow(sweep, nx, ny, low, high, from, way, size, turn, gap)) {
+      return false;
     }
   }
-  return [start, end];
+  return true;
+}
+
+// A card or the trump's tray where it lies: by its middle, with half its size and its turn.
+interface Laid extends Point {
+  hw: number;
+  hh: number;
+  turn: Turn;
+}
+
+// The same for a card or a tray, which a card meets where it meets it along each of their four axes.
+function touchingLaid(laid: Laid, from: Point, way: Point, size: Size, turn: Turn, gap: number, sweep: [number, number]): boolean {
+  sweep[0] = -Infinity;
+  sweep[1] = Infinity;
+  for (const axis of [laid.turn.u, laid.turn.v, turn.u, turn.v]) {
+    const middle = axis.x * laid.x + axis.y * laid.y;
+    const half = Math.abs(axis.x * laid.turn.u.x + axis.y * laid.turn.u.y) * laid.hw + Math.abs(axis.x * laid.turn.v.x + axis.y * laid.turn.v.y) * laid.hh;
+    if (!narrow(sweep, axis.x, axis.y, middle - half, middle + half, from, way, size, turn, gap)) {
+      return false;
+    }
+  }
+  return true;
 }
 
 // How far a box is from a point, zero where it holds it.
@@ -689,11 +739,6 @@ function rackCorners(rack: { angle: number; radius: number }, table: { cx: numbe
   ].map(({ x, y }) => ({ x: table.cx + ((rack.radius + y) * cos - x * sin) * k, y: table.cy + ((rack.radius + y) * sin + x * cos) * k }));
 }
 
-// The box of a played card, which is placed by its middle.
-function boxOf(card: PlayedBox): Box {
-  return { x: card.x - card.w / 2, y: card.y - card.h / 2, w: card.w, h: card.h };
-}
-
 // The tray round a card of this size, with the desktop's air and frame in proportion.
 function trayAround(card: Size): Size {
   const height = playedCardHeight(4);
@@ -701,8 +746,9 @@ function trayAround(card: Size): Size {
   return { w: (card.w * whole.w) / natural.w, h: (card.h * whole.h) / natural.h };
 }
 
-// The trump's tray and the cards of the trick, as large as the room lets them be, each on the line from the middle to its
-// seat, as near the middle as it can come.
+// The trump's tray and the cards of the trick, as large as the room lets them be, each on the line from the middle towards its
+// seat and turned to face it, as near the middle as it can come. The lines go to the racks, as on the desktop. Where they leave
+// the cards smaller than they could be, the lines to the seats are tried too, and used if the cards come out larger.
 function arrange(
   plan: Plan,
   table: { cx: number; cy: number; R: number },
@@ -713,21 +759,13 @@ function arrange(
   largest: number,
 ): Arrangement {
   const { cx, cy, R } = table;
+  const racks = plates.map((plate, step) => (plate.w === 0 || (step === 0 && !plan.watched) ? null : rackFor(plate, table)));
   // What each card keeps clear of wherever the trump is, with how much air: the prompt, the racks, and the plates. A seat's own
   // plate counts as it is, since the card over its picture is the one it plays, and the others' with what that card overhangs.
-  const seated = plates.map((plate, step) => (plate.w === 0 || (step === 0 && !plan.watched) ? null : { plain: boxBands(plate), room: boxBands(roomOf(plate, face)), rack: shapeBands(rackCorners(rackFor(plate, table), table)) }));
-  const standing = angles.map((_, step) => [
-    ...(hand === null ? [] : [{ bands: [{ nx: 0, ny: 1, low: hand.prompt.y, high: Infinity }], gap: CARD_GAP }]),
-    ...seated.flatMap((seat, other) =>
-      seat === null
-        ? []
-        : [
-            { bands: seat.rack, gap: 1 },
-            { bands: other === step ? seat.plain : seat.room, gap: GAP },
-          ],
-    ),
-  ]);
-  const ways = angles.map((angle) => ({ x: Math.cos(angle), y: Math.sin(angle) }));
+  const seated = plates.map((plate, step) => {
+    const rack = racks[step];
+    return rack === null ? null : { plain: boxCorners(plate), room: boxCorners(roomOf(plate, face)), rack: rackCorners(rack, table) };
+  });
 
   // Your card, the one across from it, and then each pair of cards that face each other across the table, which stand as far
   // from the middle as each other.
@@ -737,80 +775,146 @@ function arrange(
     groups.push(across === step ? [step] : [step, across]);
   }
   const alone = angles.map((_, step) => [step]);
+  const upright = turnOf(0);
 
-  const attemptWith = (scale: number, mid: number, order: readonly number[][]): Arrangement | null => {
-    const card = { w: PLAYED.w * scale, h: PLAYED.h * scale };
-    const tray = trayAround(card);
-    const trumpBox = { x: cx - tray.w / 2, y: mid - tray.h / 2, w: tray.w, h: tray.h };
-    const middle = { x: cx, y: mid };
-    const placed = [boxBands(trumpBox)];
-    const played: PlayedBox[] = [];
-    for (const steps of order) {
-      const parts = steps.flatMap((step) => [
-        ...standing[step].map(({ bands, gap }) => touching(bands, middle, ways[step], card, gap)),
-        ...placed.map((bands) => touching(bands, middle, ways[step], card, CARD_GAP)),
-      ]);
-      if (steps.length > 1) {
-        // Two cards that go out together are as far apart as one that goes out by the difference is from the middle.
-        const [one, two] = steps.map((step) => ways[step]);
-        parts.push(touching(boxBands({ x: 0, y: 0, w: card.w, h: card.h }), { x: card.w / 2, y: card.h / 2 }, { x: one.x - two.x, y: one.y - two.y }, card, CARD_GAP));
-      }
-      // The nearest place that is in none of them.
-      let t = 0;
-      for (const [start, end] of parts.filter((part) => part !== null).sort((a, b) => a[0] - b[0])) {
-        if (start >= t) {
-          break;
+  // The cards on the lines at these angles, or none unless they come out larger than `beat`.
+  const along = (towards: readonly number[], beat: number | null): Arrangement | null => {
+    const ways = towards.map((angle) => ({ x: Math.cos(angle), y: Math.sin(angle) }));
+    const rotations = towards.map((angle) => frameRotation(angle));
+    const turns = rotations.map(turnOf);
+    const standing = towards.map((_, step) => [
+      ...(hand === null ? [] : [{ bands: [{ nx: 0, ny: 1, low: hand.prompt.y, high: Infinity }], gap: CARD_GAP }]),
+      ...seated.flatMap((seat, other) =>
+        seat === null
+          ? []
+          : [
+              { bands: shapeBands(seat.rack, turns[step]), gap: 1 },
+              { bands: shapeBands(other === step ? seat.plain : seat.room, turns[step]), gap: GAP },
+            ],
+      ),
+    ]);
+
+    const sweep: [number, number] = [0, 0];
+    const parts: number[] = [];
+    const attemptWith = (scale: number, mid: number, order: readonly number[][]): Arrangement | null => {
+      const card = { w: PLAYED.w * scale, h: PLAYED.h * scale };
+      const tray = trayAround(card);
+      const trumpBox = { x: cx - tray.w / 2, y: mid - tray.h / 2, w: tray.w, h: tray.h };
+      const middle = { x: cx, y: mid };
+      const placed: Laid[] = [{ x: cx, y: mid, hw: tray.w / 2, hh: tray.h / 2, turn: upright }];
+      const played: PlayedBox[] = [];
+      for (const steps of order) {
+        parts.length = 0;
+        const note = (met: boolean): void => {
+          if (met) {
+            parts.push(sweep[0], sweep[1]);
+          }
+        };
+        for (const step of steps) {
+          for (const { bands, gap } of standing[step]) {
+            note(touching(bands, middle, ways[step], card, turns[step], gap, sweep));
+          }
+          for (const laid of placed) {
+            note(touchingLaid(laid, middle, ways[step], card, turns[step], CARD_GAP, sweep));
+          }
         }
-        t = Math.max(t, end + 1e-6);
-      }
-      for (const step of steps) {
-        const at = { x: cx + ways[step].x * t, y: mid + ways[step].y * t, w: card.w, h: card.h };
-        if (Math.hypot(Math.abs(at.x - cx) + card.w / 2, Math.abs(at.y - cy) + card.h / 2) > R - 4) {
+        if (steps.length > 1) {
+          // Two cards that go out together are as far apart as one that goes out by the difference is from the middle.
+          const [one, two] = steps;
+          const apart = { x: ways[two].x - ways[one].x, y: ways[two].y - ways[one].y };
+          note(touchingLaid({ x: 0, y: 0, hw: card.w / 2, hh: card.h / 2, turn: turns[one] }, { x: 0, y: 0 }, apart, card, turns[two], CARD_GAP, sweep));
+        }
+        // The nearest place that is in none of them.
+        let t = 0;
+        for (let moved = true; moved; ) {
+          moved = false;
+          for (let at = 0; at < parts.length; at += 2) {
+            if (parts[at] < t && parts[at + 1] + 1e-6 > t) {
+              t = parts[at + 1] + 1e-6;
+              moved = true;
+            }
+          }
+        }
+        // The prompt has no far side: a card it stops has no place.
+        if (!Number.isFinite(t)) {
           return null;
         }
-        played[step] = at;
-        placed.push(boxBands(boxOf(at)));
+        for (const step of steps) {
+          const at = { x: cx + ways[step].x * t, y: mid + ways[step].y * t, w: card.w, h: card.h, rotation: rotations[step] };
+          const { u, v } = turns[step];
+          const [across, down] = [(at.x - cx) * u.x + (at.y - cy) * u.y, (at.x - cx) * v.x + (at.y - cy) * v.y];
+          // The farthest corner of the card is on the felt.
+          if (Math.hypot(Math.abs(across) + card.w / 2, Math.abs(down) + card.h / 2) > R - 4) {
+            return null;
+          }
+          played[step] = at;
+          placed.push({ x: at.x, y: at.y, hw: card.w / 2, hh: card.h / 2, turn: turns[step] });
+        }
       }
-    }
-    return { played, trump: trumpBox, scale, roomy: true };
-  };
-  const attempt = (scale: number, mid: number): Arrangement | null => attemptWith(scale, mid, groups) ?? attemptWith(scale, mid, alone);
-
-  // The largest size at which some height of the trump holds every card, and the middle of the heights that do.
-  const offsets = Array.from({ length: 41 }, (_, i) => -i);
-  const feasibleAt = (scale: number): number[] => offsets.filter((offset) => attempt(scale, cy + offset) !== null);
-  let scale = largest;
-  let feasible = feasibleAt(scale);
-  if (feasible.length === 0) {
-    let low = 0.5;
-    let high = largest;
-    for (let i = 0; i < 10; i++) {
-      const middle = (low + high) / 2;
-      if (offsets.some((offset) => attempt(middle, cy + offset) !== null)) {
-        low = middle;
-      } else {
-        high = middle;
-      }
-    }
-    scale = low;
-    feasible = feasibleAt(scale);
-  }
-  const best = feasible.length === 0 ? null : attempt(scale, cy + feasible[(feasible.length - 1) >> 1]);
-  if (best === null) {
-    const mid = cy - 8;
-    const card = { w: PLAYED.w * 0.5, h: PLAYED.h * 0.5 };
-    const tray = trayAround(card);
-    return {
-      played: angles.map((angle) => ({ x: cx + Math.cos(angle) * 40, y: mid + Math.sin(angle) * 40, w: card.w, h: card.h })),
-      trump: { x: cx - tray.w / 2, y: mid - tray.h / 2, w: tray.w, h: tray.h },
-      scale: 0.5,
-      roomy: false,
+      return { played, trump: trumpBox, scale, roomy: true };
     };
+    const attempt = (scale: number, mid: number): Arrangement | null => attemptWith(scale, mid, groups) ?? attemptWith(scale, mid, alone);
+
+    // The largest size at which some height of the trump holds every card, and the middle of the heights that do. A
+    // height that is too tight for one size is taken to be too tight for a larger, so each size is tried only at the heights
+    // that held the last one that fitted.
+    const fitting = (scale: number, among: readonly number[]): number[] => among.filter((offset) => attempt(scale, cy + offset) !== null);
+    const offsets = Array.from({ length: 41 }, (_, i) => -i);
+    let among = beat === null ? offsets : beat >= largest ? [] : fitting(beat, offsets);
+    if (among.length === 0) {
+      return null;
+    }
+    let scale = largest;
+    let feasible = fitting(scale, among);
+    if (feasible.length === 0) {
+      let low = 0.5;
+      let high = largest;
+      for (let i = 0; i < 10; i++) {
+        const middle = (low + high) / 2;
+        if (beat !== null && middle <= beat) {
+          low = middle;
+          continue;
+        }
+        const fit = fitting(middle, among);
+        if (fit.length > 0) {
+          low = middle;
+          among = fit;
+          feasible = fit;
+        } else {
+          high = middle;
+        }
+      }
+      scale = low;
+      if (beat !== null && scale <= beat) {
+        return null;
+      }
+      feasible = feasible.length > 0 ? feasible : fitting(scale, offsets);
+    }
+    const best = feasible.length === 0 ? null : attempt(scale, cy + feasible[(feasible.length - 1) >> 1]);
+    if (best === null) {
+      const mid = cy - 8;
+      const card = { w: PLAYED.w * 0.5, h: PLAYED.h * 0.5 };
+      const tray = trayAround(card);
+      return {
+        played: angles.map((angle) => ({ x: cx + Math.cos(angle) * 40, y: mid + Math.sin(angle) * 40, w: card.w, h: card.h, rotation: 0 })),
+        trump: { x: cx - tray.w / 2, y: mid - tray.h / 2, w: tray.w, h: tray.h },
+        scale: 0.5,
+        roomy: false,
+      };
+    }
+    return best;
+  };
+
+  const own = along(racks.map((rack, step) => rack?.angle ?? angles[step]), null) as Arrangement;
+  if (own.scale >= largest) {
+    return own;
   }
-  return best;
+  // A size within 0.005 of the racks' is not worth turning the cards off their racks for.
+  const seat = along(angles, own.roomy ? own.scale + 0.005 : null);
+  return seat !== null && ((seat.roomy && !own.roomy) || seat.scale > own.scale + 0.005) ? seat : own;
 }
 
-// The lead mark is an upright diamond this large in the table's units, with this much air about it in the window's.
+// The lead mark is a diamond this large in the table's units, with this much air about it in the window's.
 export const MARK = { w: 40, h: 58 } as const;
 const MARK_AIR = 1;
 
@@ -818,35 +922,40 @@ const MARK_AIR = 1;
 const MARK_REACH = 18;
 
 // The lead mark's place: on the line from the middle through a played card, just past the card, or beside the card where a
-// plate leaves no room there.
+// plate leaves no room there. It is turned as its card is.
 function markFor(mid: Point, card: PlayedBox, obstacles: readonly Point[][], k: number): Placement {
   const half = { w: (MARK.w * k) / 2 + MARK_AIR, h: (MARK.h * k) / 2 + MARK_AIR };
-  const all = [...obstacles, boxCorners(boxOf(card))];
+  const { u, v } = turnOf(card.rotation);
+  const all = [...obstacles, cardCorners(card)];
   const clear = (at: Point): boolean => {
     const diamond = [
-      { x: at.x, y: at.y - half.h },
-      { x: at.x + half.w, y: at.y },
-      { x: at.x, y: at.y + half.h },
-      { x: at.x - half.w, y: at.y },
-    ];
+      [0, -half.h],
+      [half.w, 0],
+      [0, half.h],
+      [-half.w, 0],
+    ].map(([across, down]) => ({ x: at.x + across * u.x + down * v.x, y: at.y + across * u.y + down * v.y }));
     return all.every((other) => !polygonsOverlap(diamond, other));
   };
   // A point `extra` past the card's edge, in this direction from the card's own middle.
-  const past = (direction: number, extra: number): Point => {
-    const reach = (Math.abs(Math.cos(direction)) * card.w) / 2 + (Math.abs(Math.sin(direction)) * card.h) / 2 + extra;
-    return { x: card.x + Math.cos(direction) * reach, y: card.y + Math.sin(direction) * reach };
+  const past = (way: Point, extra: number): Point => {
+    const reach = (Math.abs(way.x * u.x + way.y * u.y) * card.w) / 2 + (Math.abs(way.x * v.x + way.y * v.y) * card.h) / 2 + extra;
+    return { x: card.x + way.x * reach, y: card.y + way.y * reach };
   };
-  // Outward first, then the card's two sides, the one away from the middle before the other.
-  const outward = card.x < mid.x - 1 ? Math.PI : 0;
-  for (const direction of [Math.atan2(card.y - mid.y, card.x - mid.x), outward, Math.PI - outward]) {
+  // Outward first, then the card's two sides, the one away from the middle before the other, and the higher before the lower
+  // where neither is: seats that mirror each other get mirrored marks.
+  const out = Math.hypot(card.x - mid.x, card.y - mid.y);
+  const outward = { x: (card.x - mid.x) / out, y: (card.y - mid.y) / out };
+  const lead = u.x * (card.x < mid.x - 1 ? -1 : 1);
+  const first = lead > 1e-9 || (lead > -1e-9 && u.y < 0) ? u : { x: -u.x, y: -u.y };
+  for (const way of [outward, first, { x: -first.x, y: -first.y }]) {
     for (let extra = 3; extra <= MARK_REACH; extra += 1) {
-      const at = past(direction, extra);
+      const at = past(way, extra);
       if (clear(at)) {
-        return { ...at, rotation: 0 };
+        return { ...at, rotation: card.rotation };
       }
     }
   }
-  return { ...past(outward, half.w), rotation: 0 };
+  return { ...past(first, half.w), rotation: card.rotation };
 }
 
 // The room a bid said out loud takes, at its widest, and how far it hangs above a plate when nothing is in the way.
@@ -856,7 +965,7 @@ const BUBBLE_ABOVE = 18;
 // Where the pill of a bid hangs for each seat: over its plate where it covers nothing, and otherwise beside it or under it,
 // so that it never covers another player's name or the taken and bid, and stays in the window. It covers a played card only
 // where there is no other place.
-function bubbleSpots(w: number, plates: readonly Box[], others: readonly Box[], cards: readonly Box[]): Point[] {
+function bubbleSpots(w: number, plates: readonly Box[], others: readonly Box[], cards: readonly Point[][]): Point[] {
   return plates.map((plate, step) => {
     const rest = [...others, ...plates.filter((other, at) => at !== step && other.w > 0)];
     const middle = plate.x + plate.w / 2;
@@ -873,7 +982,7 @@ function bubbleSpots(w: number, plates: readonly Box[], others: readonly Box[], 
       return box.x >= 2 && box.x + box.w <= w - 2 && box.y >= 2 && rest.every((other) => !overlaps(box, other, 1));
     };
     const places = candidates.filter(clear);
-    return places.find((at) => !cards.some((card) => overlaps(boxOf(at), card))) ?? places[0] ?? candidates[0];
+    return places.find((at) => !cards.some((card) => polygonsOverlap(boxCorners(boxOf(at)), card))) ?? places[0] ?? candidates[0];
   });
 }
 
@@ -924,16 +1033,20 @@ interface Seating {
   arrangement: Arrangement;
 }
 
-// Whether `a` is worth giving `b` up for, with the plates that mirror each other or the control's words: it has room where `b`
-// has none, or larger cards.
-function betterSeating(a: Seating, b: Seating): boolean {
+// How much larger the cards have to come out for the plates to stop mirroring each other, and for the control to give up its
+// words: an icon alone still says what it does.
+const WORTH_UNEVEN = 0.05;
+const WORTH_WORDS = 0.02;
+
+// Whether `a` is worth giving `b` up for: it has room where `b` has none, or cards larger by more than `worth`.
+function betterSeating(a: Seating, b: Seating, worth: number): boolean {
   if (a.settled.clean !== b.settled.clean) {
     return a.settled.clean;
   }
   if (a.arrangement.roomy !== b.arrangement.roomy) {
     return a.arrangement.roomy;
   }
-  return a.arrangement.scale > b.arrangement.scale + 0.05;
+  return a.arrangement.scale > b.arrangement.scale + worth;
 }
 
 // The phone's table for a window of `w` by `h` units, which are at least 640 by 360.
@@ -946,8 +1059,8 @@ export function layoutPhone(window: Size, seatCount: number, watched: boolean, m
   const buttons: Box[] = [0, 1, 2].map((i) => ({ x: EDGE + i * (BUTTON + BUTTON_GAP), y: EDGE, w: BUTTON, h: BUTTON }));
   const chip = { x: w - EDGE - measures.chip.w, y: EDGE, w: measures.chip.w, h: measures.chip.h };
 
-  // The control stands after the buttons, as wide as its words where that costs the plates, the cards and the notices over the
-  // table nothing.
+  // The control stands after the buttons, as wide as its words where that costs the plates and the notices over the table
+  // nothing, and the cards next to nothing.
   const after = buttons[2].x + BUTTON + BUTTON_GAP;
   const controls =
     measures.control === null
@@ -1012,15 +1125,15 @@ export function layoutPhone(window: Size, seatCount: number, watched: boolean, m
   };
   // The plates make room for the panels as they are, and where they cannot, for the panels at their least.
   const solve = (panels: Panels): { panels: Panels; control: Box | null; seating: Seating } => {
-    let best: { control: Box | null; seating: Seating } | null = null;
+    let best: { control: Box | null; seating: Seating; mirrored: boolean } | null = null;
     for (const mirrored of [true, false]) {
       for (const control of controls) {
         if (best !== null && best.seating.settled.clean && best.seating.arrangement.scale >= largest) {
           break;
         }
         const seating = seat(panels, control, mirrored);
-        if (best === null || betterSeating(seating, best.seating)) {
-          best = { control, seating };
+        if (best === null || betterSeating(seating, best.seating, mirrored === best.mirrored ? WORTH_WORDS : WORTH_UNEVEN)) {
+          best = { control, seating, mirrored };
         }
       }
     }
@@ -1029,21 +1142,26 @@ export function layoutPhone(window: Size, seatCount: number, watched: boolean, m
   let solved = solve(panelsFor(plan, table, blocks, false));
   if (!solved.seating.settled.clean) {
     const least = solve(panelsFor(plan, table, blocks, true));
-    solved = betterSeating(least.seating, solved.seating) ? least : solved;
+    solved = betterSeating(least.seating, solved.seating, WORTH_UNEVEN) ? least : solved;
   }
   const { panels, control } = solved;
   const { plates } = solved.seating.settled;
   const { arrangement } = solved.seating;
 
   const mid = { x: table.cx, y: arrangement.trump.y + arrangement.trump.h / 2 };
-  const plated = others(plates).flatMap((plate) => [boxCorners(plate, 1), boxCorners(faceOver(plate, face), 1)]);
-  const cards = arrangement.played.map(boxOf);
+  // A card held over a plate's picture is at its left end. The marks keep clear of as much at its right end, so that seats that
+  // mirror each other have mirrored marks.
+  const plated = others(plates).flatMap((plate) => {
+    const held = faceOver(plate, face);
+    return [plate, held, { ...held, x: 2 * plate.x + plate.w - held.x - held.w }].map((box) => boxCorners(box, 1));
+  });
+  const cards = arrangement.played.map(cardCorners);
   // The mark keeps clear of everything but your plate, which lies on the line to your own card's mark.
   const marks = arrangement.played.map((card, step) =>
     markFor(
       mid,
       card,
-      [...plated, ...cards.filter((_, other) => other !== step).map((box) => boxCorners(box)), boxCorners(arrangement.trump, 1), ...(prompt === null ? [] : [boxCorners(prompt, 1)])],
+      [...plated, ...cards.filter((_, other) => other !== step), boxCorners(arrangement.trump, 1), ...(prompt === null ? [] : [boxCorners(prompt, 1)])],
       tableScale({ table }),
     ),
   );
@@ -1070,6 +1188,66 @@ export function layoutPhone(window: Size, seatCount: number, watched: boolean, m
     faces: plates.map((plate) => faceOver(plate, face)),
     roomy: arrangement.roomy,
   };
+}
+
+// How wide the Forehead notice is on the phone's table, in the window's own units, and how far it keeps from what it must not
+// cover.
+export const FOREHEAD_NOTICE_WIDTH = 200;
+const NOTICE_AIR = 3;
+const NOTICE_STEP = 2;
+
+// What the Forehead notice must not cover on the phone's table: every plate, the card held over each of the others' (their
+// racks are not drawn while they are held up), the buttons and what stands with them at the top, the two panels with their
+// tabs, and your own card. The bid row and its prompt are not shown while the notice is up.
+function noticeObstacles(layout: PhoneLayout): Box[] {
+  const watched = layout.hand === null;
+  const faces = layout.faces.filter((face, step) => face.w > 0 && (watched || step > 0));
+  const plates = layout.plates.filter((plate) => plate.w > 0);
+  const own = layout.hand === null ? [] : [cardBox(layout.hand)];
+  const { trick, scores } = layout.panels;
+  const panels = [trick.tab, scores.tab, ...(trick.fits ? [trick.box] : []), ...(scores.fits ? [scores.box] : []), ...(scores.fits && scores.columns !== null ? [scores.columns] : [])];
+  return [...plates, ...faces, ...layout.buttons, layout.chip, ...(layout.control === null ? [] : [layout.control]), ...panels, ...own];
+}
+
+// The box of the one card of your hand in a Forehead round.
+function cardBox(fan: HandFan): Box {
+  const place = handPlacement(fan, 1, 0);
+  return { x: place.x - fan.cw / 2, y: place.y - fan.ch / 2, w: fan.cw, h: fan.ch };
+}
+
+// Where the Forehead notice of this size stands on the phone's table: the place nearest the middle of the felt where it
+// covers no card, plate or button and stays inside the window. Where there is none it stands where it covers the least,
+// which no window of the table's size and no number of players needs.
+export function noticeBox(layout: PhoneLayout, size: Size): Box {
+  const obstacles = noticeObstacles(layout);
+  const { cx, cy } = layout.table;
+  const free = (box: Box): boolean => obstacles.every((other) => !overlaps(box, other, NOTICE_AIR));
+  const covered = (box: Box): number =>
+    obstacles.reduce((sum, other) => sum + Math.max(0, Math.min(box.x + box.w, other.x + other.w) - Math.max(box.x, other.x)) * Math.max(0, Math.min(box.y + box.h, other.y + other.h) - Math.max(box.y, other.y)), 0);
+  const [right, bottom] = [layout.w - EDGE - size.w, layout.h - EDGE - size.h];
+  let clear: Box | null = null;
+  let nearest = Infinity;
+  let least: Box | null = null;
+  let leastCovered = Infinity;
+  for (let y = EDGE; y <= bottom; y += NOTICE_STEP) {
+    for (let x = EDGE; x <= right; x += NOTICE_STEP) {
+      const far = Math.hypot(x + size.w / 2 - cx, y + size.h / 2 - cy);
+      const box = { x, y, w: size.w, h: size.h };
+      if (far < nearest && free(box)) {
+        clear = box;
+        nearest = far;
+      }
+      // Where nothing is clear, the place that covers least; counted only once nothing clear has been found.
+      if (clear === null) {
+        const under = covered(box);
+        if (under < leastCovered) {
+          least = box;
+          leastCovered = under;
+        }
+      }
+    }
+  }
+  return clear ?? least ?? { x: Math.max(0, (layout.w - size.w) / 2), y: Math.max(0, (layout.h - size.h) / 2), w: size.w, h: size.h };
 }
 
 // A table unit's place in the window's own units: the table is drawn `2 * R / BOX` times its size with its centre at the

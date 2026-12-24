@@ -47,7 +47,7 @@ test.describe("a first visit", () => {
     await expect(dialog(page)).toHaveCount(0);
     await expect(page.locator("html")).toHaveAttribute("lang", "ro");
     await expect(page).toHaveTitle("Whist");
-    await expect(page.locator(".menu-btn span")).toHaveText(["Joc nou", "Joacă online"]);
+    await expect(page.locator(".menu-btn span")).toHaveText(["Joc nou", "Tutorial", "Joacă online"]);
     expect(await stored(page)).toBe("ro");
     expect(hellos).toEqual(["ro"]);
     expect(problems).toEqual([]);
@@ -71,7 +71,7 @@ test.describe("a first visit", () => {
     await expect(page.locator("body")).toHaveAttribute("data-status", "at no table");
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
     await expect(page).toHaveTitle("Romanian Whist");
-    await expect(page.locator(".menu-btn span")).toHaveText(["New Game", "Play online"]);
+    await expect(page.locator(".menu-btn span")).toHaveText(["New Game", "Tutorial", "Play online"]);
     expect(await stored(page)).toBe("en");
     expect(hellos).toEqual(["en"]);
   });
@@ -79,7 +79,7 @@ test.describe("a first visit", () => {
   test("takes the flag that is clicked, and the browser remembers it, so a reload does not ask again", async ({ page }) => {
     await page.goto("/");
     await choice(page, "en").click();
-    await expect(page.locator(".menu-btn span")).toHaveText(["New Game", "Play online"]);
+    await expect(page.locator(".menu-btn span")).toHaveText(["New Game", "Tutorial", "Play online"]);
     await page.reload();
     await expect(page.locator("body")).toHaveAttribute("data-status", "at no table");
     await expect(dialog(page)).toHaveCount(0);
@@ -91,7 +91,7 @@ test.describe("a first visit", () => {
     await page.goto("/?lang=ro");
     await expect(page.locator("body")).toHaveAttribute("data-status", "at no table");
     await expect(dialog(page)).toHaveCount(0);
-    await expect(page.locator(".menu-btn span")).toHaveText(["Joc nou", "Joacă online"]);
+    await expect(page.locator(".menu-btn span")).toHaveText(["Joc nou", "Tutorial", "Joacă online"]);
     expect(await stored(page)).toBeNull();
     expect(hellos).toEqual(["ro"]);
 
@@ -111,7 +111,7 @@ test.describe("a browser that has chosen", () => {
     await page.goto("/?lang=en");
     await expect(page.locator("body")).toHaveAttribute("data-status", "at no table");
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
-    await expect(page.locator(".menu-btn span")).toHaveText(["New Game", "Play online"]);
+    await expect(page.locator(".menu-btn span")).toHaveText(["New Game", "Tutorial", "Play online"]);
     expect(await stored(page)).toBe("ro");
 
     await page.goto("/");
@@ -155,7 +155,7 @@ test.describe("a browser that has chosen", () => {
     await page.keyboard.press("Enter");
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
     await expect(page.locator("body")).toHaveAttribute("data-status", "at no table");
-    await expect(page.locator(".menu-btn span")).toHaveText(["New Game", "Play online"]);
+    await expect(page.locator(".menu-btn span")).toHaveText(["New Game", "Tutorial", "Play online"]);
     await expect(flag).toHaveAccessibleName("Limba / Language: English");
     expect(await page.evaluate(() => (window as unknown as { marker?: number }).marker)).toBeUndefined();
     expect(await stored(page)).toBe("en");

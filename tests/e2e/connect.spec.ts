@@ -17,7 +17,7 @@ test("the page loads from the server, says hello, and shows the main menu over t
   // The main menu: the plaque, New Game and Play online, and no Quit, which a page cannot do.
   await expect(page.locator(".menu-page")).toBeVisible();
   await expect(page.locator(".menu-page .medal-letters div")).toHaveText(["Romanian", "Whist"]);
-  await expect(page.locator(".menu-btn span")).toHaveText(["New Game", "Play online"]);
+  await expect(page.locator(".menu-btn span")).toHaveText(["New Game", "Tutorial", "Play online"]);
   await expect(page.locator(".seat:not([hidden])")).toHaveCount(0);
   await expect(page.locator(".hud")).toBeHidden();
 

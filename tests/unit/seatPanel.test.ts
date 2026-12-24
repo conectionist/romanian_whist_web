@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { setLanguage } from "../../src/i18n/language";
 import type { SeatView } from "../../src/play/model";
-import { countdownFor, nameLineFor, panelScale, pillFor, pillWordsFor, shortPillFor, signPillFor } from "../../src/table/seatPanel";
+import { countdownFor, foreheadFaceFor, nameLineFor, panelScale, pillFor, pillWordsFor, shortPillFor, signPillFor } from "../../src/table/seatPanel";
 
 afterEach(() => setLanguage("en"));
 
@@ -155,5 +155,25 @@ describe("how large a panel is drawn", () => {
     expect(panelScale("mine", { x: 0, y: 0, w: 184, h: 26 })).toBe(1);
     expect(panelScale("row", { x: 0, y: 0, w: 259, h: 46 })).toBe(1);
     expect(panelScale("row", { x: 0, y: 0, w: 227.92, h: 40.48 })).toBeCloseTo(0.88, 9);
+  });
+});
+
+describe("the card held up over a portrait in a Forehead round", () => {
+  it("is 1.08 times the portrait's height on the plaque, in whole units, and centred on the portrait", () => {
+    // The plaque's portrait is 100 high with its middle 52 across and 58 down.
+    expect(foreheadFaceFor("KH", "plaque")).toEqual({ card: "KH", size: { w: 74, h: 108 }, across: 52, down: 58 });
+  });
+
+  it("is as much larger on the slim form, whose portrait is 68 high", () => {
+    const face = foreheadFaceFor("KH", "slim")!;
+    expect(face.size.h).toBe(73);
+    expect(face.size.h / 68).toBeCloseTo(1.08, 1);
+    expect([face.across, face.down]).toEqual([37.92, 42]);
+  });
+
+  it("is for the plaque and the slim form only: the plates show their own, and your panel has none", () => {
+    for (const look of ["plate", "mine", "row"] as const) {
+      expect(foreheadFaceFor("KH", look), look).toBeNull();
+    }
   });
 });

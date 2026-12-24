@@ -187,13 +187,16 @@ describe("what the live region says of a game", () => {
       { bet: 1, won: 1, roundScore: 0, total: 19, wins: 0, losses: 0 },
     ] };
     const said = announcementFor(game({ kind: "roundScored", result }));
-    expect(said).toBe("Round 3 is scored. You: +6, total 34. Ana: −1, total 41. Bogdan: +5, total 28. Cristina: 0, total 19.");
+    // Each seat's total in the message is from before the round: the total said is after it.
+    expect(said).toBe("Round 3 is scored. You: +6, total 40. Ana: −1, total 40. Bogdan: +5, total 33. Cristina: 0, total 19.");
     expect(said).toBe(roundAnnouncement(result as never, snapshot));
   });
 
   it("says the game's end and who won", () => {
     const winners = [{ seat: 1, name: "Ana", score: 63, place: 1 }];
     expect(announcementFor(game({ kind: "gameOver", standings: winners, winners }))).toBe("Game over. Ana wins with 63 points.");
+    // The lesson's sheet says your win as yours, and so is it said.
+    expect(announcementFor(game({ kind: "gameOver", standings: winners, winners }), null, 1)).toBe("Game over. You win with 63 points.");
   });
 
   it("is said in Romanian, with the count in its own form", () => {
@@ -205,18 +208,22 @@ describe("what the live region says of a game", () => {
     expect(announcementFor(game({ kind: "cardPlayed", seat: 0, card: "QH" }))).toBe("Ai pus damă de inimă roșie");
     expect(announcementFor(game({ kind: "trickWon", seat: 3, trick: 2 }))).toBe("Cristina câștigă mâna.");
     expect(announcementFor(game({ kind: "gameOver", standings: winners, winners }))).toBe("Joc încheiat. Ana câștigă cu 63 de puncte.");
+    expect(announcementFor(game({ kind: "gameOver", standings: winners, winners }), null, 1)).toBe("Joc încheiat. Câștigi cu 63 de puncte.");
   });
 
   it("says a round begun: which, how many cards, a Forehead or Hidden one by name, and what is trump", () => {
     const round = (change: object) => ({ ...snapshot, round: { ...snapshot.round, ...change } });
     expect(announcementFor(game({ kind: "roundStarted" }, round({ index: 7, count: 26, tricks: 5, type: "normal", trump: "9S" })))).toBe("Round 8 of 26. 5 cards. Trump: 9 of spades.");
-    expect(announcementFor(game({ kind: "roundStarted" }, round({ index: 0, count: 26, tricks: 1, type: "forehead", trump: "QH" })))).toBe("Round 1 of 26. 1 card. Forehead. Trump: Queen of hearts.");
+    expect(announcementFor(game({ kind: "roundStarted" }, round({ index: 0, count: 26, tricks: 1, type: "forehead", trump: "QH" })))).toBe("Round 1 of 26. 1 card. Forehead. Trump: Queen of hearts. You see everyone's card but your own. Press OK to bid.");
+    // A watcher sees the same cards, and is not told that they cannot see their own.
+    expect(announcementFor(game({ kind: "roundStarted" }, { ...round({ index: 0, count: 26, tricks: 1, type: "forehead", trump: "QH" }), you: null }))).toBe("Round 1 of 26. 1 card. Forehead. Trump: Queen of hearts.");
     expect(announcementFor(game({ kind: "roundStarted" }, round({ index: 9, count: 26, tricks: 8, type: "normal", trump: null })))).toBe("Round 10 of 26. 8 cards. No trump.");
     expect(announcementFor(game({ kind: "roundStarted" }, round({ index: 25, count: 26, tricks: 1, type: "hidden", trump: "TD" })))).toBe("Round 26 of 26. 1 card. Hidden. Trump: 10 of diamonds.");
     setLanguage("ro");
     expect(announcementFor(game({ kind: "roundStarted" }, round({ index: 7, count: 26, tricks: 5, type: "normal", trump: "9H" })))).toBe("Runda 8 din 26. 5 cărți. Atu: Nouă de inimă roșie.");
     expect(announcementFor(game({ kind: "roundStarted" }, round({ index: 7, count: 26, tricks: 5, type: "normal", trump: "TS" })))).toBe("Runda 8 din 26. 5 cărți. Atu: Zece de inimă neagră.");
     expect(announcementFor(game({ kind: "roundStarted" }, round({ index: 9, count: 26, tricks: 8, type: "normal", trump: null })))).toBe("Runda 10 din 26. 8 cărți. Fără atu.");
+    expect(announcementFor(game({ kind: "roundStarted" }, round({ index: 0, count: 26, tricks: 1, type: "forehead", trump: "QH" })))).toBe("Runda 1 din 26. 1 carte. Fruntea. Atu: Damă de inimă roșie. Vezi cartea fiecăruia, în afară de a ta. Apasă OK ca să licitezi.");
   });
 
   it("says what you are asked when the question comes, in the trick panel's sentence", () => {

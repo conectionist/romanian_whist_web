@@ -119,10 +119,10 @@ const TOP_TEXT = 19;
 // The panels' own sizes of the text the layout sizes them by: the other players' names, the trick panel's body,
 // the round panel's, a button's label and the bid strip's question.
 const NAME_TEXT = 25;
-const TRICK_TEXT = 17;
+export const TRICK_TEXT = 17;
 const ROUND_TEXT = 14.5;
 const BUTTON_TEXT = 21;
-const QUESTION_TEXT = 34;
+export const QUESTION_TEXT = 34;
 
 // A tab overlaps its panel's edge by this much, so the two read as one.
 const TAB_OVERLAP = 2;

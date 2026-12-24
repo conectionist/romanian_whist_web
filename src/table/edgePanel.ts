@@ -29,6 +29,8 @@ export class EdgePanel {
   private form: EdgeForm = "desktop";
   // What the player chose with the tab, kept for the web app's life: null until they do.
   private chosen: boolean | null = null;
+  // Held open: the panel reads as chosen open, and the player's own choice comes back when it is let go.
+  private held = false;
   private onChoose: () => void = () => undefined;
 
   constructor(private readonly options: EdgeOptions) {
@@ -64,9 +66,13 @@ export class EdgePanel {
     return this.open;
   }
 
-  // The player's choice, or null while they have made none.
+  // The player's choice, or null while they have made none; open while the panel is held so.
   get choice(): boolean | null {
-    return this.chosen;
+    return this.held ? true : this.chosen;
+  }
+
+  hold(held: boolean): void {
+    this.held = held;
   }
 
   // Told when the player chooses with the tab, after the panel is drawn as they chose.

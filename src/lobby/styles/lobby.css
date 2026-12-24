@@ -392,7 +392,7 @@ select.field option {
   flex: none;
 }
 
-/* The main menu page: the room, the plaque and two buttons, in a column centred on the page below
+/* The main menu page: the room, the plaque and its buttons, in a column centred on the page below
    the menu bar. */
 .menu-page {
   position: absolute;
@@ -415,29 +415,66 @@ select.field option {
   margin: auto;
 }
 
-/* The plaque, the two buttons and the foot are 510 tall, and a landscape phone leaves the page 344: drawn smaller
-   in steps until they, and the margin to the bar, fit. */
-@media (max-height: 571px) {
+/* The plaque, the three buttons and the foot are 600 tall under the bar, 24 more under a finger, whose source links are
+   44 tall, and the menu keeps 8 clear of the bar and of the window's foot. The column is drawn smaller, in steps, where the
+   room is shorter than that. */
+@media (max-height: 660px) {
   .menu-column {
     zoom: 0.85;
   }
 }
 
-@media (max-height: 495px) {
+@media (max-height: 563px) {
   .menu-column {
     zoom: 0.7;
   }
 }
 
-@media (max-height: 418px) {
+@media (max-height: 473px) {
   .menu-column {
     zoom: 0.62;
   }
 }
 
-@media (max-height: 378px) {
+@media (max-height: 425px) {
   .menu-column {
     zoom: 0.52;
+  }
+}
+
+@media (max-height: 365px) {
+  .menu-column {
+    zoom: 0.44;
+  }
+}
+
+@media (pointer: coarse) and (max-height: 679px) {
+  .menu-column {
+    zoom: 0.85;
+  }
+}
+
+@media (pointer: coarse) and (max-height: 583px) {
+  .menu-column {
+    zoom: 0.7;
+  }
+}
+
+@media (pointer: coarse) and (max-height: 490px) {
+  .menu-column {
+    zoom: 0.62;
+  }
+}
+
+@media (pointer: coarse) and (max-height: 440px) {
+  .menu-column {
+    zoom: 0.52;
+  }
+}
+
+@media (pointer: coarse) and (max-height: 378px) {
+  .menu-column {
+    zoom: 0.44;
   }
 }
 

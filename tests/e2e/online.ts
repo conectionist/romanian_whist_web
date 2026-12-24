@@ -1,5 +1,5 @@
 import { expect, type Browser, type BrowserContext, type Page } from "@playwright/test";
-import { answer } from "./support";
+import { NOTICE, answer, readNotice } from "./support";
 
 // Online tables, played by several browsers at once: each in a context of its own, so each is its own
 // member with its own token, as three people on three machines are.
@@ -57,11 +57,13 @@ export async function createTable(page: Page, name: string, options: TableOption
   return code as string;
 }
 
-// Joins a table from its link, in a context of its own, and waits in its lobby.
-export async function joinByLink(browser: Browser, code: string, name: string): Promise<{ context: BrowserContext; page: Page }> {
+// Joins a table from its link, in a context of its own, and waits in its lobby. `prepare` is called with the page before it
+// loads anything, for what must be listened for from the first message.
+export async function joinByLink(browser: Browser, code: string, name: string, prepare?: (page: Page) => void): Promise<{ context: BrowserContext; page: Page }> {
   const context = await browser.newContext();
   await context.addInitScript(() => window.localStorage.setItem("whist.pace", "off"));
   const page = await context.newPage();
+  prepare?.(page);
   await page.goto(`/t/${code}`);
   const join = sheet(page, "online");
   await expect(join.locator(".sheet-title")).toHaveText(`Join table ${code}`);
@@ -103,7 +105,10 @@ export async function playUntil(pages: Page[], done: () => Promise<boolean>, lim
       if (page.isClosed()) {
         continue;
       }
-      if ((await page.locator(ASK).count()) > 0) {
+      if ((await page.locator(NOTICE).count()) > 0) {
+        await readNotice(page);
+        answered = true;
+      } else if ((await page.locator(ASK).count()) > 0) {
         await answer(page);
         answered = true;
       }

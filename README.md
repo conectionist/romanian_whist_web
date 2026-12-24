@@ -269,7 +269,8 @@ as a browser that has been through the dialog; the tests of the dialog start wit
 server of its own on port 8091 with a drain of five seconds, stops it with a game in progress, and checks
 the banner, the refusal of a new game, the game cut at the deadline and the exit with no failure. Three
 more start one on port 8092 that asks whether you are still there after two seconds, and check the
-question answered by its button and by a move, and left unanswered. The
+question answered by its button and by a move, and left unanswered. Two more start one on port 8094, and kill
+it or have it restart in the middle of the tutorial. The
 server's limits per address are lifted in `tests/e2e/server.json`, since every test is one address. The tests need
 Playwright's Chromium once: `npx playwright install chromium`.
 
@@ -333,8 +334,9 @@ the fonts are not asked for again.
   and `1` to `8` play that card of the hand, counted from the left, if a click on it would. Only bare
   digits, the keypad's too, and never a held key. Left and Right pick a card that can be played, or a
   bid, and Enter takes the pick; it is raised as the cursor raises a card. Space lets a held round
-  go, Esc raises the pause menu or closes a sheet, and Alt+N, Alt+S, Alt+R and Alt+X are New Game,
-  Settings, Rules and Exit. No key acts while a sheet holds the table, nor while the language dialog is
+  go, and with Enter presses OK on the Forehead notice while the keyboard is on nothing, Esc raises
+  the pause menu or closes a sheet, and Alt+N, Alt+S, Alt+R and Alt+X are New Game, Settings, Rules
+  and Exit. No key acts while a sheet holds the table, nor while the language dialog is
   over the page, nor in a text field. Tab reaches every control, the hand being one stop, and the
   focus is always drawn. The tabs at the table's edges fold the scores and hide the trick panel, by a click,
   Enter or Space; a mouse press on one leaves the keyboard where it was, on the table. Once used, a tab's
@@ -344,7 +346,8 @@ the fonts are not asked for again.
 - **Screen readers.** Every picture of a card has a name ("Queen of spades", "Ana: Queen of hearts" for
   a face in a rack), and a card of the hand says on your turn whether it is playable, and is a pressed
   button while it is the pick, as a bid is; each name panel has a name too ("Ana, Taken/Bid: 1/2, to
-  move"). A polite live region says each round begun, with its trump, the question put to you, and each
+  move"). A polite live region says each round begun, with its trump (and, in a Forehead round you play in, that you
+  see everyone's card but your own, and that OK must be pressed to bid), the question put to you, and each
   bid, card ("Ana played the queen of hearts"), trick taken, round scored and the game's end, in the
   page's language, and nothing else. In Romanian a card is a rank in a word, "de" and its suit:
   "Ana a pus damă de inimă roșie", "Atu: Zece de inimă neagră".
@@ -410,6 +413,42 @@ the fonts are not asked for again.
   your card under your hand where there is the room, and a tablet is told to turn sideways, in a hint that can be put
   away until the tab is closed. `tools/last_form.py` has these rules too, with their answers in
   `tests/unit/fixtures/compactForm.json`.
+- **Forehead rounds.** A Forehead round you play in opens with a notice on the felt, as on the desktop: a title,
+  a sentence and OK. Nothing is asked and no bid is shown until OK, Enter or Space is pressed (a press in the first
+  0.4 seconds does nothing); the bids made meanwhile then appear one after another, at the pace they were made and at
+  most a second apart. With a turn timer the notice closes by itself when half of the time to bid is gone. After a
+  lost connection it comes back only while nobody has bid or if it was up, and never for a round it was closed for.
+  A reload forgets that it was closed, so it comes back then if nobody has bid. A watched game has none. With a mouse, pointing at a player, or at their card on the table,
+  shows that card larger over their picture. A finger always sees it larger, and the phone's table holds the cards up
+  already. Under a finger and on the phone's table the notice says only "You see everyone's card but your own.", and
+  its OK is 44 pixels each way. On the phone's table it stands where it covers no plate, card or button.
+
+## The tutorial
+
+A Tutorial button on the main menu, between New Game and Play online, starts a lesson: one round of
+the table's own game, with a coach that dims all but what a step is about, rings the one thing it asks for in gold
+and says it in a bubble. Its 45 steps end with Next or with the one press they ask for, and nothing is timed. It is
+offered on every main menu and played on whatever table the window draws: the laid table, the compact one, the phone's,
+and the whole table in a window held upright, where the hint to turn the device sideways stays lit and usable. The
+words follow the table: a touch screen says tap, and where there is no menu bar the steps name the buttons at the top
+left.
+A bubble that covers more than a twentieth of any one place its step lights, as it does on the smaller phones, has a
+button in its corner that folds it to a small tab, which stands where nothing lit is and opens it again; what the step
+asks for can be pressed while it is folded, and each new step starts open.
+
+The server has no part in it. `src/tutorial/` plays the server's part from the script that the desktop's lesson
+has: the cards, the computer players' answers and the messages, which pass the same decoder as the server's.
+What is pressed is checked twice, by a guard over the window and by the lesson's own table: a wrong card, a bid
+that is not asked for, the menus, Esc and the shortcuts do nothing, and Leave tutorial, in the bubble, is always
+there. The other players' cards lie face up beside their names, which no other game shows. The words are the
+desktop's, in the `tutorial` context. A screen reader is told each step, and what is dimmed is out of its reach.
+
+`look.html` plays it for pictures: `look.html?lesson=12&lang=ro` shows step 12. `tests/look/tutorial.spec.ts` plays
+it through at 1920 by 1080, 1366 by 686 and 1162 by 584, in both languages, and checks each step;
+`tests/look/tutorialTables.spec.ts` does the same on the compact, the phone's and the upright tables, and checks the main
+menu in each window; `tests/e2e/tutorial.spec.ts` plays it by the mouse and by the keyboard alone, and
+`tests/e2e/tutorialTables.spec.ts` plays it by taps on the phone's and the compact table, turns the window and presses Full
+screen and Bigger table in the middle of it, folds the bubble by taps and by the keyboard, and checks the phone's scores.
 
 ## The Romanian
 

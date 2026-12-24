@@ -40,6 +40,11 @@
   height: 100%;
 }
 
+/* Only a card that can be seen takes the pointer: pointing at it shows it larger over its player's picture. */
+.rack-card.face {
+  pointer-events: auto;
+}
+
 /* A face reads from its top at the raised end, so it is turned half round. */
 .rack-card.face img {
   transform: rotate(180deg);
@@ -68,4 +73,16 @@
   box-shadow:
     inset 0 0 0 calc(1px * var(--rail-k)) var(--rail-edge),
     0 calc(2px * var(--rail-k)) calc(3px * var(--rail-k)) var(--rail-shadow);
+}
+
+/* A seat's open cards, which only the tutorial shows: flat and upright beside the name, placed and scaled from the layout. */
+.open-cards {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+  z-index: 55;
+  pointer-events: none;
 }

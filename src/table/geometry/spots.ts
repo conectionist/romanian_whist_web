@@ -113,7 +113,7 @@ export function phoneArrangement(layout: PhoneLayout, seatCount: number, humanSe
       look: plate.kind,
       human: humanSeated(seatCount, humanSeat) && humanSeat === seat,
       rack: layout.racks[step],
-      played: { x: played.x, y: played.y, rotation: 0 },
+      played: { x: played.x, y: played.y, rotation: card.rotation },
       leadMark: { x: lead.x, y: lead.y, rotation: mark.rotation },
       centre: toTable(layout, { x: plate.x + plate.w / 2, y: plate.y + plate.h / 2 }),
       bubble: layout.bubbles[step],

@@ -102,6 +102,20 @@
   font-size: var(--coach-small, 15px);
 }
 
+/* A bubble too narrow for Leave, the count and Next in one row has the count in a row of its own under the other two. */
+.coach-bubble[data-stacked="true"] .coach-foot {
+  flex-wrap: wrap;
+  row-gap: calc(var(--coach-body, 19px) * 0.4);
+}
+
+.coach-bubble[data-stacked="true"] .coach-count {
+  position: static;
+  order: 3;
+  flex: 0 0 100%;
+  margin-top: 0;
+  text-align: center;
+}
+
 .coach-leave {
   padding: 0;
   border: 0;
@@ -148,6 +162,90 @@
 
 .coach-next:hover,
 .coach-next:focus-visible {
+  border-color: var(--gold-bright);
+  color: var(--gold-bright);
+  outline: none;
+}
+
+/* A bubble that covers much of what its step lights has a button in its corner that folds it to a tab, and the tab opens it
+   again. The title keeps clear of the button. */
+.coach-fold {
+  position: absolute;
+  top: calc(var(--coach-pad, 24px) * 0.45);
+  right: calc(var(--coach-pad, 24px) * 0.45);
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--button-border);
+  border-radius: 8px;
+  background: linear-gradient(180deg, var(--button-top), var(--button-bottom));
+  color: var(--cream);
+  cursor: pointer;
+}
+
+.coach-fold[hidden] {
+  display: none;
+}
+
+.coach-bubble[data-foldable="true"] .coach-title {
+  padding-right: calc(46px - var(--coach-pad, 24px) * 0.55);
+}
+
+.coach-fold svg,
+.coach-tab svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+}
+
+.coach-fold svg {
+  transform: rotate(90deg);
+}
+
+.coach-tab {
+  display: none;
+}
+
+.coach-bubble[data-folded="true"] {
+  width: max-content;
+  padding: 4px;
+}
+
+.coach-bubble[data-folded="true"] > :not(.coach-tab) {
+  display: none;
+}
+
+.coach-bubble[data-folded="true"] > .coach-tab {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  height: 40px;
+  padding: 0 12px 0 16px;
+  border: 1px solid var(--button-border);
+  border-radius: 7px;
+  background: linear-gradient(180deg, var(--button-top), var(--button-bottom));
+  font-family: var(--f-head);
+  font-size: 16px;
+  line-height: 1;
+  color: var(--cream);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.coach-tab svg {
+  transform: rotate(-90deg);
+}
+
+.coach-fold:hover,
+.coach-fold:focus-visible,
+.coach-tab:hover,
+.coach-tab:focus-visible {
   border-color: var(--gold-bright);
   color: var(--gold-bright);
   outline: none;

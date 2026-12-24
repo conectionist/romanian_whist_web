@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { dealByKeys, sheet, tabTo } from "./keyboard";
 import { visitor, withServer } from "./ownServer";
 import { keepSetup } from "./support";
+import { BUBBLE, at, onShow, points } from "./tutorialSupport";
 
 // The lesson on a computer's table: the 45 steps are played with the mouse and with the keyboard alone, in both languages,
 // and everything the step does not ask for does nothing. The window is the smallest the desktop's table is made for.
@@ -18,9 +19,6 @@ const LANGUAGES = [
 ] as const;
 
 const COUNT = 45;
-const BUBBLE = ".coach-layer:not([hidden]) .coach-bubble";
-const at = (step: number) => `${BUBBLE}[data-step="${step}"]`;
-
 async function inLanguage(page: Page, language: string): Promise<void> {
   await page.addInitScript((code) => window.localStorage.setItem("whist.language", code), language);
 }
@@ -31,42 +29,6 @@ async function begin(page: Page): Promise<void> {
   await expect(page.locator("body")).toHaveAttribute("data-status", "at no table");
   await page.locator('[data-menu-page="tutorial"]').click();
   await expect(page.locator(at(1))).toBeVisible();
-}
-
-// The step on show, waited for.
-const onShow = (page: Page, step: number) => expect(page.locator(at(step))).toBeVisible();
-
-interface Point {
-  x: number;
-  y: number;
-}
-
-// Points inside a card, or other element, or null where there is none: one where a press reaches it; one that is its own, on
-// which nothing lies but the lesson's shield; and one that something else on the table covers.
-async function points(page: Page, selector: string): Promise<{ clear: Point | null; own: Point | null; covered: Point | null }> {
-  return page.evaluate((wanted) => {
-    const node = document.querySelector<HTMLElement>(wanted)!;
-    const box = node.getBoundingClientRect();
-    let clear: { x: number; y: number } | null = null;
-    let own: { x: number; y: number } | null = null;
-    let covered: { x: number; y: number } | null = null;
-    for (let y = box.top + 3; y < box.bottom - 3; y += 3) {
-      for (let x = box.left + 3; x < box.right - 3; x += 3) {
-        const under = document.elementsFromPoint(x, y);
-        const top = under.find((each) => each.closest(".coach-shield") === null);
-        if (top === undefined) {
-          continue;
-        }
-        if (node.contains(top)) {
-          own ??= { x, y };
-          clear ??= under[0] === top ? { x, y } : null;
-        } else {
-          covered ??= { x, y };
-        }
-      }
-    }
-    return { clear, own, covered };
-  }, selector);
 }
 
 // Presses it where a press reaches it, once the table has drawn it.
@@ -574,14 +536,14 @@ test("with the cards flying, a step starts when all have landed, yours too, and 
   expect(highest - round!.top).toBeLessThan(8);
 });
 
-test("the main menu offers no lesson in a window the table is not laid out for", async ({ page }) => {
-  await page.setViewportSize({ width: 1161, height: 583 });
+test("the main menu offers the lesson in every window, whatever table the window draws", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("body")).toHaveAttribute("data-status", "at no table");
-  await expect(page.locator(".menu-page")).toBeVisible();
-  await expect(page.locator('[data-menu-page="tutorial"]')).toBeHidden();
-  await page.setViewportSize({ width: 1162, height: 584 });
-  await expect(page.locator('[data-menu-page="tutorial"]')).toBeVisible();
+  for (const [width, height] of [[1162, 584], [1161, 583], [1024, 600], [844, 390], [754, 247], [390, 844]] as const) {
+    await page.setViewportSize({ width, height });
+    await expect(page.locator(".menu-page")).toBeVisible();
+    await expect(page.locator('[data-menu-page="tutorial"]'), `the button at ${width} by ${height}`).toBeVisible();
+  }
 });
 
 test.describe("under a finger", () => {

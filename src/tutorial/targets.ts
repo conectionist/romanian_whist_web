@@ -8,6 +8,11 @@ import type { Spot } from "./steps";
 
 const VISIBLE_SHEET = ".sheet-layer:not([hidden]) .sheet:not([hidden])";
 
+// What a lesson keeps lit and usable, on any table and at any step: the hint to turn a phone or a tablet sideways, the phone's
+// control with the panel it opens, and the menu bar's Full screen button. Each is also a Full screen or Bigger table button,
+// which a lesson would otherwise shut away from the person with the rest.
+const KEPT = [".rotate-hint", ".tablet-hint", ".phone-control", ".bigger-panel", ".menu-band .menu-full"].join(", ");
+
 export interface TargetSource {
   // The card a seat has on the felt, which is what its card in the trick is called by.
   cardOnTable(seat: number): Card | null;
@@ -72,9 +77,9 @@ export class Targets {
       case "leadMark":
         return this.one(".lead-mark");
       case "roundPanel":
-        return this.one(".roundpanel");
+        return this.one(".roundpanel, .round-chip");
       case "cardsDealt":
-        return this.one(".roundpanel .rp-sub > span:first-child");
+        return this.one(".roundpanel .rp-sub > span:first-child, .round-chip .chip-about");
       case "scoreboard":
         return this.all("#edge-scores, #edge-scores ~ .edge-tab");
       case "runColumn":
@@ -103,7 +108,7 @@ export class Targets {
       case "finalMainMenu":
         return this.one(`${this.sheet("game-over")} [data-action="main-menu"]`);
       case "menuBar":
-        return this.one(".menu-band");
+        return this.one('.menu-band, .corner-buttons [data-button="menu"]');
     }
   }
 
@@ -184,12 +189,43 @@ export class Targets {
     return step.click.flatMap((spot) => this.elementsOf(spot));
   }
 
+  // The elements the lesson keeps lit and usable that a press reaches now. A sheet over the table, or a window the notice for
+  // one too small covers, takes them out of reach.
+  kept(): HTMLElement[] {
+    return this.all(KEPT).filter((node) => this.reachable(node));
+  }
+
+  // The buttons among those, which the keyboard has as stops.
+  keptButtons(): HTMLElement[] {
+    return this.kept().flatMap((node) => (node.matches("button") ? [node] : shown(node.querySelectorAll("button"))));
+  }
+
+  // Whether a press on one of the buttons of this element, or on it if it is one, reaches it: nothing but the lesson's own layer
+  // lies over its middle. The turn hint takes a touch only on its button, which a browser with no full screen does not show; it
+  // is then kept while no sheet or notice lies over its middle.
+  private reachable(node: HTMLElement): boolean {
+    const topAt = (part: HTMLElement): Element | undefined => {
+      const box = part.getBoundingClientRect();
+      return document.elementsFromPoint(box.left + box.width / 2, box.top + box.height / 2).find((each) => each.closest(".coach-layer") === null);
+    };
+    const buttons = node.matches("button") ? [node] : shown(node.querySelectorAll("button"));
+    if (buttons.length === 0) {
+      return topAt(node)?.closest(".sheet-layer, .notices, .too-small") == null;
+    }
+    return buttons.some((button) => {
+      const top = topAt(button);
+      return top !== undefined && button.contains(top);
+    });
+  }
+
   // The things the table draws that a step does not light, as one rectangle each, which a bubble should keep off.
   panelsAround(lit: readonly HTMLElement[]): Rect[] {
     const candidates = this.all(
       [
         ".panel.seat",
         ".roundpanel",
+        ".round-chip",
+        ".prompt-line",
         "#edge-scores",
         "#edge-trick",
         ".edge-tab",

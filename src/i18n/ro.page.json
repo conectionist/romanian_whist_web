@@ -1217,6 +1217,31 @@
       "context": "tutorial",
       "source": "In the bar at the top you can open Settings, where you choose how fast the others play, and the Rules, where everything you have learned here is written in full. Exit (or the Esc key) pauses the game.",
       "translation": "În bara de sus poți deschide „Setări”, de unde alegi cât de repede joacă ceilalți, și „Regulament”, unde găsești scris pe larg tot ce ai învățat aici. „Ieșire” (sau tasta Esc) pune jocul pe pauză."
+    },
+    {
+      "context": "tutorial",
+      "source": "This table shows every player's bid (%1), tricks won (%2), points (%3) and run (%4). The double arrow above it folds it away and opens it again. The single arrow shows the columns that do not fit.",
+      "translation": "Tabela arată, pentru fiecare jucător, licitația (%1), mâinile făcute (%2), punctele (%3) și seria (%4). Săgeata dublă de deasupra o strânge și o deschide la loc. Săgeata simplă arată coloanele care nu încap."
+    },
+    {
+      "context": "tutorial",
+      "source": "Round history lists every round of the game: each player's bid, tricks and score. It opens from here, and during a game from the second button at the top left.",
+      "translation": "„Istoricul rundelor” arată toate rundele jocului: pariul, mâinile și scorul fiecărui jucător. Se deschide de aici, iar în timpul jocului din al doilea buton din stânga sus."
+    },
+    {
+      "context": "tutorial",
+      "source": "The first button at the top left pauses the game. From there you can open Settings, where you choose how fast the others play, and the Rules, where everything you have learned here is written in full.",
+      "translation": "Primul buton din stânga sus pune jocul pe pauză. De acolo poți deschide „Setări”, de unde alegi cât de repede joacă ceilalți, și „Regulament”, unde găsești scris pe larg tot ce ai învățat aici."
+    },
+    {
+      "context": "tutorial",
+      "source": "Fold the bubble away",
+      "translation": "Strânge caseta"
+    },
+    {
+      "context": "tutorial",
+      "source": "Open the bubble again, step %1 of %2",
+      "translation": "Deschide din nou caseta, pasul %1 din %2"
     }
   ]
 }

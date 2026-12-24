@@ -17,7 +17,7 @@ import { desktopArrangement, laidArrangement, phoneArrangement, phoneFan, yourCa
 import { leadSeat } from "./geometry/trick";
 import { ForeheadNoticeView, NOTICE_BODY_LEAST, NOTICE_TITLE_LEAST } from "./foreheadNotice";
 import { HandView } from "./hand";
-import { OpenCardsView, placeRow, toTable } from "./openCards";
+import { OpenCardsView, placeCompactRows, placePhoneRows, placeRow, placeWholeRows, toTable, type RowPlace } from "./openCards";
 import { LeadMark } from "./leadMark";
 import { ColumnsTab, PhoneChip, PromptLine } from "./phoneChrome";
 import { PhoneControl } from "./phoneControl";
@@ -49,6 +49,10 @@ export function sameLayout(a: ViewLayout, b: ViewLayout): boolean {
   }
   return b.kind === "phone" && a.scale === b.scale && a.size.w === b.size.w && a.size.h === b.size.h;
 }
+
+// What the whole table's view draws over the table that an open row keeps clear of: the panels, the buttons, the hint and the
+// tabs of the edge panels.
+const HUD_PARTS = ".panel, .edge-tab";
 
 // How long the window must be still, after it was resized, before the table's panels may open again.
 export const DRAG_MS = 150;
@@ -166,6 +170,8 @@ export class TableScene {
   private phonePlaced: PhoneLayout | null = null;
   // Where the Forehead notice stands on the phone's table, for the layout and the size it was found for.
   private noticeAt: { layout: PhoneLayout; size: Size; box: Rect } | null = null;
+  // Whether every column of the phone's scores is shown whatever the player asked, which a lesson holds for a step.
+  private columnsHeld = false;
   private last: TableModel | null = null;
   private arrangement: Arrangement | null = null;
   // The desktop's layout the table is drawn in: none while it is drawn whole.
@@ -261,7 +267,7 @@ export class TableScene {
       this.columns.element.remove();
       hud.append(this.buttons.element, this.roundPanel.element, this.trickEdge.element, this.scoreEdge.element, this.hint.element, this.notice.element);
       space.append(this.top.element, this.tray.element, this.trick.element, this.leadMark.element, this.hand.element);
-      this.racks.forEach((rack, seat) => space.append(rack.element, this.panels[seat].element, this.bubbles[seat].element));
+      this.racks.forEach((rack, seat) => space.append(rack.element, this.panels[seat].element, this.bubbles[seat].element, this.opens[seat].element));
       top.append(this.bidStrip.element);
       this.hand.setFan(null);
       this.bidStrip.place(null);
@@ -283,6 +289,7 @@ export class TableScene {
       this.hand.element,
       ...this.panels.map((panel) => panel.element),
       ...this.bubbles.map((bubble) => bubble.element),
+      ...this.opens.map((open) => open.element),
       this.bidStrip.element,
       this.prompt.element,
       ...this.control.elements,
@@ -366,7 +373,7 @@ export class TableScene {
     }
     const { trick, scores } = layout.panels;
     this.trickPanel.setBrief(trick.form === "brief");
-    const whole = scores.columns !== null && this.columns.showsAll;
+    const whole = scores.columns !== null && (this.columns.showsAll || this.columnsHeld);
     this.scoreboard.setColumns(whole ? "full" : scores.form);
     const edges = [
       { edge: this.trickEdge, place: trick, box: trick.box },
@@ -381,8 +388,16 @@ export class TableScene {
       style.setProperty("--tab-x", `${place.tab.x}px`);
       style.setProperty("--tab-y", `${place.tab.y}px`);
     }
-    this.columns.place(this.scoreEdge.isOpen ? scores.columns : null);
+    this.columns.place(this.scoreEdge.isOpen ? scores.columns : null, whole);
     this.chip.element.setAttribute("aria-expanded", String(this.scoreEdge.isOpen));
+  }
+
+  // Every column of the phone's scores is held shown, or let go to the player's own choice with the tab, which is left as it was.
+  holdAllColumns(held: boolean): void {
+    if (held !== this.columnsHeld) {
+      this.columnsHeld = held;
+      this.placePhoneEdges();
+    }
   }
 
   // Both edge panels are held open, or let go to the player's own choice, and the table is fitted again.
@@ -441,7 +456,7 @@ export class TableScene {
       into.append(bubble.element);
       this.bubbles.push(bubble);
       const open = new OpenCardsView();
-      this.view.space.append(open.element);
+      into.append(open.element);
       this.opens.push(open);
     }
     for (let seat = count; seat < this.panels.length; seat++) {
@@ -805,11 +820,10 @@ export class TableScene {
   // bid strip and which edge panels are open. Whole, they are the stylesheet's.
   private placeTable(model: TableModel | null): void {
     if (this.layout.kind !== "desktop") {
-      this.opens.forEach((open) => open.hide());
+      this.placePhoneOpen(model);
       return;
     }
     const laid = this.laid;
-    this.placeOpen(laid, model);
     const hud = this.view.hud.style;
     if (laid === null) {
       this.leaveLaid();
@@ -819,6 +833,7 @@ export class TableScene {
       this.placeEdges(model);
       this.placeHint(model);
       this.placeNotice();
+      this.placeOpen(laid, model);
       return;
     }
     this.hint.hide();
@@ -842,24 +857,80 @@ export class TableScene {
       question: laid.question,
     });
     this.placeNotice();
+    this.placeOpen(laid, model);
   }
 
-  // The open cards of each seat, beside its panel where the table is laid out; the other forms draw none.
+  // The open cards of each seat, beside its panel in the table's units: where the table is laid out, where it is compact and
+  // where it is drawn whole.
   private placeOpen(laid: Layout | null, model: TableModel | null): void {
     const seatCount = model === null ? 0 : model.seats.length;
+    const view = this.laidView;
+    const placement = this.view.placement;
+    let rows: (RowPlace | null)[] | null = null;
+    if (model !== null && laid !== null && laid.compact && view !== null) {
+      rows = placeCompactRows(laid, seatCount, view, model.trickCount);
+    } else if (model !== null && laid === null && placement !== null) {
+      rows = this.wholeRows(model, placement.fit, placement.height);
+    }
     this.opens.forEach((open, seat) => {
       const cards = model === null ? [] : (model.open?.[seat] ?? []);
-      if (model === null || laid === null || laid.compact || this.laidView === null || cards.length === 0 || seat >= seatCount) {
+      if (model === null || cards.length === 0 || seat >= seatCount) {
         open.hide();
         return;
       }
       const position = stepsFromBottom(seatCount, model.humanSeat, seat);
-      const row = placeRow(laid, position, position === 0 || isTop(seatCount, position), this.laidView.w);
+      if (laid === null) {
+        const row = rows?.[position] ?? null;
+        if (row === null) {
+          open.hide();
+        } else {
+          open.stand({ x: row.x, y: row.y }, row.scale, row.room);
+        }
+        return;
+      }
+      if (view === null) {
+        open.hide();
+        return;
+      }
+      const row = rows === null ? placeRow(laid, position, position === 0 || isTop(seatCount, position), view.w) : rows[position];
       if (row === null) {
         open.hide();
         return;
       }
       open.stand(toTable(laid, row), row.scale / laid.board, row.room);
+    });
+  }
+
+  // The whole table's rows, in the table's units: clear of the other seats and of whatever the view draws over the table, which
+  // is read from the view in pixels and put into the table's units.
+  private wholeRows(model: TableModel, fit: Fit, height: number): (RowPlace | null)[] {
+    const seatCount = model.seats.length;
+    const spots = this.arrangement?.spots ?? [];
+    const bottom = humanSeated(seatCount, model.humanSeat) ? model.humanSeat : 0;
+    const panels = Array.from({ length: seatCount }, (_, step) => spots[(step + bottom) % seatCount]?.panel ?? null);
+    const { hud } = this.view;
+    const origin = hud.getBoundingClientRect();
+    const inTable = (box: DOMRect): Rect => ({ x: (box.x - origin.x - fit.x) / fit.scale + fitBox.x, y: (box.y - origin.y - fit.y) / fit.scale + fitBox.y, w: box.width / fit.scale, h: box.height / fit.scale });
+    const blocked = Array.from(hud.querySelectorAll<HTMLElement>(HUD_PARTS))
+      .filter((node) => node.getClientRects().length > 0 && node.getBoundingClientRect().width > 0)
+      .map((node) => inTable(node.getBoundingClientRect()));
+    const bounds = { x: (0 - fit.x) / fit.scale + fitBox.x, y: (0 - fit.y) / fit.scale + fitBox.y, w: origin.width / fit.scale, h: height / fit.scale };
+    return placeWholeRows(panels, blocked, bounds, model.trickCount, 1 / fit.scale);
+  }
+
+  // The phone's rows, in the window's units, over the plates.
+  private placePhoneOpen(model: TableModel | null): void {
+    const layout = this.phonePlaced;
+    const seatCount = model === null ? 0 : model.seats.length;
+    const rows = model === null || layout === null || this.layout.kind !== "phone" ? [] : placePhoneRows(layout, seatCount, model.trickCount);
+    this.opens.forEach((open, seat) => {
+      const cards = model === null ? [] : (model.open?.[seat] ?? []);
+      const row = model === null || seat >= seatCount ? null : (rows[stepsFromBottom(seatCount, model.humanSeat, seat)] ?? null);
+      if (row === null || cards.length === 0) {
+        open.hide();
+        return;
+      }
+      open.stand({ x: row.x, y: row.y }, row.scale, row.room);
     });
   }
 

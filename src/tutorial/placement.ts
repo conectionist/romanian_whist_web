@@ -44,8 +44,15 @@ const APART_COST = 150;
 const DISTANCE_COST = 40;
 const LEFT_COST = 4;
 
+// How many times the area of a control that stays usable counts against a place, next to the area of what is lit: enough that no
+// bubble can cover as much lit as the least of a control.
+const KEPT_WORTH = 10_000;
+
 // The pitch of the places a bubble with no pointer is tried at.
 const PITCH = 12;
+
+// How much of one lit place a bubble may cover before it can be folded away to see the whole of it.
+export const FOLD_SHARE = 0.05;
 
 // Whether two lit rects are one lit thing: a hand of cards in a row, a seat's open cards.
 export const JOINED = 12;
@@ -210,6 +217,7 @@ export function choose(
   avoid: readonly Rect[],
   around: Surroundings,
   lit: readonly Rect[] = [],
+  kept: readonly Rect[] = [],
 ): Omit<Placement, "look" | "scrolls"> | null {
   const area = { x: window.x + MARGIN, y: window.y + MARGIN, w: window.w - 2 * MARGIN, h: window.h - 2 * MARGIN };
   const { w: width, h: height } = size;
@@ -217,14 +225,18 @@ export function choose(
     return null;
   }
 
-  // With nothing lit there is nothing to stand beside: the middle of the window.
+  // With nothing lit there is nothing to stand beside: the middle of the window, or the free place nearest it where something that
+  // stays usable lies there.
   if (anchor === null) {
     const middle = centre(area);
-    return { box: { x: Math.round(middle.x - width / 2), y: Math.round(middle.y - height / 2), w: width, h: height }, side: "none", along: 0, covered: 0, litCovered: 0 };
+    const box = { x: Math.round(middle.x - width / 2), y: Math.round(middle.y - height / 2), w: width, h: height };
+    if (!avoid.some((hit) => intersects(box, hit)) && areaOver(box, lit) === 0 && areaOver(box, kept) === 0) {
+      return { box, side: "none", along: 0, covered: 0, litCovered: 0 };
+    }
   }
 
   const whole = width * height;
-  const focus = centre(anchor);
+  const focus = centre(anchor ?? area);
   const diagonal = Math.hypot(area.w, area.h);
   let best: Omit<Placement, "look" | "scrolls"> | null = null;
   let least = Number.POSITIVE_INFINITY;
@@ -233,14 +245,14 @@ export function choose(
     if (box.x < area.x - 0.01 || box.y < area.y - 0.01 || right(box) > right(area) + 0.01 || bottom(box) > bottom(area) + 0.01) {
       return;
     }
-    if (avoid.some((kept) => intersects(box, kept))) {
+    if (avoid.some((hit) => intersects(box, hit))) {
       return;
     }
     const covered = areaOver(box, around.panels) + areaOver(box, around.sheets);
     const onTable = intersection(box, around.table);
     const here = centre(box);
     const away = Math.hypot(here.x - focus.x, here.y - focus.y);
-    const onLit = areaOver(box, lit);
+    const onLit = areaOver(box, lit) + KEPT_WORTH * areaOver(box, kept);
     const cost = (onLit / whole) * LIT_COST + (covered / whole) * PANEL_COST + ((onTable.w * onTable.h) / whole) * TABLE_COST + (away / diagonal) * DISTANCE_COST + extra;
     if (cost < least) {
       least = cost;
@@ -252,8 +264,8 @@ export function choose(
   // pointer at the bubble's start, middle or end.
   const acrossAt = [77, width / 2, width - 77];
   const downAt = [60, height / 2, height - 60];
-  const middle = centre(anchor);
-  for (let index = 0; index < 3; index++) {
+  const middle = anchor === null ? null : centre(anchor);
+  for (let index = 0; middle !== null && anchor !== null && index < 3; index++) {
     const slant = index * 2;
     const left = Math.min(Math.max(middle.x - acrossAt[index], area.x), right(area) - width);
     const top = Math.min(Math.max(middle.y - downAt[index], area.y), bottom(area) - height);
@@ -306,11 +318,11 @@ export function fit(measure: Measure, window: Rect, anchor: Rect | null, avoid: 
 // Nothing is free of what is lit: the bubble that covers least of what is lit, then of the panels, the larger on a tie,
 // with nothing kept off. In a window too small for any look, the smallest look as tall as the window lets it be, its
 // text scrolling inside.
-export function fitAnywhere(measure: Measure, window: Rect, anchor: Rect | null, around: Surroundings, lit: readonly Rect[] = []): Placement | null {
+export function fitAnywhere(measure: Measure, window: Rect, anchor: Rect | null, around: Surroundings, lit: readonly Rect[] = [], kept: readonly Rect[] = []): Placement | null {
   let chosen: Placement | null = null;
   for (const look of LOOKS) {
     const size = measure(look);
-    const found = size === null ? null : choose(size, window, anchor, [], around, lit);
+    const found = size === null ? null : choose(size, window, anchor, [], around, lit, kept);
     if (found !== null && (chosen === null || found.litCovered < chosen.litCovered || (found.litCovered === chosen.litCovered && found.covered < chosen.covered))) {
       chosen = { ...found, look, scrolls: false };
     }
@@ -318,19 +330,45 @@ export function fitAnywhere(measure: Measure, window: Rect, anchor: Rect | null,
   if (chosen !== null) {
     return chosen;
   }
-  const smallest = LOOKS[LOOKS.length - 1];
-  const size = measure(smallest);
-  if (size === null) {
+  const room = { w: Math.max(0, window.w - 2 * MARGIN), h: Math.max(0, window.h - 2 * MARGIN) };
+  // The widest look of the smallest type that the window is wide enough for, which has the least of its text to scroll; in a
+  // window narrower than every look, the narrowest, squeezed to the window.
+  const small = LOOKS.filter((look) => look.scale === LOOKS[LOOKS.length - 1].scale);
+  const smallest = [...small.filter((look) => look.width <= room.w), small[small.length - 1]].find((look) => measure(look) !== null);
+  const size = smallest === undefined ? null : measure(smallest);
+  if (smallest === undefined || size === null) {
     return null;
   }
-  const room = { w: Math.max(0, window.w - 2 * MARGIN), h: Math.max(0, window.h - 2 * MARGIN) };
   const squeezed = { w: Math.min(size.w, room.w), h: Math.min(size.h, room.h) };
-  const found = choose(squeezed, window, anchor, [], around, lit);
+  const found = choose(squeezed, window, anchor, [], around, lit, kept);
   return found === null ? null : { ...found, look: smallest, scrolls: squeezed.h < size.h };
 }
 
-// The bubble's place for what a step lights.
-export function place(measure: Measure, window: Rect, lit: readonly Rect[], ringed: readonly Rect[], around: Surroundings): Placement | null {
+// The bubble's place for what a step lights, and for what the lesson keeps lit and usable: the bubble never covers those, and
+// stands beside what the step lights alone.
+export function place(measure: Measure, window: Rect, lit: readonly Rect[], ringed: readonly Rect[], around: Surroundings, kept: readonly Rect[] = []): Placement | null {
   const anchor = anchorOf(lit, ringed);
-  return fit(measure, window, anchor, avoiding(lit, ringed), around) ?? fitAnywhere(measure, window, anchor, around, lightOf(lit, ringed));
+  return fit(measure, window, anchor, [...avoiding(lit, ringed), ...avoiding(kept, [])], around) ?? fitAnywhere(measure, window, anchor, around, lightOf(lit, ringed), kept);
+}
+
+// The place for something of one size that has no looks, such as the tab a bubble folds to: the rules of `place`.
+export function placeFixed(size: Size, window: Rect, lit: readonly Rect[], ringed: readonly Rect[], around: Surroundings, kept: readonly Rect[] = []): Placement | null {
+  return place((look) => (look === LOOKS[0] ? size : null), window, lit, ringed, around, kept);
+}
+
+// Whether a bubble at `box` covers more than FOLD_SHARE of the area of any one of the places a step lights. Each place counts
+// on its own: a sliver over something large is no reason to fold the bubble away.
+export function coversLit(box: Rect, lights: readonly Rect[]): boolean {
+  return lights.some((light) => areaOver(box, [light]) / (light.w * light.h) > FOLD_SHARE);
+}
+
+// The bubble's place, and whether it has a button to fold it away. It is placed with no room kept for the button; if it covers
+// much of a lit place it is placed again with the room, and keeps the button only if it still does.
+export function placeFoldable(placeWith: (room: boolean) => Placement | null, lights: readonly Rect[]): { placement: Placement | null; foldable: boolean } {
+  const first = placeWith(false);
+  if (first === null || !coversLit(first.box, lights)) {
+    return { placement: first, foldable: false };
+  }
+  const again = placeWith(true);
+  return { placement: again, foldable: again !== null && coversLit(again.box, lights) };
 }

@@ -1,4 +1,5 @@
 import { el, svg } from "../dom/el";
+import { icon } from "../dom/icons";
 import { t } from "../i18n/t";
 import type { Step } from "./coach";
 import {
@@ -13,17 +14,21 @@ import {
   countLeft,
   grown,
   place,
+  placeFixed,
+  placeFoldable,
   titlePixels,
   type Look,
   type Placement,
   type Rect,
   type Ring,
+  type Surroundings,
 } from "./placement";
 import type { Targets } from "./targets";
 
 // What the lesson draws over the table: the dim with holes where a step lights something, a gold ring round what it
 // is about, the bubble that speaks, and a shield that keeps the mouse off all but what is asked for. It decides
-// nothing: it shows the step it is given, and tells which button was pressed.
+// nothing: it shows the step it is given, and tells which button was pressed. A bubble that covers much of a place its step
+// lights can be folded to a small tab, which stands where nothing is lit, and opened again.
 
 export interface LayerEvents {
   next(): void;
@@ -36,6 +41,9 @@ function holePath(rect: Rect): string {
   const { x, y, w, h } = rect;
   return `M${x + r},${y}H${x + w - r}A${r},${r} 0 0 1 ${x + w},${y + r}V${y + h - r}A${r},${r} 0 0 1 ${x + w - r},${y + h}H${x + r}A${r},${r} 0 0 1 ${x},${y + h - r}V${y + r}A${r},${r} 0 0 1 ${x + r},${y}Z`;
 }
+
+// What the fold button and the tab say they open and close.
+const TEXT_ID = "coach-text";
 
 export class CoachLayer {
   readonly element: HTMLElement;
@@ -55,6 +63,11 @@ export class CoachLayer {
   private readonly count: HTMLElement;
   private readonly nextButton: HTMLButtonElement;
   private readonly pointer: HTMLElement;
+  private readonly foldButton: HTMLButtonElement;
+  // The tab the bubble is folded to, and the step's count that it shows.
+  private readonly tab: HTMLButtonElement;
+  private readonly tabCount: HTMLElement;
+  private folded = false;
   private step: Step | null = null;
   private placed: Placement | null = null;
 
@@ -73,7 +86,7 @@ export class CoachLayer {
     this.dim = svg("svg", { class: "coach-dim", attrs: { "aria-hidden": "true" } }, svg("defs", {}, mask), this.fill, this.shield, this.over);
     this.rings = el("div", { class: "coach-rings", attrs: { "aria-hidden": "true" } });
     this.title = el("h2", { class: "coach-title" });
-    this.text = el("div", { class: "coach-text" });
+    this.text = el("div", { class: "coach-text", attrs: { id: TEXT_ID } });
     this.leaveButton = el("button", { class: "coach-leave", attrs: { type: "button" }, text: t("tutorial", "Leave tutorial") });
     this.count = el("span", { class: "coach-count" });
     this.nextButton = el("button", { class: "coach-next", attrs: { type: "button" }, text: t("tutorial", "Next") });
@@ -81,11 +94,17 @@ export class CoachLayer {
     // Points down, and is turned for the other sides.
     const tip = svg("svg", { attrs: { viewBox: "-14 -1 28 16" } }, svg("path", { attrs: { d: `M${-POINTER_SIZE},0L0,${POINTER_SIZE}L${POINTER_SIZE},0Z` } }));
     this.pointer = el("div", { class: "coach-pointer", attrs: { "aria-hidden": "true" } }, tip);
-    this.bubble = el("div", { class: "coach-bubble", attrs: { role: "group", tabindex: "-1" } }, this.pointer, this.title, this.text, this.foot);
+    const fold = t("tutorial", "Fold the bubble away");
+    this.foldButton = el("button", { class: "coach-fold", attrs: { type: "button", "aria-label": fold, title: fold, "aria-expanded": "true", "aria-controls": TEXT_ID } }, icon("chevron"));
+    this.tabCount = el("span", { class: "coach-tab-count" });
+    this.tab = el("button", { class: "coach-tab", attrs: { type: "button", "aria-expanded": "false", "aria-controls": TEXT_ID } }, this.tabCount, icon("chevron"));
+    this.bubble = el("div", { class: "coach-bubble", attrs: { role: "group", tabindex: "-1" } }, this.pointer, this.title, this.text, this.foot, this.foldButton, this.tab);
     this.element = el("div", { class: "coach-layer" }, this.dim, this.rings, this.bubble);
     this.element.hidden = true;
     this.leaveButton.addEventListener("click", () => events.leave());
     this.nextButton.addEventListener("click", () => events.next());
+    this.foldButton.addEventListener("click", () => this.fold(true));
+    this.tab.addEventListener("click", () => this.fold(false));
     frame.append(this.element);
     new ResizeObserver(() => this.refresh()).observe(frame);
     // A card rises under the mouse, and at a first tap: its light goes with it, and the bubble stays.
@@ -110,18 +129,37 @@ export class CoachLayer {
     return this.leaveButton;
   }
 
+  // The buttons the keyboard can stop on in the bubble, in the order of its stops: the tab alone while the bubble is folded.
+  get buttons(): HTMLButtonElement[] {
+    if (this.folded) {
+      return [this.tab];
+    }
+    return [...(this.next === null ? [] : [this.next]), this.leaveButton, ...(this.foldButton.hidden ? [] : [this.foldButton])];
+  }
+
+  // Whether this is the button that folds the bubble away or the tab that opens it again.
+  isFold(node: Node | null): boolean {
+    return node === this.foldButton || node === this.tab;
+  }
+
   // Whether this element is the bubble or in it.
   holds(node: Node | null): boolean {
     return node !== null && this.bubble.contains(node);
   }
 
+  // A step on show again, worded anew for a table that changed, stays as folded or open as it was.
   show(step: Step): void {
+    if (this.step?.number !== step.number) {
+      this.folded = false;
+    }
     this.step = step;
     this.title.textContent = step.title;
     this.bubble.setAttribute("aria-label", step.title);
     this.bubble.dataset.step = String(step.number);
     this.text.replaceChildren(...step.body.split("\n\n").map((paragraph) => el("p", { text: paragraph })));
     this.count.textContent = t("tutorial", "Step %1 of %2", [step.number, step.count]);
+    this.tabCount.textContent = this.count.textContent;
+    this.tab.setAttribute("aria-label", t("tutorial", "Open the bubble again, step %1 of %2", [step.number, step.count]));
     this.nextButton.hidden = step.ending !== "next";
     this.element.hidden = false;
     this.refresh();
@@ -134,7 +172,7 @@ export class CoachLayer {
   }
 
   // Draws the dim, its holes and the rings where the table now has what the step lights, and says where that is.
-  private light(): { window: Rect; lit: Rect[]; ringed: Rect[]; nodes: HTMLElement[] } | null {
+  private light(): { window: Rect; lit: Rect[]; ringed: Rect[]; places: Rect[]; nodes: HTMLElement[]; kept: Rect[] } | null {
     const step = this.step;
     if (step === null) {
       return null;
@@ -164,13 +202,18 @@ export class CoachLayer {
     }
     const ringBoxes = rings.map((ring) => grown(ring.rect, RING_REACH));
     holes.push(...ringBoxes);
+    // The places the step lights, as the dim shows them.
+    const places = [...holes];
+    // What the lesson keeps usable is lit with the rest and left out of the shield, whatever the step.
+    const kept = this.targets.kept().flatMap((node) => this.targets.rectOf([node]) ?? []);
+    holes.push(...kept.map((rect) => grown(rect, SOFT_REACH)));
 
     for (const rect of [this.fill, this.cover]) {
       rect.setAttribute("width", String(window.w));
       rect.setAttribute("height", String(window.h));
     }
     this.cutout.setAttribute("d", holes.map(holePath).join(""));
-    this.placeShield(step, window);
+    this.placeShield(step, window, kept);
     this.dim.style.opacity = this.targets.sheetIsUp() ? String(SHEET_DIM) : "1";
 
     this.rings.replaceChildren(
@@ -184,7 +227,7 @@ export class CoachLayer {
       }),
     );
 
-    return { window, lit, ringed, nodes: lights };
+    return { window, lit, ringed, places, nodes: lights, kept };
   }
 
   // Draws the step on show again where the table now has its parts, for a window that changed or a table that moved.
@@ -193,14 +236,27 @@ export class CoachLayer {
     if (drawn === null) {
       return;
     }
-    const { window, lit, ringed, nodes } = drawn;
+    const { window, lit, ringed, places, nodes, kept } = drawn;
     const around = { panels: this.targets.panelsAround(nodes), sheets: this.targets.sheetsAround(), table: this.targets.tableRect() };
-    const placement = place((look) => this.measure(look), window, lit, ringed, around);
+    this.bubble.dataset.folded = String(this.folded);
+    if (this.folded) {
+      this.placeTab(window, lit, ringed, around, kept);
+      return;
+    }
+    // A window too narrow for the foot to stand in one row gets it in two.
+    const placeAll = () => place((look) => this.measure(look, false), window, lit, ringed, around, kept) ?? place((look) => this.measure(look, true), window, lit, ringed, around, kept);
+    // A bubble that covers much of what is lit has a button to fold it away, and its title keeps clear of the button.
+    const { placement, foldable } = placeFoldable((room) => {
+      this.bubble.dataset.foldable = String(room);
+      return placeAll();
+    }, places);
+    this.foldButton.hidden = !foldable;
     this.placed = placement;
     if (placement === null) {
       return;
     }
     this.setLook(placement.look);
+    this.bubble.dataset.stacked = String(this.countAt(placement.look, placement.box.w) === null);
     const style = this.bubble.style;
     style.width = `${placement.box.w}px`;
     style.left = `${placement.box.x}px`;
@@ -213,11 +269,35 @@ export class CoachLayer {
     this.positionCount(placement.look, placement.box.w);
   }
 
+  // The bubble folded to its tab, which stands where nothing lit and nothing kept is.
+  private placeTab(window: Rect, lit: Rect[], ringed: Rect[], around: Surroundings, kept: Rect[]): void {
+    const style = this.bubble.style;
+    style.width = "";
+    style.height = "";
+    const tab = placeFixed({ w: this.bubble.offsetWidth, h: this.bubble.offsetHeight }, window, lit, ringed, around, kept);
+    this.placed = tab;
+    if (tab === null) {
+      return;
+    }
+    style.left = `${tab.box.x}px`;
+    style.top = `${tab.box.y}px`;
+    this.bubble.dataset.side = "none";
+    this.bubble.dataset.scrolls = "false";
+  }
+
+  // Folds the bubble to its tab, or opens it again, and puts the keyboard on the button that undoes it.
+  private fold(folded: boolean): void {
+    this.folded = folded;
+    this.refresh();
+    const back = folded ? this.tab : this.foldButton.hidden ? (this.next ?? this.bubble) : this.foldButton;
+    back.focus({ preventScroll: true });
+  }
+
   // The shield has a hole for each control the step asks for, and covers what lies over it there: the rest of the window
   // does not light up or rise under the mouse, as it would not be taken. Its shapes are changed and never made anew: a new
   // one under the mouse would be entered, which draws the light again, without end.
-  private placeShield(step: Step, window: Rect): void {
-    const open: Rect[] = [];
+  private placeShield(step: Step, window: Rect, kept: readonly Rect[]): void {
+    const open: Rect[] = [...kept];
     const over: Rect[] = [];
     for (const spot of step.click) {
       const nodes = this.targets.elementsOf(spot);
@@ -252,19 +332,23 @@ export class CoachLayer {
   }
 
   private positionCount(look: Look, width: number): void {
-    const left = this.countAt(look, width);
+    const left = this.bubble.dataset.stacked === "true" ? null : this.countAt(look, width);
     this.count.style.left = left === null ? "" : `${left - Math.round(24 * look.scale)}px`;
   }
 
-  // The size the bubble is in a look, or null when its foot has no room at that width.
-  private measure(look: Look): { w: number; h: number } | null {
+  // The size the bubble is in a look, or null when its foot has no room at that width in one row and `stacked` is not asked for.
+  private measure(look: Look, stacked: boolean): { w: number; h: number } | null {
     this.setLook(look);
     const style = this.bubble.style;
     style.width = `${look.width}px`;
     style.height = "";
     this.bubble.dataset.scrolls = "false";
+    this.bubble.dataset.stacked = "false";
     if (this.countAt(look, look.width) === null) {
-      return null;
+      if (!stacked) {
+        return null;
+      }
+      this.bubble.dataset.stacked = "true";
     }
     return { w: look.width, h: this.bubble.offsetHeight };
   }

@@ -487,17 +487,19 @@
   height: 156.2px;
 }
 
+/* The three buttons, the foot's two lines and the source line fill a window 360 units tall, so the gaps are tight and the
+   type is not. */
 .window[data-layout="phone"] .menu-actions {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 10px;
+  gap: 4px;
   width: 280px;
 }
 
 .window[data-layout="phone"] .menu-buttons {
   margin-top: 0;
-  gap: 10px;
+  gap: 8px;
 }
 
 .window[data-layout="phone"] .menu-btn {
@@ -508,7 +510,7 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 6px;
+  gap: 4px;
 }
 
 .window[data-layout="phone"] .menu-source {

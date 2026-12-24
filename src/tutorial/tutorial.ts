@@ -30,6 +30,8 @@ export interface TutorialHost {
   say(text: string): void;
   // What a screen reader keeps reaching while the lesson is on, besides the lesson's own layer.
   kept(): HTMLElement[];
+  // Whether the web app is covered, by the notice for a window too small for it: the notice's keys and button are its own.
+  covered(): boolean;
   // The lesson is over and its table closed: the host takes up what it set aside.
   ended(): void;
 }
@@ -57,6 +59,7 @@ export class Tutorial {
       context: () => this.context(),
       next: () => this.coach?.next(),
       move: (step) => this.move(step),
+      covered: () => host.covered(),
     });
   }
 

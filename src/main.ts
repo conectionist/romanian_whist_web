@@ -382,6 +382,7 @@ const tutorial = new Tutorial({
   leave: () => flow.mainMenu(),
   say: (text) => announcer.say(text),
   kept: () => [announcer.element],
+  covered: () => appElement.inert,
   ended: () => aside.release().forEach((message) => handle(message)),
 });
 
@@ -538,6 +539,8 @@ function render(): void {
     leaving: flow.leaveAsked(),
     ...(tutorial.on ? { lesson: HUMAN_SEAT } : {}),
   });
+  // The lesson's bubble, and its Leave tutorial, stand beside an open sheet, so the sheet is no modal dialog then.
+  sheets.layer.setBesideAsks("lesson", tutorial.on);
   menuBar.update(menuStateFor(state, true));
   menuPage.show(noTable);
   // The table under a sheet or the menu page takes neither clicks nor the keyboard, but for a round
@@ -656,7 +659,7 @@ const queue = new PlaybackQueue(
       foreheadNotice.applied(message, store.state, performance.now());
       flow.onApply(message);
       // A round that begins says the notice's words with its own. A sync brings the notice back with no other word.
-      const said = message.type === "sync" && foreheadNotice.isUp ? noticeAnnouncement() : announcementFor(message, modelOf(store.state));
+      const said = message.type === "sync" && foreheadNotice.isUp ? noticeAnnouncement() : announcementFor(message, modelOf(store.state), tutorial.on ? HUMAN_SEAT : null);
       if (said !== null) {
         announcer.say(said);
       }

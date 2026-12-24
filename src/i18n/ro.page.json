@@ -1190,8 +1190,8 @@
     },
     {
       "context": "tutorial",
-      "source": "All three of your cards are clubs, so you may play any of them.\n\nPlay the Queen: tap it.\n\nIn a real game, a card you may not play is dimmed, and the panel on the left says why.",
-      "translation": "Toate cele trei cărți ale tale sunt trefle, deci poți pune oricare dintre ele.\n\nPune dama: apasă pe ea.\n\nÎntr-un joc adevărat, cartea pe care nu ai voie să o pui apare întunecată, iar panoul din stânga îți spune de ce."
+      "source": "All three of your cards are clubs, so you may play any of them.\n\nPlay the Queen: tap it, then tap it again.\n\nIn a real game, a card you may not play is dimmed, and the panel on the left says why.",
+      "translation": "Toate cele trei cărți ale tale sunt trefle, deci poți pune oricare dintre ele.\n\nPune dama: apasă pe ea, apoi încă o dată.\n\nÎntr-un joc adevărat, cartea pe care nu ai voie să o pui apare întunecată, iar panoul din stânga îți spune de ce."
     },
     {
       "context": "tutorial",
@@ -1205,8 +1205,8 @@
     },
     {
       "context": "tutorial",
-      "source": "You have no spade. Rule 2: with no card of the suit that was led, you must play a trump. With no trump either (that is, no heart), rule 3 applies: you may play any card you like.\n\nPlay the Jack of clubs: tap it.",
-      "translation": "Nu ai nicio inimă neagră. Regula 2: dacă nu ai carte din suita primei cărți, trebuie să pui atu. Dacă nu ai nici atu (adică inimă roșie), se aplică regula 3: poți pune orice carte vrei.\n\nPune valetul de treflă: apasă pe el."
+      "source": "You have no spade. Rule 2: with no card of the suit that was led, you must play a trump. With no trump either (that is, no heart), rule 3 applies: you may play any card you like.\n\nPlay the Jack of clubs: tap it, then tap it again.",
+      "translation": "Nu ai nicio inimă neagră. Regula 2: dacă nu ai carte din suita primei cărți, trebuie să pui atu. Dacă nu ai nici atu (adică inimă roșie), se aplică regula 3: poți pune orice carte vrei.\n\nPune valetul de treflă: apasă pe el, apoi încă o dată."
     },
     {
       "context": "tutorial",

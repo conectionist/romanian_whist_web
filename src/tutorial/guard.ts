@@ -61,6 +61,8 @@ export interface GuardDeps {
   next(): void;
   // Moves the keyboard one stop along the bubble's buttons and the asked control, or back.
   move(step: 1 | -1): void;
+  // The web app is covered, and takes no press or key of its own: the guard stands aside for what covers it.
+  covered(): boolean;
 }
 
 export class Guard {
@@ -90,7 +92,7 @@ export class Guard {
   }
 
   private press(event: Event): void {
-    if (this.deps.allows(event.target)) {
+    if (this.deps.covered() || this.deps.allows(event.target)) {
       return;
     }
     // A touch is let through to its click, which is stopped here, and a press that starts a drag is not a click.
@@ -101,6 +103,9 @@ export class Guard {
   }
 
   private keydown(event: KeyboardEvent): void {
+    if (this.deps.covered()) {
+      return;
+    }
     const rule = ruleForKey(event, this.deps.context());
     switch (rule) {
       case "pass":

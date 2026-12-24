@@ -282,7 +282,7 @@ export const STEPS: StepDef[] = ringed([
     ending: "card",
     lit: [hand(), handCard(1), tableCards()],
     title: () => t("tutorial", "Your turn"),
-    body: (_w, touched) => (touched ? t("tutorial", "All three of your cards are clubs, so you may play any of them.\n\nPlay the Queen: tap it.\n\nIn a real game, a card you may not play is dimmed, and the panel on the left says why.") : t("tutorial", "All three of your cards are clubs, so you may play any of them.\n\nPlay the Queen: click it, or press 1.\n\nThe keys 1 to 8 play your cards, counted from the left. In a real game, a card you may not play is dimmed, and the panel on the left says why.")),
+    body: (_w, touched) => (touched ? t("tutorial", "All three of your cards are clubs, so you may play any of them.\n\nPlay the Queen: tap it, then tap it again.\n\nIn a real game, a card you may not play is dimmed, and the panel on the left says why.") : t("tutorial", "All three of your cards are clubs, so you may play any of them.\n\nPlay the Queen: click it, or press 1.\n\nThe keys 1 to 8 play your cards, counted from the left. In a real game, a card you may not play is dimmed, and the panel on the left says why.")),
   },
   // 20
   {
@@ -346,7 +346,7 @@ export const STEPS: StepDef[] = ringed([
     ending: "card",
     lit: [hand(), handCard(2), trump(), tableCards()],
     title: () => t("tutorial", "Rules 2 and 3"),
-    body: (_w, touched) => (touched ? t("tutorial", "You have no spade. Rule 2: with no card of the suit that was led, you must play a trump. With no trump either (that is, no heart), rule 3 applies: you may play any card you like.\n\nPlay the Jack of clubs: tap it.") : t("tutorial", "You have no spade. Rule 2: with no card of the suit that was led, you must play a trump. With no trump either (that is, no heart), rule 3 applies: you may play any card you like.\n\nPlay the Jack of clubs: click it, or press 1.")),
+    body: (_w, touched) => (touched ? t("tutorial", "You have no spade. Rule 2: with no card of the suit that was led, you must play a trump. With no trump either (that is, no heart), rule 3 applies: you may play any card you like.\n\nPlay the Jack of clubs: tap it, then tap it again.") : t("tutorial", "You have no spade. Rule 2: with no card of the suit that was led, you must play a trump. With no trump either (that is, no heart), rule 3 applies: you may play any card you like.\n\nPlay the Jack of clubs: click it, or press 1.")),
   },
   // 28
   {

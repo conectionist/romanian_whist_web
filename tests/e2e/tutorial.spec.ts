@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { dealByKeys, sheet, tabTo } from "./keyboard";
 import { visitor, withServer } from "./ownServer";
 import { keepSetup } from "./support";
@@ -149,6 +149,16 @@ async function playTo(page: Page, how: How, target: number, from = 1): Promise<v
   if (target !== 0) {
     await onShow(page, target);
   }
+}
+
+// How many clicks reach this element while `press` runs.
+async function pressesOn(page: Page, target: Locator, press: () => Promise<void>): Promise<number> {
+  await target.evaluate((node) => {
+    (window as unknown as { pressed: number }).pressed = 0;
+    node.addEventListener("click", () => (window as unknown as { pressed: number }).pressed++);
+  });
+  await press();
+  return page.evaluate(() => (window as unknown as { pressed: number }).pressed);
 }
 
 // What a press that does nothing must leave as it was.
@@ -624,6 +634,25 @@ test.describe("under a finger", () => {
     await onShow(page, 20);
     expect(problems).toEqual([]);
   });
+
+  test("a window made too small has its Full screen button taken by a tap, and the lesson waits on its step", async ({ page }) => {
+    await page.goto("/");
+    await tapOn(page, '[data-menu-page="tutorial"]');
+    await onShow(page, 1);
+    await tapOn(page, `${at(1)} .coach-next`);
+    await onShow(page, 2);
+    await page.setViewportSize({ width: 380, height: 210 });
+    const button = page.locator(".too-small button");
+    await expect(button).toBeVisible();
+    // Full screen is not entered, so that the window's size can be set again.
+    await page.evaluate(() => {
+      Element.prototype.requestFullscreen = () => Promise.resolve();
+    });
+    expect(await pressesOn(page, button, () => button.tap())).toBe(1);
+    await page.setViewportSize({ width: 1366, height: 686 });
+    await expect(page.locator(".too-small")).toBeHidden();
+    await onShow(page, 2);
+  });
 });
 
 test.describe("the window while the lesson is on", () => {
@@ -647,6 +676,39 @@ test.describe("the window while the lesson is on", () => {
     await clickOn(page, '.bidstrip .opt[data-bid="0"]');
     await onShow(page, 13);
     await expect(page.getByRole("button", { name: "Settings" })).toHaveCount(0);
+  });
+
+  test("says that you won, and tells a screen reader that a sheet beside the bubble is no modal dialog until the lesson ends", async ({ page }) => {
+    test.setTimeout(120_000);
+    await begin(page);
+    await playTo(page, "mouse", 24);
+    await expect(sheet(page, "last-trick")).toHaveAttribute("aria-modal", "false");
+    await playTo(page, "mouse", 42, 24);
+    await expect(sheet(page, "game-over")).toHaveAttribute("aria-modal", "false");
+    const said = await page.locator('[role="log"] div').allTextContents();
+    expect(said).toContain("Game over. You win with 5 points.");
+    await page.locator(`${at(42)} .coach-leave`).click();
+    await expect(page.locator(".menu-page")).toBeVisible();
+    // A sheet of no lesson is a modal dialog again.
+    await page.locator('[data-menu-page="about"]').click();
+    await expect(sheet(page, "about")).toHaveAttribute("aria-modal", "true");
+  });
+
+  test("leaves its keys and presses to the notice of a window made too small, and waits on the step it was at", async ({ page }) => {
+    await begin(page);
+    await playTo(page, "mouse", 2);
+    await page.setViewportSize({ width: 1366, height: 200 });
+    const notice = page.locator(".too-small");
+    await expect(notice).toBeVisible();
+    for (let presses = 0; presses < 3; presses++) {
+      await page.keyboard.press("Enter");
+    }
+    // A press on the notice reaches it.
+    expect(await pressesOn(page, notice.locator(".panel"), () => notice.locator(".panel").click())).toBe(1);
+    await page.setViewportSize({ width: 1366, height: 686 });
+    await expect(notice).toBeHidden();
+    await onShow(page, 2);
+    await expect(page.locator(BUBBLE)).toHaveCount(1);
   });
 
   test("keeps the connection's notice out of sight and shows it afterwards, if the connection is still lost", async ({ browser }) => {

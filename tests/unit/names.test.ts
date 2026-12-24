@@ -194,6 +194,8 @@ describe("what the live region says of a game", () => {
   it("says the game's end and who won", () => {
     const winners = [{ seat: 1, name: "Ana", score: 63, place: 1 }];
     expect(announcementFor(game({ kind: "gameOver", standings: winners, winners }))).toBe("Game over. Ana wins with 63 points.");
+    // The lesson's sheet says your win as yours, and so is it said.
+    expect(announcementFor(game({ kind: "gameOver", standings: winners, winners }), null, 1)).toBe("Game over. You win with 63 points.");
   });
 
   it("is said in Romanian, with the count in its own form", () => {
@@ -205,6 +207,7 @@ describe("what the live region says of a game", () => {
     expect(announcementFor(game({ kind: "cardPlayed", seat: 0, card: "QH" }))).toBe("Ai pus damă de inimă roșie");
     expect(announcementFor(game({ kind: "trickWon", seat: 3, trick: 2 }))).toBe("Cristina câștigă mâna.");
     expect(announcementFor(game({ kind: "gameOver", standings: winners, winners }))).toBe("Joc încheiat. Ana câștigă cu 63 de puncte.");
+    expect(announcementFor(game({ kind: "gameOver", standings: winners, winners }), null, 1)).toBe("Joc încheiat. Câștigi cu 63 de puncte.");
   });
 
   it("says a round begun: which, how many cards, a Forehead or Hidden one by name, and what is trump", () => {

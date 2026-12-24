@@ -186,6 +186,7 @@ async function main(): Promise<void> {
     leave: () => void tutorial.send({ type: "leaveTable" }),
     say: () => undefined,
     kept: () => [],
+    covered: () => false,
     ended: () => undefined,
   });
 

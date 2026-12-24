@@ -63,8 +63,8 @@ export function promptAnnouncement(model: TableModel | null): string | null {
 }
 
 // The words for a message, or null when it is not worth saying. `model` is the table once the message is
-// applied, which a question is read from.
-export function announcementFor(message: ServerMessage, model: TableModel | null = null): string | null {
+// applied, which a question is read from. `yours` is the seat whose win is said as yours, as the lesson's sheet says it.
+export function announcementFor(message: ServerMessage, model: TableModel | null = null, yours: number | null = null): string | null {
   if (message.type === "prompt") {
     return promptAnnouncement(model);
   }
@@ -86,7 +86,7 @@ export function announcementFor(message: ServerMessage, model: TableModel | null
     case "roundScored":
       return roundAnnouncement(event.result, snapshot);
     case "gameOver":
-      return `${t("trickpanel", "Game over")}. ${winnerAnnouncement(event.winners)}`;
+      return `${t("trickpanel", "Game over")}. ${winnerAnnouncement(event.winners, yours)}`;
     default:
       return null;
   }

@@ -153,12 +153,16 @@ test.describe("with nothing moving", () => {
   test("a watched game has no notice, and plays through its Forehead round", async ({ page }) => {
     test.setTimeout(60_000);
     // The notice is never shown, not even for a moment: the game would go on without it, as a message that cannot wait ends it.
+    // What the round panel first said is kept too: the fastest computer players are past the first round before a test
+    // can look at it.
     await page.addInitScript(() => {
+      const seen = window as unknown as { noticeSeen: boolean; firstRound?: string };
       new MutationObserver(() => {
         if (document.querySelector(".forehead-notice:not([hidden])") !== null) {
-          (window as unknown as { noticeSeen: boolean }).noticeSeen = true;
+          seen.noticeSeen = true;
         }
-      }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["hidden"] });
+        seen.firstRound ??= document.querySelector(".rp-round")?.textContent || undefined;
+      }).observe(document, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["hidden"] });
     });
     await page.goto("/");
     await expect(page.locator("body")).toHaveAttribute("data-status", "at no table");
@@ -171,8 +175,8 @@ test.describe("with nothing moving", () => {
     await sheet(page, "new-game").getByRole("button", { name: "Deal" }).click();
     await expect(page.locator("body")).toHaveAttribute("data-status", "at a table");
     // The first round is a Forehead round, shown with the others' cards; the game goes past it with no one to read a notice.
-    await expect(page.locator(".rp-round")).toContainText("Round 1 of");
     await expect(page.locator(".rp-round")).toHaveText(/Round (?!1 of)\d+ of/, { timeout: 30_000 });
+    expect(await page.evaluate(() => (window as unknown as { firstRound?: string }).firstRound ?? "")).toContain("Round 1 of");
     await expect(page.locator(".forehead-notice")).toBeHidden();
     await expect(notice(page)).toHaveCount(0);
     expect(await page.evaluate(() => (window as unknown as { noticeSeen?: boolean }).noticeSeen === true)).toBe(false);

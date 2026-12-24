@@ -367,7 +367,8 @@ test.describe("tapping through your plate", () => {
   test.use({ viewport: { width: 800, height: 360 }, ...touch });
 
   test("picks a card under it with the first tap and plays it with the second", async ({ page }) => {
-    await page.goto("/?solo=3&seed=7&speed=4");
+    // The round waits for you when it is over, so the card you played is still on the table when the test looks.
+    await page.goto("/?solo=3&seed=7&speed=4&wait=1");
     await stripUp(page);
     await page.locator(".bidstrip:not([hidden]) .opt:not(:disabled)").first().tap();
     await page.locator(".hand .hcard.playable").first().waitFor();

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { answer, decide, waitForTurn } from "./support";
+import { answer, waitForTurn } from "./support";
 
 async function table(page: Page) {
   return {
@@ -74,18 +74,17 @@ test.describe("with the cards flying", () => {
     const problems: string[] = [];
     page.on("pageerror", (error) => problems.push(error.message));
 
-    await page.goto("/?solo=4&seed=42&speed=4");
+    // The round waits for you when it is over: its trick stays on the table, which the next deal would clear at once.
+    await page.goto("/?solo=4&seed=42&speed=4&wait=1");
     await expect(page.locator("body")).toHaveAttribute("data-status", "at a table");
 
     // Bid until a card is asked for.
-    const asked = page.locator(".bidstrip:not([hidden]) .opt:not(:disabled), .hand .hcard.playable");
     for (;;) {
-      await asked.first().waitFor();
+      await waitForTurn(page);
       if ((await page.locator(".bidstrip:not([hidden])").count()) === 0) {
         break;
       }
-      await page.locator(".bidstrip:not([hidden]) .opt:not(:disabled)").first().click();
-      await expect(asked).toHaveCount(0);
+      await answer(page);
     }
 
     // Clicked in the page, so what is counted is what the click itself left running: a flight that
@@ -135,18 +134,17 @@ test.describe("with the cards flying", () => {
       requestAnimationFrame(watch);
     });
 
-    // Every one-card round is a Forehead round, so the first deal is blind.
-    await page.goto("/?solo=4&seed=42&speed=4&forehead=all");
+    // Every one-card round is a Forehead round, so the first deal is blind. The round waits for you when it is over: its
+    // trick stays on the table, and no new back is dealt.
+    await page.goto("/?solo=4&seed=42&speed=4&forehead=all&wait=1");
     await expect(page.locator("body")).toHaveAttribute("data-status", "at a table");
 
-    const asked = page.locator(".bidstrip:not([hidden]) .opt:not(:disabled), .hand .hcard.playable");
     for (;;) {
       await waitForTurn(page);
       if ((await page.locator(".bidstrip:not([hidden])").count()) === 0) {
         break;
       }
-      await page.locator(".bidstrip:not([hidden]) .opt:not(:disabled)").first().click();
-      await expect(asked).toHaveCount(0);
+      await answer(page);
     }
 
     // One back, a card that is not shown to you.
@@ -206,8 +204,7 @@ test.describe("with the cards flying", () => {
     await expect(page.locator("body")).toHaveAttribute("data-status", "at a table");
     // A bid, a card, and the next round's bid: the first trick has been played in between.
     for (let decisions = 0; decisions < 3; decisions++) {
-      await decide(page);
-      await expect(page.locator(".bidstrip:not([hidden]) .opt:not(:disabled), .hand .hcard.playable:not([hidden])")).toHaveCount(0);
+      await answer(page);
       await waitForTurn(page);
     }
     // Your card and the three computer players' flew; the queue did not catch up on them.

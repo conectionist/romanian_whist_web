@@ -3,7 +3,7 @@ import { svg } from "./el";
 // The desktop's line icons, src/paint/Icons.cpp: a 24 unit square, stroked 1.8 in the colour of the
 // text they stand beside, which is why they are elements and not pictures.
 
-export type IconName = "round-history" | "last-trick" | "new-game" | "settings" | "rules" | "exit" | "online" | "pause" | "menu" | "chip" | "away" | "chevron" | "chevrons" | "back" | "play" | "fullscreen" | "close";
+export type IconName = "round-history" | "last-trick" | "new-game" | "settings" | "rules" | "exit" | "online" | "pause" | "menu" | "chip" | "away" | "chevron" | "chevrons" | "back" | "play" | "fullscreen" | "close" | "tutorial";
 
 function paths(...d: string[]): SVGElement[] {
   return d.map((each) => svg("path", { attrs: { d: each } }));
@@ -18,6 +18,8 @@ function shapes(name: IconName): SVGElement[] {
         svg("rect", { attrs: { x: "3", y: "6", width: "10", height: "14", rx: "1.5" } }),
         ...paths("M9 6V4.5A1.5 1.5 0 0 1 10.5 3h8A1.5 1.5 0 0 1 20 4.5v11a1.5 1.5 0 0 1-1.5 1.5H13"),
       ];
+    case "tutorial":
+      return paths("M2 9.5 12 5l10 4.5L12 14z", "M6.5 11.6V16c0 1.4 2.5 2.8 5.5 2.8s5.5-1.4 5.5-2.8v-4.4", "M22 9.5v5.5");
     case "new-game":
       return [svg("circle", { attrs: { cx: "12", cy: "12", r: "9" } }), ...paths("M12 7v10M7 12h10")];
     case "settings":

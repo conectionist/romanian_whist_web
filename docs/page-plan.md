@@ -181,6 +181,7 @@ table/     stage scaling, seat geometry, name panels, racks, hand, trick, lead m
            scoreboard, trick panel, bid strip, bid bubbles
 sheets/    round, history, last trick, final results, rules, settings, pause
 lobby/     main menu, solo setup, create and join, the table's lobby
+tutorial/  the desktop's 45-step lesson: its script, the table that plays the server's part, the coach and its layer
 i18n/      t(), plural and gender helpers, the generated catalogues
 dom/       element builders; text goes in only through textContent
 assets/    the generated asset manifest (§9)
@@ -1621,6 +1622,27 @@ is the page's share of it, from §12 and "Left for the server's phase 9" in §14
   checked the footer, About, the headers and a drain with images built from this branch. The run
   that published `sha-377e771` passed too.
 - **The owner approved** the phase on 2026-11-18.
+
+### The tutorial — M
+
+The desktop's lesson ([#44](https://github.com/conectionist/romanian_whist_web/issues/44)): a Tutorial button on the main
+menu, and 45 steps of one round at the real table, each with a title, a text, what it lights and rings, and the one
+thing that ends it.
+
+- **The first part is the lesson on a computer's table:** a window of 1366 by 686 or more, and a mouse's of 1162 by 584 and
+  up, where the desktop's table is laid out. The button shows only there. The compact table, the phone's and the upright
+  window's tables, with the wording of their small icon buttons, are the second part.
+- **No server.** `src/tutorial/` plays the server's part: `lesson.ts` and `messages.ts` hold the script and turn it into
+  messages the web app's decoder accepts, `lessonTable.ts` holds each one back until the coach lets it go and refuses a
+  card or a bid that is not asked for, and `coach.ts` is the state machine over the steps in `steps.ts`. A message of a
+  real game that arrives meanwhile is kept aside (`aside.ts`) and taken in after the lesson.
+- **What is drawn:** `coachLayer.ts` draws the dim with holes, the rings and the bubble, `placement.ts` finds the bubble
+  a place that covers nothing lit and as little else as it can, and `targets.ts` says where each part is. `guard.ts` and
+  `tutorial.ts` stop every press and key that is not the bubble's or the one asked for, and hide the dimmed parts from
+  a screen reader. `src/table/openCards.ts` draws the other players' cards face up, which only a lesson has.
+- **Pictures:** `look.html?lesson=N` plays the lesson to step N; the look tests walk it at three window sizes in both
+  languages and check each step: the bubble inside the window and off what is lit, its type at 15 pixels or more, and
+  something lit where the step names it.
 
 ### Phase 10 (optional): offline solo — M to L
 

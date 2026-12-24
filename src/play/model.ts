@@ -70,6 +70,9 @@ export interface TableModel {
   betSum: number;
   forbiddenBet: number | null;
   prompt: PromptView | null;
+  // The cards each seat holds, face up beside its name, in display order, by seat. Only the tutorial sets it: no snapshot
+  // does, and a hand in a snapshot is the permission to see it, which this is not.
+  open?: Card[][];
 }
 
 const NO_HAND: HandView = { entries: [], backs: 0, positions: [], playable: false };

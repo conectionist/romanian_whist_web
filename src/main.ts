@@ -46,6 +46,9 @@ import { LayoutWatch, type WindowLayout } from "./table/layoutWatch";
 import { TableScene } from "./table/renderer";
 import { TooSmall } from "./table/tooSmall";
 import { TableView } from "./table/view";
+import { Aside } from "./tutorial/aside";
+import { HUMAN_SEAT } from "./tutorial/lesson";
+import { Tutorial } from "./tutorial/tutorial";
 import "./table/styles/fonts.css";
 import "./table/styles/theme.css";
 import "./table/styles/table.css";
@@ -62,6 +65,7 @@ import "./table/styles/notice.css";
 import "./sheets/styles/sheet.css";
 import "./lobby/styles/lobby.css";
 import "./sheets/styles/phone.css";
+import "./tutorial/styles/coach.css";
 
 // The live page: the connection feeds the queue, which draws the table, and a click goes back
 // through the controller. A page is told what the connection is doing, and whether it is at a table,
@@ -99,7 +103,8 @@ const foreheadNotice = new ForeheadNotice();
 // The table as it is drawn and as the keys read it: an answer that waits to be taken counted, and no question while the
 // Forehead notice is up, so that nothing to answer shows, or can be answered, before the notice is read.
 function shownModel(): TableModel | null {
-  const model = controller.adjust(modelOf(store.state));
+  const adjusted = controller.adjust(modelOf(store.state));
+  const model = adjusted === null ? null : tutorial.openCards(adjusted);
   return model !== null && foreheadNotice.isUp ? { ...model, prompt: null } : model;
 }
 
@@ -136,6 +141,11 @@ const stillHere = new StillHere();
 
 // Anything the page sends answers the server's question whether the person is still there.
 function send(message: ClientMessage): boolean {
+  // A lesson plays the server's part for its own table, and the person's question whether they are here still goes to
+  // the real one.
+  if (tutorial.on && message.type !== "back") {
+    return tutorial.send(message);
+  }
   const sent = connection.send(message);
   if (sent) {
     stillHere.sent(performance.now());
@@ -197,11 +207,18 @@ const flow: Flow = new Flow({
 
 const sheets = new Sheets(
   {
-    closeMenu: () => flow.closeMenu(),
-    openMenu: (sheet) => flow.openMenu(sheet),
+    closeMenu: () => tutorial.press("close", () => flow.closeMenu()),
+    openMenu: (sheet) => unlessLesson(() => flow.openMenu(sheet)),
     continueRound: () => flow.continueRound(),
-    playAgain: () => flow.playAgain(),
-    mainMenu: () => flow.mainMenu(),
+    // The lesson's last step is the way out, and a way on from it: New Game opens on what was set up before.
+    playAgain: () =>
+      tutorial.on
+        ? tutorial.press("finish", () => {
+            flow.mainMenu();
+            flow.openMenu("new-game");
+          })
+        : flow.playAgain(),
+    mainMenu: () => tutorial.press("finish", () => flow.mainMenu()),
     resume: () => flow.resume(),
     askLeave: () => flow.askLeave(),
     settingsChanged: (values) => flow.changeSettings(values),
@@ -258,11 +275,18 @@ window.addEventListener("storage", (event) => {
   }
 });
 
+// A press on the web app's own controls does nothing while a lesson is on: the lesson asks for its own.
+function unlessLesson(run: () => void): void {
+  if (!tutorial.on) {
+    run();
+  }
+}
+
 const menuBar = new MenuBar({
-  newGame: () => flow.openMenu("new-game"),
-  settings: () => flow.openMenu("settings"),
-  rules: () => flow.openMenu("rules"),
-  exit: () => flow.exit(),
+  newGame: () => unlessLesson(() => flow.openMenu("new-game")),
+  settings: () => unlessLesson(() => flow.openMenu("settings")),
+  rules: () => unlessLesson(() => flow.openMenu("rules")),
+  exit: () => unlessLesson(() => flow.exit()),
 });
 
 // The language dialog again, from the main menu page. A new choice is kept and the page loaded anew in
@@ -346,15 +370,36 @@ keyboard.install();
 
 const announcer = new Announcer();
 
-const menuPage = new MenuPage({ newGame: () => flow.openMenu("new-game"), playOnline: () => flow.openMenu("online"), language: changeLanguage, settings: () => flow.openMenu("settings"), rules: () => flow.openMenu("rules"), about: () => flow.openMenu("about") });
+// What the connection says while a lesson is on waits here, and is taken in when the lesson ends: only the last sync and
+// what came after it say how things stand.
+const aside = new Aside();
+
+const tutorial = new Tutorial({
+  frame,
+  scene,
+  cardOnTable: (seat) => store.state.snapshot?.table.cards.find((played) => played.seat === seat)?.card ?? null,
+  deliver: (messages) => messages.forEach((message) => take(message)),
+  leave: () => flow.mainMenu(),
+  say: (text) => announcer.say(text),
+  kept: () => [announcer.element],
+  covered: () => appElement.inert,
+  ended: () => aside.release().forEach((message) => handle(message)),
+});
+
+const menuPage = new MenuPage({ newGame: () => flow.openMenu("new-game"), tutorial: () => tutorial.start(remembered.human.gender, Math.random), playOnline: () => flow.openMenu("online"), language: changeLanguage, settings: () => flow.openMenu("settings"), rules: () => flow.openMenu("rules"), about: () => flow.openMenu("about") });
 frame.append(menuPage.element, menuBar.element, notices.element, sheets.layer.element, announcer.element, rotateHint());
 // The notices ask what no sheet asks, and are answered only by their own buttons, so Tab reaches them from an
 // open sheet.
 sheets.layer.keepBeside(notices.element);
 
-scene.onHistory(() => flow.openMenu("history"));
-scene.onLastTrick(() => flow.openMenu("last-trick"));
-scene.onMenu(() => flow.escape());
+scene.onHistory(() => unlessLesson(() => flow.openMenu("history")));
+scene.onLastTrick(() =>
+  tutorial.press("lastTrick", () => {
+    flow.openMenu("last-trick");
+    tutorial.sheetShown();
+  }),
+);
+scene.onMenu(() => unlessLesson(() => flow.escape()));
 
 // Which table the window gets: the desktop's with its menu bar, the compact table of a tablet or a narrow window, or in a
 // small window the phone's. The last two have the whole window and controls of their own, with no menu bar. Or a window
@@ -377,6 +422,7 @@ function applyChoice(choice: LayoutChoice, size: WindowLayout["size"]): void {
   frame.style.setProperty("--scale", String(drawing.scale));
   menuBar.element.hidden = drawing.band === 0;
   menuBar.setUnder(drawing.under);
+  menuPage.offerTutorial(choice.kind === "desktop" && choice.fit === "laid");
   // The page under the notice takes no touch and no key, and is given back as it was.
   covered.tooSmall = choice.kind === "tooSmall";
   coverPage();
@@ -477,11 +523,24 @@ function render(): void {
   const state = store.state;
   const shown = flow.shown();
   const noTable = synced && !atTable(state);
-  const waiting = state.held === null ? "" : holdNote(state.held.waitingFor, seatingOf(state), secondsLeft());
+  // In the lesson the bubble says what the sheet waits for.
+  const waiting = state.held === null || tutorial.on ? "" : holdNote(state.held.waitingFor, seatingOf(state), secondsLeft());
   const link = state.table === null ? "" : linkFor(state.table.code, window.location.origin);
   const versions = versionsOf(serverInfo);
   menuPage.setSource(versions);
-  sheets.render(shown, state, { versions, continued: flow.continuedHold(), joinCode: flow.ui.joinCode, address: link, waiting, asking: flow.asking(), withoutBar: barlessNow, leaving: flow.leaveAsked() });
+  sheets.render(shown, state, {
+    versions,
+    continued: flow.continuedHold(),
+    joinCode: flow.ui.joinCode,
+    address: link,
+    waiting,
+    asking: flow.asking(),
+    withoutBar: barlessNow,
+    leaving: flow.leaveAsked(),
+    ...(tutorial.on ? { lesson: HUMAN_SEAT } : {}),
+  });
+  // The lesson's bubble, and its Leave tutorial, stand beside an open sheet, so the sheet is no modal dialog then.
+  sheets.layer.setBesideAsks("lesson", tutorial.on);
   menuBar.update(menuStateFor(state, true));
   menuPage.show(noTable);
   // The table under a sheet or the menu page takes neither clicks nor the keyboard, but for a round
@@ -497,6 +556,7 @@ function render(): void {
     kind: "warn",
     ...(lastStatus === "elsewhere" ? { action: { label: t("errors", "Play here"), run: () => window.location.reload() } } : {}),
   });
+  tutorial.rendered();
 }
 
 function showStillHere(): void {
@@ -539,7 +599,7 @@ function partsOf(shown: Shown | null): { count?: string; said?: string } {
 // Esc closes the sheet the menu bar or a corner button opened, and otherwise raises the pause menu,
 // or drops it again. A key held down acts once, and none acts on a page that is covered.
 document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && !event.repeat && !appElement.inert) {
+  if (event.key === "Escape" && !event.repeat && !appElement.inert && !tutorial.on) {
     flow.escape();
   }
 });
@@ -563,12 +623,21 @@ window.setInterval(() => {
 // The table as it was, so that a change of who is here can be told as news.
 let previousTable: TableState | null = null;
 
+// The message the queue is drawing now, which the lesson is told of once it is drawn.
+let appliedNow: ServerMessage | null = null;
+
 const queue = new PlaybackQueue(
   store,
   {
     relayout: async (change, animate) => {
+      const applied = appliedNow;
       await draw(change, animate);
       render();
+      if (tutorial.on && applied !== null) {
+        // A step lights things where they are, so it starts when nothing moves any more.
+        await scene.landed();
+        tutorial.drawn(applied);
+      }
     },
     finishMotion: () => scene.finishMotion(),
   },
@@ -580,6 +649,7 @@ const queue = new PlaybackQueue(
     arrived: (message, at) => foreheadNotice.arrived(message, at),
     replayBy: () => foreheadNotice.closesAt(),
     onApply: (message, change) => {
+      appliedNow = message;
       // Whether a sheet waits for this answer, asked before the flow takes the answer in.
       const answers = flow.asking();
       if (message.type === "sync") {
@@ -589,7 +659,7 @@ const queue = new PlaybackQueue(
       foreheadNotice.applied(message, store.state, performance.now());
       flow.onApply(message);
       // A round that begins says the notice's words with its own. A sync brings the notice back with no other word.
-      const said = message.type === "sync" && foreheadNotice.isUp ? noticeAnnouncement() : announcementFor(message, modelOf(store.state));
+      const said = message.type === "sync" && foreheadNotice.isUp ? noticeAnnouncement() : announcementFor(message, modelOf(store.state), tutorial.on ? HUMAN_SEAT : null);
       if (said !== null) {
         announcer.say(said);
       }
@@ -662,6 +732,15 @@ function handle(message: ServerMessage): void {
     restartNotice.told(message.deadline);
     return;
   }
+  if (tutorial.on && message.type !== "welcome") {
+    aside.keep(message);
+    return;
+  }
+  take(message);
+}
+
+// Takes a message of the table in: what the connection says, and what a lesson plays.
+function take(message: ServerMessage): void {
   // Making a solo table is answered with its state, and a closed table is the last word from it.
   if (message.type === "tableState") {
     status(message.state === "closed" ? "at no table" : "at a table");

@@ -1177,6 +1177,46 @@
       "context": "WindowMenus",
       "source": "Exit",
       "translation": "Ieșire"
+    },
+    {
+      "context": "tutorial",
+      "source": "In this tutorial you will learn, step by step, how to play Romanian Whist. The tutorial tells you what to tap and goes at your pace. You can end it whenever you like with Leave tutorial.",
+      "translation": "În acest tutorial vei învăța (pas cu pas) cum să joci Whist. Tutorialul îți va spune pe ce să apeși și va merge în ritmul tău. Poți încheia tutorialul oricând vrei apăsând pe „Ieși din tutorial”."
+    },
+    {
+      "context": "tutorial",
+      "source": "Now it is your turn. Your hand is a difficult one: three clubs, and hearts are trump. But you feel lucky, so you bid 0.\n\nTap the 0.",
+      "translation": "Acum e rândul tău. Ai o mână grea: trei trefle, iar atuul e inima roșie. Dar te simți norocos, așa că pariezi 0.\n\nApasă pe 0."
+    },
+    {
+      "context": "tutorial",
+      "source": "All three of your cards are clubs, so you may play any of them.\n\nPlay the Queen: tap it, then tap it again.\n\nIn a real game, a card you may not play is dimmed, and the panel on the left says why.",
+      "translation": "Toate cele trei cărți ale tale sunt trefle, deci poți pune oricare dintre ele.\n\nPune dama: apasă pe ea, apoi încă o dată.\n\nÎntr-un joc adevărat, cartea pe care nu ai voie să o pui apare întunecată, iar panoul din stânga îți spune de ce."
+    },
+    {
+      "context": "tutorial",
+      "source": "The cards of a finished trick are cleared away. If you missed what was played, Last trick shows it again.\n\nTap it.",
+      "translation": "Cărțile unei mâini terminate sunt strânse de pe masă. Dacă nu ai apucat să vezi ce s-a jucat, „Ultima mână” ți le arată din nou.\n\nApasă pe buton."
+    },
+    {
+      "context": "tutorial",
+      "source": "Here you see who played each card and who won the trick.\n\nTap Close to go on.",
+      "translation": "Aici apare cine a pus fiecare carte și cine a câștigat mâna.\n\nApasă pe „Închide” ca să mergi mai departe."
+    },
+    {
+      "context": "tutorial",
+      "source": "You have no spade. Rule 2: with no card of the suit that was led, you must play a trump. With no trump either (that is, no heart), rule 3 applies: you may play any card you like.\n\nPlay the Jack of clubs: tap it, then tap it again.",
+      "translation": "Nu ai nicio inimă neagră. Regula 2: dacă nu ai carte din suita primei cărți, trebuie să pui atu. Dacă nu ai nici atu (adică inimă roșie), se aplică regula 3: poți pune orice carte vrei.\n\nPune valetul de treflă: apasă pe el, apoi încă o dată."
+    },
+    {
+      "context": "tutorial",
+      "source": "In a game, the results stay up until you tap Continue.\n\nTap it now.",
+      "translation": "Într-un joc, rezultatele rămân pe ecran până apeși pe „Continuă”.\n\nApasă acum."
+    },
+    {
+      "context": "tutorial",
+      "source": "In the bar at the top you can open Settings, where you choose how fast the others play, and the Rules, where everything you have learned here is written in full. Exit (or the Esc key) pauses the game.",
+      "translation": "În bara de sus poți deschide „Setări”, de unde alegi cât de repede joacă ceilalți, și „Regulament”, unde găsești scris pe larg tot ce ai învățat aici. „Ieșire” (sau tasta Esc) pune jocul pe pauză."
     }
   ]
 }

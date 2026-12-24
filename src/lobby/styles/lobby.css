@@ -392,7 +392,7 @@ select.field option {
   flex: none;
 }
 
-/* The main menu page: the room, the plaque and two buttons, in a column centred on the page below
+/* The main menu page: the room, the plaque and its buttons, in a column centred on the page below
    the menu bar. */
 .menu-page {
   position: absolute;
@@ -438,6 +438,14 @@ select.field option {
 @media (max-height: 378px) {
   .menu-column {
     zoom: 0.52;
+  }
+}
+
+/* The lesson's button makes the column 600 tall: drawn smaller from 660 down, where it would no longer fit. Where the
+   button is not offered, the steps above are the only ones. */
+@media (max-height: 660px) {
+  .menu-column:has([data-menu-page="tutorial"]:not([hidden])) {
+    zoom: 0.85;
   }
 }
 

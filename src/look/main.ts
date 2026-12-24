@@ -25,6 +25,9 @@ import { TableScene } from "../table/renderer";
 import { rotateHint } from "../table/rotateHint";
 import { TABLE_PICTURES } from "../table/tableTop";
 import { TableView } from "../table/view";
+import { HUMAN_SEAT } from "../tutorial/lesson";
+import type { Step } from "../tutorial/coach";
+import { Tutorial } from "../tutorial/tutorial";
 import "../table/styles/fonts.css";
 import "../table/styles/theme.css";
 import "../table/styles/table.css";
@@ -41,6 +44,7 @@ import "../table/styles/notice.css";
 import "../sheets/styles/sheet.css";
 import "../lobby/styles/lobby.css";
 import "../sheets/styles/phone.css";
+import "../tutorial/styles/coach.css";
 
 // A look fixture: the desktop picture it pairs with, and the sync's fields the picture shows. The
 // page's own, in tests/look/fixtures, may also name a sheet that is open over the table, server
@@ -83,6 +87,9 @@ const VERSIONS: Versions = {
   protocol: 2,
 };
 
+// What a lesson is shown on: the window with its menu bar and no game yet.
+const LESSON_FIXTURE: Fixture = { shot: { file: "", width: 0, height: 0, view: "window" }, state: null };
+
 // The time the restart banner counts from, which the config's UTC makes the same on any machine.
 const BANNER_NOW = new Date(Date.UTC(2026, 10, 17, 18, 30));
 
@@ -103,7 +110,9 @@ async function main(): Promise<void> {
   const params = new URLSearchParams(window.location.search);
   // English unless the capture asks for Romanian, so the desktop's pictures are compared like for like.
   startIn(languageFromCode(params.get("lang")) ?? "en", document);
-  const first = fixtureNamed(params.get("shot") ?? "table-empty");
+  // A lesson is played from its start to the step asked for, on a table of its own.
+  const lessonAt = Number(params.get("lesson") ?? "0");
+  const first = lessonAt > 0 ? LESSON_FIXTURE : fixtureNamed(params.get("shot") ?? "table-empty");
   const then = params.get("then");
 
   if (first.page === "language") {
@@ -134,7 +143,7 @@ async function main(): Promise<void> {
   let shown = first;
   const setup = (): Setup => ({ ...defaults(seededRandom(1)), moreOptions: shown.open?.includes("more"), technicalOptions: shown.open?.includes("technical") });
   const sheets = new Sheets(NO_ACTIONS, { setup, profile: () => null, pace: storedPace }, seededRandom(1));
-  const menuPage = new MenuPage({ newGame: () => undefined, playOnline: () => undefined, language: () => undefined, settings: () => undefined, rules: () => undefined, about: () => undefined });
+  const menuPage = new MenuPage({ newGame: () => undefined, tutorial: () => undefined, playOnline: () => undefined, language: () => undefined, settings: () => undefined, rules: () => undefined, about: () => undefined });
   menuPage.setSource(VERSIONS);
   const notices = new Notices();
   const restartNotice = new RestartNotice(notices, new BannerRoom(frame, notices.element, () => scene.placeHint()));
@@ -143,7 +152,43 @@ async function main(): Promise<void> {
   let order: readonly string[] | undefined;
   let barlessNow = false;
   // What is open over the table, drawn again where the layout changes.
-  const drawSheet = () => sheets.render(sheetFor(store.state, ui), store.state, { continued: false, joinCode: null, address: "", waiting: "", asking: false, withoutBar: barlessNow, versions: VERSIONS });
+  const drawSheet = () => {
+    sheets.render(sheetFor(store.state, ui), store.state, {
+      continued: false,
+      joinCode: null,
+      address: "",
+      waiting: "",
+      asking: false,
+      withoutBar: barlessNow,
+      versions: VERSIONS,
+      ...(tutorial.on ? { lesson: HUMAN_SEAT } : {}),
+    });
+    tutorial.rendered();
+  };
+
+  // The lesson, played here by what a test asks of it. What it delivers is applied and drawn one message after another.
+  let delivery: Promise<void> = Promise.resolve();
+  const tutorial: Tutorial = new Tutorial({
+    frame,
+    scene,
+    cardOnTable: (seat) => store.state.snapshot?.table.cards.find((played) => played.seat === seat)?.card ?? null,
+    deliver: (messages) => {
+      delivery = delivery.then(async () => {
+        for (const message of messages) {
+          const change = store.apply(message, 0);
+          await draw(change);
+          menuPage.show(false);
+          drawSheet();
+          tutorial.drawn(message);
+        }
+      });
+    },
+    leave: () => void tutorial.send({ type: "leaveTable" }),
+    say: () => undefined,
+    kept: () => [],
+    covered: () => false,
+    ended: () => undefined,
+  });
 
   // The Forehead notice, which a capture asks for with ?notice=1 and a test raises or takes down. While it is up the table is
   // drawn with no question, as the web app draws it.
@@ -151,7 +196,8 @@ async function main(): Promise<void> {
   const shownModel = (): TableModel | null => {
     const model = modelOf(store.state);
     const ordered = model !== null && order !== undefined ? inGivenOrder(model, order) : model;
-    return ordered !== null && noticeUp ? { ...ordered, prompt: null } : ordered;
+    const opened = ordered === null ? null : tutorial.openCards(ordered);
+    return opened !== null && noticeUp ? { ...opened, prompt: null } : opened;
   };
   const draw = (change: Parameters<typeof scene.relayout>[1]) => {
     const model = shownModel();
@@ -169,6 +215,7 @@ async function main(): Promise<void> {
     frame.dataset.layout = choice.kind;
     frame.style.setProperty("--scale", String(drawing.scale));
     frame.style.setProperty("--band", bar !== null ? `${drawing.band}px` : "0px");
+    menuPage.offerTutorial(choice.kind === "desktop" && choice.fit === "laid");
     if (bar !== null) {
       bar.element.hidden = drawing.band === 0;
       bar.setUnder(drawing.under);
@@ -226,6 +273,72 @@ async function main(): Promise<void> {
     bar?.update(menuStateFor(store.state, true));
   };
 
+  // Answers what the step on show asks, as a person would, and waits for the lesson to come to rest.
+  const idle = async () => {
+    await delivery;
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    await delivery;
+  };
+  const answer = (step: Step) => {
+    const prompt = store.state.prompt?.body;
+    switch (step.ending) {
+      case "next":
+        tutorial.next();
+        break;
+      case "bid":
+        if (prompt?.kind === "bet") {
+          tutorial.send({ type: "bet", prompt: prompt.id, value: step.click[0].index });
+        }
+        break;
+      case "card":
+        if (prompt?.kind === "play" && prompt.hand !== undefined) {
+          tutorial.send({ type: "play", prompt: prompt.id, index: prompt.hand.indexOf(step.click[0].card as Card) });
+        }
+        break;
+      case "lastTrick":
+        tutorial.press("lastTrick", () => {
+          ui = { ...ui, menu: "last-trick" };
+          drawSheet();
+          tutorial.sheetShown();
+        });
+        break;
+      case "close":
+        tutorial.press("close", () => {
+          ui = { ...ui, menu: null };
+          drawSheet();
+        });
+        break;
+      case "continue":
+        if (store.state.held !== null) {
+          tutorial.send({ type: "continue", round: store.state.held.round });
+        }
+        break;
+      case "finish":
+        tutorial.press("finish", () => void tutorial.send({ type: "leaveTable" }));
+        break;
+    }
+  };
+  // Plays the lesson from where it is to this step, which is then on show. False if the lesson is over or never gets there.
+  const playTo = async (target: number): Promise<boolean> => {
+    if (!tutorial.on && tutorial.position === 0) {
+      tutorial.start("male", seededRandom(1));
+    }
+    for (let spins = 0; spins < 4000; spins++) {
+      await idle();
+      const step = tutorial.step;
+      if (step !== null && step.number >= target) {
+        return step.number === target;
+      }
+      if (!tutorial.on) {
+        return false;
+      }
+      if (step !== null) {
+        answer(step);
+      }
+    }
+    return false;
+  };
+
   // For the tests of motion: applies a server message as the queue would, and resolves when the
   // motion it started has ended.
   (window as unknown as { look: unknown }).look = {
@@ -244,6 +357,24 @@ async function main(): Promise<void> {
     tick: (now: number) => scene.updateCountdown(now),
     // Your card goes to the felt before the server has said it was played.
     playOwn: (card: string) => scene.playOwn(card as Card, false),
+    // Plays the lesson to this step, which is then on show; its answers, the step on show and whether it is over.
+    lesson: {
+      playTo,
+      step: () => tutorial.step?.number ?? 0,
+      shown: () => tutorial.step,
+      on: () => tutorial.on,
+      next: async () => {
+        tutorial.next();
+        await idle();
+      },
+      answer: async () => {
+        const step = tutorial.step;
+        if (step !== null) {
+          answer(step);
+        }
+        await idle();
+      },
+    },
     // Another sheet from the menus over the table, or none.
     openMenu: (menu: MenuSheet | null) => {
       ui = { ...ui, menu };
@@ -256,6 +387,9 @@ async function main(): Promise<void> {
 
   await scene.relayout(null, { kind: "sync", event: null, fresh: true }, false);
   await show(first);
+  if (lessonAt > 0) {
+    await playTo(lessonAt);
+  }
   document.body.dataset.firstStamps = stamps();
   if (then !== null) {
     await show(fixtureNamed(then));

@@ -425,11 +425,16 @@ the fonts are not asked for again.
 
 ## The tutorial
 
-A Tutorial button on the main menu, between New Game and Play online, starts the desktop's lesson: one round of
+A Tutorial button on the main menu, between New Game and Play online, starts a lesson: one round of
 the table's own game, with a coach that dims all but what a step is about, rings the one thing it asks for in gold
 and says it in a bubble. Its 45 steps end with Next or with the one press they ask for, and nothing is timed. It is
-offered where the table is laid out for a computer (see "Laid out tables"): a window of 1366 by 686 or more, or a
-mouse's of 1162 by 584 and up. The compact table and the phone's get it later.
+offered on every main menu and played on whatever table the window draws: the laid table, the compact one, the phone's,
+and the whole table in a window held upright, where the hint to turn the device sideways stays lit and usable. The
+words follow the table: a touch screen says tap, and where there is no menu bar the steps name the buttons at the top
+left.
+A bubble that covers more than a twentieth of any one place its step lights, as it does on the smaller phones, has a
+button in its corner that folds it to a small tab, which stands where nothing lit is and opens it again; what the step
+asks for can be pressed while it is folded, and each new step starts open.
 
 The server has no part in it. `src/tutorial/` plays the server's part from the script that the desktop's lesson
 has: the cards, the computer players' answers and the messages, which pass the same decoder as the server's.
@@ -439,8 +444,11 @@ there. The other players' cards lie face up beside their names, which no other g
 desktop's, in the `tutorial` context. A screen reader is told each step, and what is dimmed is out of its reach.
 
 `look.html` plays it for pictures: `look.html?lesson=12&lang=ro` shows step 12. `tests/look/tutorial.spec.ts` plays
-it through at 1920 by 1080, 1366 by 686 and 1162 by 584, in both languages, and checks each step, and
-`tests/e2e/tutorial.spec.ts` plays it by the mouse and by the keyboard alone.
+it through at 1920 by 1080, 1366 by 686 and 1162 by 584, in both languages, and checks each step;
+`tests/look/tutorialTables.spec.ts` does the same on the compact, the phone's and the upright tables, and checks the main
+menu in each window; `tests/e2e/tutorial.spec.ts` plays it by the mouse and by the keyboard alone, and
+`tests/e2e/tutorialTables.spec.ts` plays it by taps on the phone's and the compact table, turns the window and presses Full
+screen and Bigger table in the middle of it, folds the bubble by taps and by the keyboard, and checks the phone's scores.
 
 ## The Romanian
 

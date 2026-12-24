@@ -22,6 +22,8 @@ export interface KeyContext {
   // The keyboard is on Leave tutorial, or on the control the step asks for.
   onLeave: boolean;
   onAsked: boolean;
+  // The keyboard is on the button that folds the bubble away, or on the tab that opens it again.
+  onFold: boolean;
 }
 
 // The keys of the browser are left alone: Ctrl and Meta with anything, and the function keys.
@@ -37,7 +39,7 @@ export function ruleForKey(press: KeyPress, context: KeyContext): KeyRule {
     if (press.repeat || !plain) {
       return "swallow";
     }
-    if (context.onLeave) {
+    if (context.onLeave || context.onFold) {
       return "pass";
     }
     if (context.nextShown) {

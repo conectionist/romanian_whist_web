@@ -5,7 +5,7 @@ import { Coach, type Step } from "../../../src/tutorial/coach";
 import { HUMAN_SEAT, humanBid, humanPlays } from "../../../src/tutorial/lesson";
 import { LessonTable } from "../../../src/tutorial/lessonTable";
 import type { Cast } from "../../../src/tutorial/messages";
-import type { Words } from "../../../src/tutorial/steps";
+import type { How, Words } from "../../../src/tutorial/steps";
 
 export const CAST: Cast = [
   { name: "John", gender: "male", avatar: "man-white-hair-hat" },
@@ -43,7 +43,7 @@ export interface Rig {
   settle(): void;
 }
 
-export function rig(touched = false): Rig {
+export function rig(touched = false, how: () => How = () => ({ touched, bar: true, phone: false })): Rig {
   const store = new Store();
   const messages: ServerMessage[] = [];
   const shown: Step[] = [];
@@ -53,7 +53,7 @@ export function rig(touched = false): Rig {
   const waiting: ServerMessage[] = [];
   const table = new LessonTable(CAST, (group) => waiting.push(...group));
   const coach = new Coach(
-    { words: WORDS, touched: () => touched },
+    { words: WORDS, how },
     {
       shown: (step) => {
         shown.push(step);

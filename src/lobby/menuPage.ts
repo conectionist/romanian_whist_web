@@ -14,7 +14,7 @@ import { pageSourceUrl, serverSourceUrl, type Versions } from "../about/links";
 
 export interface MenuPageActions {
   newGame(): void;
-  // The tutorial's lesson, offered where the table is laid out for a computer.
+  // The tutorial's lesson.
   tutorial(): void;
   playOnline(): void;
   // Opens the language dialog again.
@@ -97,7 +97,6 @@ export class MenuPage {
       this.language,
     );
     this.element.hidden = true;
-    this.tutorial.hidden = true;
     this.newGame.addEventListener("click", () => actions.newGame());
     this.tutorial.addEventListener("click", () => actions.tutorial());
     this.online.addEventListener("click", () => actions.playOnline());
@@ -113,10 +112,5 @@ export class MenuPage {
 
   show(shown: boolean): void {
     this.element.hidden = !shown;
-  }
-
-  // The lesson's button shows where the table is laid out for a computer.
-  offerTutorial(offered: boolean): void {
-    this.tutorial.hidden = !offered;
   }
 }

@@ -383,6 +383,7 @@ const tutorial = new Tutorial({
   say: (text) => announcer.say(text),
   kept: () => [announcer.element],
   covered: () => appElement.inert,
+  table: () => ({ bar: !barlessNow, phone: chosenNow?.kind === "phone" }),
   ended: () => aside.release().forEach((message) => handle(message)),
 });
 
@@ -422,7 +423,6 @@ function applyChoice(choice: LayoutChoice, size: WindowLayout["size"]): void {
   frame.style.setProperty("--scale", String(drawing.scale));
   menuBar.element.hidden = drawing.band === 0;
   menuBar.setUnder(drawing.under);
-  menuPage.offerTutorial(choice.kind === "desktop" && choice.fit === "laid");
   // The page under the notice takes no touch and no key, and is given back as it was.
   covered.tooSmall = choice.kind === "tooSmall";
   coverPage();

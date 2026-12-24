@@ -2,9 +2,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ClientMessage } from "../../src/net/protocol";
 import { setLanguage } from "../../src/i18n/language";
 import { Coach, type Step } from "../../src/tutorial/coach";
-import { STEPS, type Ending, type Part } from "../../src/tutorial/steps";
+import { STEPS, type Ending, type How, type Part } from "../../src/tutorial/steps";
 import { announcementOf } from "../../src/tutorial/tutorial";
-import { CAST, WORDS, rig, walkTheLesson, type Rig } from "./support/lessonWalk";
+import { CAST, WORDS, press, rig, walkTheLesson, type Rig } from "./support/lessonWalk";
+
+// The desktop's table, with the menu bar, pressed with a mouse and with a finger.
+const CLICK: How = { touched: false, bar: true, phone: false };
+const TAP: How = { touched: true, bar: true, phone: false };
 
 afterEach(() => {
   setLanguage("en");
@@ -67,13 +71,13 @@ describe("the steps", () => {
     STEPS.forEach((step, index) => {
       expect(step.ending, `step ${index + 1}`).toBe(asks[index + 1] ?? "next");
       expect(step.title(WORDS), `step ${index + 1}`).not.toBe("");
-      expect(step.body(WORDS, false), `step ${index + 1}`).not.toBe("");
+      expect(step.body(WORDS, CLICK), `step ${index + 1}`).not.toBe("");
     });
   });
 
   it("call the game Romanian Whist, and never the bare Whist", () => {
     for (const step of STEPS) {
-      for (const text of [step.title(WORDS), step.body(WORDS, false), step.body(WORDS, true)]) {
+      for (const text of [step.title(WORDS), step.body(WORDS, CLICK), step.body(WORDS, TAP)]) {
         expect(text.match(/Whist/g)?.length ?? 0).toBe(text.match(/Romanian Whist/g)?.length ?? 0);
       }
     }
@@ -83,7 +87,7 @@ describe("the steps", () => {
     for (const language of ["en", "ro"] as const) {
       setLanguage(language);
       for (const step of STEPS) {
-        for (const text of [step.title(WORDS), step.body(WORDS, false), step.body(WORDS, true)]) {
+        for (const text of [step.title(WORDS), step.body(WORDS, CLICK), step.body(WORDS, TAP)]) {
           expect(text, `${language}: ${text}`).not.toMatch(/%[1-9n]/);
         }
       }
@@ -93,9 +97,9 @@ describe("the steps", () => {
   it("break a body into paragraphs where a press is asked for, and in the step on Forehead and Hidden", () => {
     const breaks: Record<number, number> = { 4: 3, 12: 1, 19: 2, 20: 1, 23: 1, 24: 1, 27: 1, 34: 1, 40: 1, 45: 1 };
     STEPS.forEach((step, index) => {
-      expect(step.body(WORDS, false).split("\n\n").length - 1, `step ${index + 1}`).toBe(breaks[index + 1] ?? 0);
+      expect(step.body(WORDS, CLICK).split("\n\n").length - 1, `step ${index + 1}`).toBe(breaks[index + 1] ?? 0);
     });
-    const forehead = STEPS[3].body(WORDS, false);
+    const forehead = STEPS[3].body(WORDS, CLICK);
     expect(forehead.split("\n").length - 1).toBe(8);
     expect(forehead).toContain("\n\nForehead\nNormally, ");
     expect(forehead).toContain("\n\nHidden\nIn a Hidden round ");
@@ -104,8 +108,8 @@ describe("the steps", () => {
   it("say tap where a touch screen says it, and leave the keys out of the three steps that name them", () => {
     const tapped = [1, 12, 19, 23, 24, 27, 40];
     STEPS.forEach((step, index) => {
-      const click = step.body(WORDS, false);
-      const tap = step.body(WORDS, true);
+      const click = step.body(WORDS, CLICK);
+      const tap = step.body(WORDS, TAP);
       if (tapped.includes(index + 1)) {
         expect(tap, `step ${index + 1}`).not.toBe(click);
         expect(tap).not.toMatch(/[Cc]lick/);
@@ -115,24 +119,24 @@ describe("the steps", () => {
       }
     });
     for (const number of [12, 19, 27]) {
-      expect(STEPS[number - 1].body(WORDS, true)).not.toMatch(/\bpress\b|\bkeys?\b/);
-      expect(STEPS[number - 1].body(WORDS, false)).toMatch(/\bpress\b/);
+      expect(STEPS[number - 1].body(WORDS, TAP)).not.toMatch(/\bpress\b|\bkeys?\b/);
+      expect(STEPS[number - 1].body(WORDS, CLICK)).toMatch(/\bpress\b/);
     }
-    expect(STEPS[11].body(WORDS, true)).toMatch(/\n\nTap the 0\.$/);
-    expect(STEPS[18].body(WORDS, true)).toContain("Play the Queen: tap it, then tap it again.\n\nIn a real game, a card you may not play is dimmed, and the panel on the left says why.");
-    expect(STEPS[26].body(WORDS, true)).toMatch(/\n\nPlay the Jack of clubs: tap it, then tap it again\.$/);
+    expect(STEPS[11].body(WORDS, TAP)).toMatch(/\n\nTap the 0\.$/);
+    expect(STEPS[18].body(WORDS, TAP)).toContain("Play the Queen: tap it, then tap it again.\n\nIn a real game, a card you may not play is dimmed, and the panel on the left says why.");
+    expect(STEPS[26].body(WORDS, TAP)).toMatch(/\n\nPlay the Jack of clubs: tap it, then tap it again\.$/);
     // In Romanian a touch screen says "apasă" as a mouse does, with no key.
     setLanguage("ro");
-    expect(STEPS[11].body(WORDS, true)).toMatch(/\n\nApasă pe 0\.$/);
-    expect(STEPS[18].body(WORDS, true)).toContain("Pune dama: apasă pe ea, apoi încă o dată.\n\nÎntr-un joc adevărat");
-    expect(STEPS[26].body(WORDS, true)).toMatch(/\n\nPune valetul de treflă: apasă pe el, apoi încă o dată\.$/);
+    expect(STEPS[11].body(WORDS, TAP)).toMatch(/\n\nApasă pe 0\.$/);
+    expect(STEPS[18].body(WORDS, TAP)).toContain("Pune dama: apasă pe ea, apoi încă o dată.\n\nÎntr-un joc adevărat");
+    expect(STEPS[26].body(WORDS, TAP)).toMatch(/\n\nPune valetul de treflă: apasă pe el, apoi încă o dată\.$/);
   });
 
   it("word the menu step for the menu bar", () => {
-    expect(STEPS[43].body(WORDS, false)).toMatch(/^In the bar at the top you can open Settings/);
-    expect(STEPS[43].body(WORDS, false)).toMatch(/Exit \(or the Esc key\) pauses the game\.$/);
+    expect(STEPS[43].body(WORDS, CLICK)).toMatch(/^In the bar at the top you can open Settings/);
+    expect(STEPS[43].body(WORDS, CLICK)).toMatch(/Exit \(or the Esc key\) pauses the game\.$/);
     setLanguage("ro");
-    expect(STEPS[43].body(WORDS, false)).toMatch(/^În bara de sus poți deschide „Setări”/);
+    expect(STEPS[43].body(WORDS, CLICK)).toMatch(/^În bara de sus poți deschide „Setări”/);
   });
 
   it("ring all a step lights, unless the step names a ring or asks for a press", () => {
@@ -284,7 +288,7 @@ describe("the coach", () => {
   it("is built from any list of steps, so a short one can be walked", () => {
     const shown: number[] = [];
     const coach = new Coach(
-      { words: WORDS, touched: () => false },
+      { words: WORDS, how: () => CLICK },
       { shown: (step) => shown.push(step.number), hidden: () => undefined, release: () => undefined, finished: () => undefined, left: () => undefined },
       STEPS.slice(0, 2),
     );
@@ -297,8 +301,117 @@ describe("the coach", () => {
   });
 });
 
+// The words of a step for each table the lesson is drawn on: with a menu bar or without one, and the phone's own.
+describe("the steps' words on each table", () => {
+  const FORMS: { name: string; how: How }[] = [
+    { name: "the desktop's table", how: { touched: false, bar: true, phone: false } },
+    { name: "the desktop's table under a finger", how: { touched: true, bar: true, phone: false } },
+    { name: "the compact table", how: { touched: true, bar: false, phone: false } },
+    { name: "the compact table with a mouse", how: { touched: false, bar: false, phone: false } },
+    { name: "the phone's table", how: { touched: true, bar: false, phone: true } },
+  ];
+  const text = (number: number, how: How) => STEPS[number - 1].body(WORDS, how);
+
+  it("are the same on every table but at the three steps that name what only some tables have", () => {
+    const named = [22, 43, 44];
+    STEPS.forEach((step, index) => {
+      for (const touched of [false, true]) {
+        const bar = text(index + 1, { touched, bar: true, phone: false });
+        for (const { how } of FORMS.filter((form) => form.how.touched === touched)) {
+          if (!named.includes(index + 1)) {
+            expect(text(index + 1, how), `step ${index + 1}`).toBe(bar);
+          }
+        }
+      }
+      expect(step.title(WORDS), `step ${index + 1}`).not.toBe("");
+    });
+  });
+
+  it("tell the phone's table about its two arrows at step 22, and no other table", () => {
+    const phone = text(22, FORMS[4].how);
+    expect(phone).toContain("The double arrow above it folds it away and opens it again. The single arrow shows the columns that do not fit.");
+    expect(phone).not.toContain("The small tab on its edge");
+    for (const { name, how } of FORMS.slice(0, 4)) {
+      expect(text(22, how), name).toContain("The small tab on its edge folds it away and opens it again.");
+      expect(text(22, how), name).not.toContain("double arrow");
+    }
+    setLanguage("ro");
+    expect(text(22, FORMS[4].how)).toContain("Săgeata dublă de deasupra o strânge și o deschide la loc. Săgeata simplă arată coloanele care nu încap.");
+    expect(text(22, FORMS[0].how)).not.toContain("Săgeata dublă");
+  });
+
+  it("send the menu steps to the buttons at the top left where there is no menu bar", () => {
+    for (const { name, how } of FORMS.slice(2)) {
+      expect(text(43, how), name).toMatch(/It opens from here, and during a game from the second button at the top left\.$/);
+      expect(text(43, how), name).not.toContain("button at the top left of the table");
+      expect(text(44, how), name).toBe("The first button at the top left pauses the game. From there you can open Settings, where you choose how fast the others play, and the Rules, where everything you have learned here is written in full.");
+    }
+    for (const { name, how } of FORMS.slice(0, 2)) {
+      expect(text(43, how), name).toMatch(/and during a game from the button at the top left of the table\.$/);
+      expect(text(44, how), name).toMatch(/^In the bar at the top you can open Settings/);
+      expect(text(44, how), name).toMatch(/Exit \(or the Esc key\) pauses the game\.$/);
+    }
+  });
+
+  it("are in Romanian for each of them, and leave no placeholder in any language", () => {
+    const named = [22, 43, 44];
+    setLanguage("en");
+    const english = FORMS.map(({ how }) => named.map((number) => text(number, how)));
+    for (const language of ["en", "ro"] as const) {
+      setLanguage(language);
+      for (const { name, how } of FORMS) {
+        STEPS.forEach((_step, index) => {
+          expect(text(index + 1, how), `${language} ${name} step ${index + 1}`).not.toMatch(/%[1-9n]/);
+        });
+      }
+    }
+    // Each of the three steps has Romanian words on every table, which are not the English.
+    FORMS.forEach(({ name, how }, form) => {
+      named.forEach((number, at) => {
+        expect(text(number, how), `${name}, step ${number}`).not.toBe(english[form][at]);
+      });
+    });
+    expect(text(43, FORMS[4].how)).toContain("Se deschide de aici, iar în timpul jocului din al doilea buton din stânga sus.");
+    expect(text(44, FORMS[4].how)).toBe("Primul buton din stânga sus pune jocul pe pauză. De acolo poți deschide „Setări”, de unde alegi cât de repede joacă ceilalți, și „Regulament”, unde găsești scris pe larg tot ce ai învățat aici.");
+  });
+
+  it("flag the two steps about the whole of the scores, so that the phone's table shows every column then", () => {
+    expect(STEPS.map((step, index) => (step.wholeScores === true ? index + 1 : 0)).filter((number) => number > 0)).toEqual([22, 41]);
+    const walk = walkTheLesson();
+    expect(walk.steps.filter((step) => step.wholeScores).map((step) => step.number)).toEqual([22, 41]);
+  });
+
+  it("are built again when the table changes under a step, and the step is not announced or started again", () => {
+    let how = FORMS[0].how;
+    const rigged = rig(false, () => how);
+    // Nothing is on show yet.
+    expect(rigged.coach.reword()).toBeNull();
+    rigged.table.start();
+    rigged.settle();
+    while (rigged.coach.current !== null && rigged.coach.current.number < 22) {
+      press(rigged, rigged.coach.current);
+      rigged.settle();
+    }
+    const { coach, shown } = rigged;
+    expect(coach.current?.number).toBe(22);
+    expect(coach.current?.body).toContain("The small tab on its edge");
+    const count = shown.length;
+    how = FORMS[4].how;
+    const again = coach.reword();
+    expect(again?.number).toBe(22);
+    expect(again?.body).toContain("The double arrow above it");
+    expect(coach.current?.body).toBe(again?.body);
+    expect(shown.length).toBe(count);
+    // The same words come back as the table goes back to what it was.
+    how = FORMS[0].how;
+    expect(coach.reword()?.body).toContain("The small tab on its edge");
+    coach.leave();
+    expect(coach.reword()).toBeNull();
+  });
+});
+
 describe("what a screen reader hears of a step", () => {
-  const step = (title: string, body: string): Step => ({ number: 1, count: 1, title, body, lit: [], click: [], ending: "next" });
+  const step = (title: string, body: string): Step => ({ number: 1, count: 1, title, body, lit: [], click: [], ending: "next", wholeScores: false });
 
   it("is the title and the text, each line a sentence of its own", () => {
     expect(announcementOf(step("Welcome!", "One.\n\nTwo."))).toBe("Welcome! One. Two.");

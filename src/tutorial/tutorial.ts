@@ -10,7 +10,7 @@ import { CoachLayer } from "./coachLayer";
 import { Guard, type KeyContext } from "./guard";
 import { LessonTable } from "./lessonTable";
 import { openHandsOf } from "./openHands";
-import type { Ending } from "./steps";
+import type { Ending, How } from "./steps";
 import { Targets } from "./targets";
 
 // The lesson as a table, a teacher and a layer, joined to a window: the part of the server it plays, the coach that
@@ -32,6 +32,8 @@ export interface TutorialHost {
   kept(): HTMLElement[];
   // Whether the web app is covered, by the notice for a window too small for it: the notice's keys and button are its own.
   covered(): boolean;
+  // The table as the window has it now: whether it has the menu bar, and whether it is the phone's.
+  table(): { bar: boolean; phone: boolean };
   // The lesson is over and its table closed: the host takes up what it set aside.
   ended(): void;
 }
@@ -50,6 +52,10 @@ export class Tutorial {
   private running = false;
   // What was hidden from a screen reader, and what it said before.
   private readonly hidden = new Map<HTMLElement, string | null>();
+  // What the texts were last worded for, and what notices the window and the table changing.
+  private worded: How | null = null;
+  private watcher: MutationObserver | null = null;
+  private redrawing = false;
 
   constructor(private readonly host: TutorialHost) {
     this.targets = new Targets(host.frame, { cardOnTable: (seat) => host.cardOnTable(seat) });
@@ -86,7 +92,7 @@ export class Tutorial {
     const words = wordsOf(cast, { bid: headingBid(), taken: headingTaken(), points: headingPoints(), run: headingRun() });
     const table = new LessonTable(cast, (messages) => this.deliver(messages));
     const coach = new Coach(
-      { words, touched },
+      { words, how: () => this.howNow() },
       {
         shown: (step) => this.shown(step),
         hidden: () => this.dropped(),
@@ -103,6 +109,7 @@ export class Tutorial {
     this.host.scene.holdPanelsOpen(true);
     this.guard.install();
     this.mark();
+    this.watch();
     table.start();
   }
 
@@ -116,12 +123,21 @@ export class Tutorial {
     this.table?.drawn(message);
   }
 
-  // The window was drawn again: the lit parts may have moved.
+  // The window was drawn again: the lit parts may have moved, and the table may be another one, which words its step and its
+  // icon buttons another way.
   rendered(): void {
-    if (this.running) {
-      this.mark();
-      this.layer.refresh();
+    if (!this.running) {
+      return;
     }
+    this.mark();
+    const now = this.howNow(false);
+    if (this.worded !== null && (now.touched !== this.worded.touched || now.bar !== this.worded.bar || now.phone !== this.worded.phone)) {
+      const step = this.coach?.reword();
+      if (step !== null && step !== undefined) {
+        this.layer.show(step);
+      }
+    }
+    this.layer.refresh();
   }
 
   // The table as the lesson shows it: each other seat's cards face up beside its name.
@@ -167,16 +183,20 @@ export class Tutorial {
 
   private finish(): void {
     this.running = false;
+    this.watcher?.disconnect();
+    this.watcher = null;
     this.guard.remove();
     this.layer.hide();
     this.unmark();
     delete this.host.frame.dataset.lesson;
+    this.host.scene.holdAllColumns(false);
     this.host.scene.holdPanelsOpen(false);
     this.table = null;
     this.coach = null;
   }
 
   private shown(step: Step): void {
+    this.host.scene.holdAllColumns(step.wholeScores);
     this.layer.show(step);
     this.mark();
     this.host.say(announcementOf(step));
@@ -186,8 +206,34 @@ export class Tutorial {
   }
 
   private dropped(): void {
+    this.host.scene.holdAllColumns(false);
     this.layer.hide();
     this.mark();
+  }
+
+  // What the texts are worded for now. `keep` says the answer is what the step being built is worded for.
+  private howNow(keep = true): How {
+    const how = { touched: touched(), ...this.host.table() };
+    if (keep) {
+      this.worded = how;
+    }
+    return how;
+  }
+
+  // The table changes without a message of the lesson: a window turned or resized, Full screen entered, a hint or the Bigger
+  // table panel put up or away. What the layer draws itself does not count, or it would never rest.
+  private watch(): void {
+    this.watcher = new MutationObserver((records) => {
+      if (this.redrawing || records.every((record) => this.layer.element.contains(record.target))) {
+        return;
+      }
+      this.redrawing = true;
+      requestAnimationFrame(() => {
+        this.redrawing = false;
+        this.rendered();
+      });
+    });
+    this.watcher.observe(this.host.frame, { subtree: true, childList: true, attributes: true, characterData: true });
   }
 
   // The elements the step asks to be pressed.
@@ -200,7 +246,7 @@ export class Tutorial {
     if (!(target instanceof Node)) {
       return false;
     }
-    return this.layer.holds(target) || this.asked().some((node) => node.contains(target));
+    return this.layer.holds(target) || this.asked().some((node) => node.contains(target)) || this.targets.kept().some((node) => node.contains(target));
   }
 
   private context(): KeyContext {
@@ -217,13 +263,14 @@ export class Tutorial {
       nextShown: step !== null && step.ending === "next",
       askedDigit,
       onLeave: active === this.layer.leave,
-      onAsked: active !== null && asked.some((node) => node.contains(active)),
+      onAsked: active !== null && [...asked, ...this.targets.kept()].some((node) => node.contains(active)),
+      onFold: this.layer.isFold(active),
     };
   }
 
-  // Tab and Shift+Tab stay among the asked control and the bubble's buttons.
+  // Tab and Shift+Tab stay among the asked control, the buttons the lesson keeps usable and the bubble's buttons.
   private move(step: 1 | -1): void {
-    const stops = [...this.asked(), ...(this.layer.next === null ? [] : [this.layer.next]), this.layer.leave];
+    const stops = [...this.asked(), ...this.targets.keptButtons(), ...this.layer.buttons];
     const at = stops.findIndex((stop) => stop === document.activeElement || stop.contains(document.activeElement));
     const to = at < 0 ? (step === 1 ? 0 : stops.length - 1) : (at + step + stops.length) % stops.length;
     stops[to].focus({ preventScroll: true });
@@ -231,7 +278,7 @@ export class Tutorial {
 
   // Everything but the lesson's layer, the live region and the control asked for is out of a screen reader's reach.
   private mark(): void {
-    const keep = [this.layer.element, ...this.host.kept(), ...this.asked()];
+    const keep = [this.layer.element, ...this.host.kept(), ...this.asked(), ...this.targets.kept()];
     const wanted = new Set<HTMLElement>();
     const visit = (parent: HTMLElement): void => {
       for (const child of Array.from(parent.children)) {

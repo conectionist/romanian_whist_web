@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  FOLD_SHARE,
   JOINED,
   LOOKS,
   MARGIN,
@@ -12,14 +13,18 @@ import {
   bottom,
   choose,
   countLeft,
+  coversLit,
   fit,
   fitAnywhere,
   intersects,
   lightOf,
   place,
+  placeFixed,
+  placeFoldable,
   right,
   titlePixels,
   type Look,
+  type Placement,
   type Rect,
   type Ring,
   type Size,
@@ -230,9 +235,71 @@ describe("where the bubble stands", () => {
     const placed = place(tall, { x: 0, y: 0, w: 600, h: 500 }, lit, lit, NOTHING);
     expect(placed?.scrolls).toBe(true);
     expect(placed?.box.h).toBe(500 - 2 * MARGIN);
-    expect(placed?.look).toEqual(LOOKS[19]);
+    // The widest look of the smallest type that the window is wide enough for, which has the least to scroll.
+    expect(placed?.look).toEqual({ width: 500, scale: 0.79 });
     const small = place(measure, WINDOW, lit, lit, NOTHING);
     expect(small?.scrolls).toBe(false);
+  });
+
+  it("scrolls in a look whose foot fits, passing over the looks it does not fit", () => {
+    const tall = (look: Look): Size | null => (look.width < 380 ? null : { w: look.width, h: 900 });
+    const placed = place(tall, { x: 0, y: 0, w: 420, h: 300 }, lit, lit, NOTHING);
+    expect(placed?.scrolls).toBe(true);
+    expect(placed?.look).toEqual({ width: 380, scale: 0.79 });
+    // A window too narrow for any of them has no bubble at all.
+    expect(place(tall, { x: 0, y: 0, w: 380, h: 300 }, lit, lit, NOTHING)).toBeNull();
+  });
+
+  it("keeps off a control that stays usable, as it keeps off what is lit", () => {
+    const control: Rect = { x: 600, y: 300, w: 120, h: 80 };
+    const other: Rect[] = [{ x: 100, y: 100, w: 100, h: 60 }];
+    const placed = place(measure, WINDOW, other, other, NOTHING, [control]);
+    expect(placed?.litCovered).toBe(0);
+    expect(intersects(placed?.box as Rect, avoiding([control], [])[0])).toBe(false);
+  });
+
+  it("covers what is lit before a control that stays usable, where it must cover one", () => {
+    // The window is as tall as the bubble and has room for it in one of two columns: the one over the lit place on the right,
+    // or the one over the control on the left, which is as large. Ties go to the left, so that the control is the one covered
+    // unless it is the dearer.
+    const window: Rect = { x: 0, y: 0, w: 700, h: 260 };
+    const litPlace: Rect = { x: 380, y: 20, w: 300, h: 200 };
+    const control: Rect = { x: 20, y: 20, w: 300, h: 200 };
+    const tall = (look: Look): Size => ({ w: Math.max(look.width, 330), h: 236 });
+    const placed = place(tall, window, [litPlace], [litPlace], NOTHING, [control]);
+    expect(placed?.litCovered).toBeGreaterThan(0);
+    expect(intersects(placed?.box as Rect, control)).toBe(false);
+  });
+
+  it("covers all of what is lit before a sliver of a control that stays usable", () => {
+    // The bubble can stand over the lit place on the right, or over the left edge of a thin control, which is the lesser area.
+    const window: Rect = { x: 0, y: 0, w: 700, h: 260 };
+    const litPlace: Rect = { x: 380, y: 20, w: 300, h: 200 };
+    const control: Rect = { x: 330, y: 20, w: 15, h: 200 };
+    const tall = (look: Look): Size => ({ w: Math.max(look.width, 330), h: 236 });
+    const placed = place(tall, window, [litPlace], [litPlace], NOTHING, [control]);
+    expect(placed?.litCovered).toBeGreaterThan(0);
+    expect(intersects(placed?.box as Rect, control)).toBe(false);
+  });
+
+  it("keeps off a control that stays usable when nothing is lit, where the middle of the window would cover it", () => {
+    const control: Rect = { x: 500, y: 250, w: 360, h: 180 };
+    const placed = place(measure, WINDOW, [], [], NOTHING, [control]);
+    expect(placed?.side).toBe("none");
+    expect(intersects(placed?.box as Rect, control)).toBe(false);
+    // With nothing in the way it is in the middle, as before.
+    const free = place(measure, WINDOW, [], [], NOTHING, []);
+    expect(free?.box.x).toBe(Math.round(WINDOW.w / 2 - (free?.box.w ?? 0) / 2));
+  });
+
+  it("keeps off the control itself when nothing is lit and only a place close to it is left", () => {
+    // The room right of the control is narrower than the bubble with the distance kept from the control, but not than the bubble.
+    const window: Rect = { x: 0, y: 0, w: 700, h: 260 };
+    const control: Rect = { x: 12, y: 12, w: 340, h: 236 };
+    const flat = (look: Look): Size => ({ w: Math.max(look.width, 330), h: 100 });
+    const placed = place(flat, window, [], [], NOTHING, [control]);
+    expect(placed?.side).toBe("none");
+    expect(intersects(placed?.box as Rect, control)).toBe(false);
   });
 
   it("covers a sheet as little as a panel, and is told where the table is", () => {
@@ -256,5 +323,113 @@ describe("the step count in the foot", () => {
     // Leave is long: the room runs from 24 + 140 + 22 = 186 to 330 - 24 - 16 - 70 = 220, and the count is 30 wide.
     expect(countLeft(330, 24, 140, 30, 70)).toBe(188);
     expect(countLeft(330, 24, 140, 40, 70)).toBeNull();
+  });
+});
+
+describe("when a bubble can be folded away", () => {
+  const large: Rect = { x: 100, y: 100, w: 600, h: 400 };
+
+  it("never covers anything when nothing is lit", () => {
+    expect(coversLit({ x: 0, y: 0, w: 500, h: 300 }, [])).toBe(false);
+  });
+
+  it("is not for a sliver over something large", () => {
+    // A strip 10 high over a place 400 high is 2.5% of it.
+    expect(coversLit({ x: 0, y: 90, w: 800, h: 20 }, [large])).toBe(false);
+    expect(coversLit({ x: 0, y: 90, w: 800, h: 50 }, [large])).toBe(true);
+  });
+
+  it("is for more than FOLD_SHARE of a small place, and not for as much as that", () => {
+    expect(FOLD_SHARE).toBe(0.05);
+    const small: Rect = { x: 200, y: 200, w: 40, h: 40 };
+    // 5% of 1600 is 80: four across and twenty down is exactly that, and one more row is over it.
+    expect(coversLit({ x: 150, y: 150, w: 54, h: 70 }, [small])).toBe(false);
+    expect(coversLit({ x: 150, y: 150, w: 54, h: 71 }, [small])).toBe(true);
+  });
+
+  it("is not for a box that lies beside what is lit, or touches its edge", () => {
+    expect(coversLit({ x: 700, y: 100, w: 100, h: 400 }, [large])).toBe(false);
+    expect(coversLit({ x: 0, y: 0, w: 100, h: 100 }, [large])).toBe(false);
+  });
+
+  it("counts each place on its own, and not what is covered of them all", () => {
+    const apart: Rect = { x: 800, y: 100, w: 600, h: 400 };
+    // 3% of each of two large places is 6% in all, and is no reason.
+    const both: Rect = { x: 600, y: 100, w: 300, h: 72 };
+    expect(coversLit(both, [large, apart])).toBe(false);
+    // A small place covered whole is a reason, whatever else is lit.
+    const small: Rect = { x: 720, y: 400, w: 30, h: 30 };
+    expect(coversLit({ x: 700, y: 390, w: 80, h: 60 }, [large, apart, small])).toBe(true);
+  });
+
+  it("ignores a place with no area", () => {
+    expect(coversLit({ x: 0, y: 0, w: 500, h: 500 }, [{ x: 50, y: 50, w: 0, h: 20 }])).toBe(false);
+  });
+});
+
+describe("where the tab a bubble folds to stands", () => {
+  const tab: Size = { w: 190, h: 50 };
+  const small: Rect = { x: 0, y: 0, w: 754, h: 247 };
+
+  it("is of the size it is given, inside the window and off what is lit", () => {
+    const lit: Rect[] = [{ x: 300, y: 60, w: 160, h: 90 }];
+    const placed = placeFixed(tab, small, lit, lit, NOTHING);
+    expect(placed?.box.w).toBe(tab.w);
+    expect(placed?.box.h).toBe(tab.h);
+    expect(placed?.litCovered).toBe(0);
+    const box = placed?.box as Rect;
+    expect(box.x).toBeGreaterThanOrEqual(MARGIN);
+    expect(box.y).toBeGreaterThanOrEqual(MARGIN);
+    expect(right(box)).toBeLessThanOrEqual(small.w - MARGIN);
+    expect(bottom(box)).toBeLessThanOrEqual(small.h - MARGIN);
+    expect(intersects(box, avoiding(lit, lit)[0])).toBe(false);
+  });
+
+  it("keeps off a control that stays usable, and off every place lit across the window's middle", () => {
+    const lit: Rect[] = [{ x: 150, y: 100, w: 450, h: 60 }];
+    const control: Rect = { x: 12, y: 12, w: 330, h: 60 };
+    const placed = placeFixed(tab, small, lit, [], NOTHING, [control]);
+    expect(placed?.litCovered).toBe(0);
+    expect(intersects(placed?.box as Rect, control)).toBe(false);
+    expect(intersects(placed?.box as Rect, avoiding(lit, [])[0])).toBe(false);
+  });
+
+  it("is nowhere in a window it does not fit, and is never squeezed to fit as a bubble's text is", () => {
+    expect(placeFixed(tab, { x: 0, y: 0, w: 200, h: 247 }, [], [], NOTHING)).toBeNull();
+    expect(placeFixed(tab, { x: 0, y: 0, w: 754, h: 60 }, [], [], NOTHING)).toBeNull();
+  });
+});
+
+describe("the bubble and its fold button", () => {
+  const lit: Rect = { x: 100, y: 100, w: 400, h: 200 };
+  const at = (box: Rect): Placement => ({ box, side: "none", along: 0, covered: 0, litCovered: 0, look: LOOKS[0], scrolls: false });
+  const over = at({ x: 100, y: 100, w: 300, h: 100 });
+  const beside = at({ x: 600, y: 100, w: 300, h: 100 });
+  // What the bubble is placed with, and how often.
+  const placing = (answers: { plain: Placement | null; room: Placement | null }) => {
+    const asked: boolean[] = [];
+    return { asked, placeWith: (room: boolean) => (asked.push(room), room ? answers.room : answers.plain) };
+  };
+
+  it("has no button, and is placed once, where it covers little", () => {
+    const { asked, placeWith } = placing({ plain: beside, room: over });
+    expect(placeFoldable(placeWith, [lit])).toEqual({ placement: beside, foldable: false });
+    expect(asked).toEqual([false]);
+  });
+
+  it("is placed again with room for the button where it covers much, and has it", () => {
+    const { asked, placeWith } = placing({ plain: over, room: over });
+    expect(placeFoldable(placeWith, [lit])).toEqual({ placement: over, foldable: true });
+    expect(asked).toEqual([false, true]);
+  });
+
+  it("has no button when the place with room for it covers little, and keeps that place", () => {
+    const { placeWith } = placing({ plain: over, room: beside });
+    expect(placeFoldable(placeWith, [lit])).toEqual({ placement: beside, foldable: false });
+  });
+
+  it("has nothing where it fits nowhere, with or without the room", () => {
+    expect(placeFoldable(placing({ plain: null, room: over }).placeWith, [lit])).toEqual({ placement: null, foldable: false });
+    expect(placeFoldable(placing({ plain: over, room: null }).placeWith, [lit])).toEqual({ placement: null, foldable: false });
   });
 });

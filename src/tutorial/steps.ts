@@ -71,13 +71,22 @@ export interface Words {
   run: string;
 }
 
+// What the text is worded for: a touch screen, a table with the menu bar and not the small icon buttons in its place, and the
+// phone's table, whose score panel has arrows of its own.
+export interface How {
+  touched: boolean;
+  bar: boolean;
+  phone: boolean;
+}
+
 export interface StepDef {
   when: Trigger;
   ending: Ending;
   lit: Spot[];
+  // The phone's table shows every score column while the step is on, which its panel leaves some out of.
+  wholeScores?: boolean;
   title(words: Words): string;
-  // The text, worded for a touch screen when `touched`.
-  body(words: Words, touched: boolean): string;
+  body(words: Words, how: How): string;
 }
 
 const after = (): Trigger => ({ kind: "after" });
@@ -138,7 +147,7 @@ export const STEPS: StepDef[] = ringed([
     ending: "next",
     lit: [],
     title: () => t("tutorial", "Welcome!"),
-    body: (_w, touched) => (touched ? t("tutorial", "In this tutorial you will learn, step by step, how to play Romanian Whist. The tutorial tells you what to tap and goes at your pace. You can end it whenever you like with Leave tutorial.") : t("tutorial", "In this tutorial you will learn, step by step, how to play Romanian Whist. The tutorial tells you what to click and goes at your pace. You can end it whenever you like with Leave tutorial.")),
+    body: (_w, how) => (how.touched ? t("tutorial", "In this tutorial you will learn, step by step, how to play Romanian Whist. The tutorial tells you what to tap and goes at your pace. You can end it whenever you like with Leave tutorial.") : t("tutorial", "In this tutorial you will learn, step by step, how to play Romanian Whist. The tutorial tells you what to click and goes at your pace. You can end it whenever you like with Leave tutorial.")),
   },
   // 2
   {
@@ -226,7 +235,7 @@ export const STEPS: StepDef[] = ringed([
     ending: "bid",
     lit: [bidStrip(), hand(), trump(), bidButton()],
     title: () => t("tutorial", "Your bid"),
-    body: (_w, touched) => (touched ? t("tutorial", "Now it is your turn. Your hand is a difficult one: three clubs, and hearts are trump. But you feel lucky, so you bid 0.\n\nTap the 0.") : t("tutorial", "Now it is your turn. Your hand is a difficult one: three clubs, and hearts are trump. But you feel lucky, so you bid 0.\n\nClick the 0, or press the 0 key.")),
+    body: (_w, how) => (how.touched ? t("tutorial", "Now it is your turn. Your hand is a difficult one: three clubs, and hearts are trump. But you feel lucky, so you bid 0.\n\nTap the 0.") : t("tutorial", "Now it is your turn. Your hand is a difficult one: three clubs, and hearts are trump. But you feel lucky, so you bid 0.\n\nClick the 0, or press the 0 key.")),
   },
   // 13
   {
@@ -282,7 +291,7 @@ export const STEPS: StepDef[] = ringed([
     ending: "card",
     lit: [hand(), handCard(1), tableCards()],
     title: () => t("tutorial", "Your turn"),
-    body: (_w, touched) => (touched ? t("tutorial", "All three of your cards are clubs, so you may play any of them.\n\nPlay the Queen: tap it, then tap it again.\n\nIn a real game, a card you may not play is dimmed, and the panel on the left says why.") : t("tutorial", "All three of your cards are clubs, so you may play any of them.\n\nPlay the Queen: click it, or press 1.\n\nThe keys 1 to 8 play your cards, counted from the left. In a real game, a card you may not play is dimmed, and the panel on the left says why.")),
+    body: (_w, how) => (how.touched ? t("tutorial", "All three of your cards are clubs, so you may play any of them.\n\nPlay the Queen: tap it, then tap it again.\n\nIn a real game, a card you may not play is dimmed, and the panel on the left says why.") : t("tutorial", "All three of your cards are clubs, so you may play any of them.\n\nPlay the Queen: click it, or press 1.\n\nThe keys 1 to 8 play your cards, counted from the left. In a real game, a card you may not play is dimmed, and the panel on the left says why.")),
   },
   // 20
   {
@@ -305,8 +314,12 @@ export const STEPS: StepDef[] = ringed([
     when: after(),
     ending: "next",
     lit: [scoreboard()],
+    wholeScores: true,
     title: () => t("tutorial", "The score table"),
-    body: (w) => t("tutorial", "This table shows every player's bid (%1), tricks won (%2), points (%3) and run (%4). The small tab on its edge folds it away and opens it again.", [w.bid, w.taken, w.points, w.run]),
+    body: (w, how) =>
+      how.phone
+        ? t("tutorial", "This table shows every player's bid (%1), tricks won (%2), points (%3) and run (%4). The double arrow above it folds it away and opens it again. The single arrow shows the columns that do not fit.", [w.bid, w.taken, w.points, w.run])
+        : t("tutorial", "This table shows every player's bid (%1), tricks won (%2), points (%3) and run (%4). The small tab on its edge folds it away and opens it again.", [w.bid, w.taken, w.points, w.run]),
   },
   // 23
   {
@@ -314,7 +327,7 @@ export const STEPS: StepDef[] = ringed([
     ending: "lastTrick",
     lit: [lastTrickButton()],
     title: () => t("tutorial", "Last trick"),
-    body: (_w, touched) => (touched ? t("tutorial", "The cards of a finished trick are cleared away. If you missed what was played, Last trick shows it again.\n\nTap it.") : t("tutorial", "The cards of a finished trick are cleared away. If you missed what was played, Last trick shows it again.\n\nClick it.")),
+    body: (_w, how) => (how.touched ? t("tutorial", "The cards of a finished trick are cleared away. If you missed what was played, Last trick shows it again.\n\nTap it.") : t("tutorial", "The cards of a finished trick are cleared away. If you missed what was played, Last trick shows it again.\n\nClick it.")),
   },
   // 24
   {
@@ -322,7 +335,7 @@ export const STEPS: StepDef[] = ringed([
     ending: "close",
     lit: [lastTrickSheetSpot(), lastTrickClose()],
     title: () => t("tutorial", "The last trick, again"),
-    body: (_w, touched) => (touched ? t("tutorial", "Here you see who played each card and who won the trick.\n\nTap Close to go on.") : t("tutorial", "Here you see who played each card and who won the trick.\n\nClick Close to go on.")),
+    body: (_w, how) => (how.touched ? t("tutorial", "Here you see who played each card and who won the trick.\n\nTap Close to go on.") : t("tutorial", "Here you see who played each card and who won the trick.\n\nClick Close to go on.")),
   },
   // 25
   {
@@ -346,7 +359,7 @@ export const STEPS: StepDef[] = ringed([
     ending: "card",
     lit: [hand(), handCard(2), trump(), tableCards()],
     title: () => t("tutorial", "Rules 2 and 3"),
-    body: (_w, touched) => (touched ? t("tutorial", "You have no spade. Rule 2: with no card of the suit that was led, you must play a trump. With no trump either (that is, no heart), rule 3 applies: you may play any card you like.\n\nPlay the Jack of clubs: tap it, then tap it again.") : t("tutorial", "You have no spade. Rule 2: with no card of the suit that was led, you must play a trump. With no trump either (that is, no heart), rule 3 applies: you may play any card you like.\n\nPlay the Jack of clubs: click it, or press 1.")),
+    body: (_w, how) => (how.touched ? t("tutorial", "You have no spade. Rule 2: with no card of the suit that was led, you must play a trump. With no trump either (that is, no heart), rule 3 applies: you may play any card you like.\n\nPlay the Jack of clubs: tap it, then tap it again.") : t("tutorial", "You have no spade. Rule 2: with no card of the suit that was led, you must play a trump. With no trump either (that is, no heart), rule 3 applies: you may play any card you like.\n\nPlay the Jack of clubs: click it, or press 1.")),
   },
   // 28
   {
@@ -450,13 +463,14 @@ export const STEPS: StepDef[] = ringed([
     ending: "continue",
     lit: [continueButton()],
     title: () => t("tutorial", "Continue"),
-    body: (_w, touched) => (touched ? t("tutorial", "In a game, the results stay up until you tap Continue.\n\nTap it now.") : t("tutorial", "In a game, the results stay up until you click Continue.\n\nClick it now.")),
+    body: (_w, how) => (how.touched ? t("tutorial", "In a game, the results stay up until you tap Continue.\n\nTap it now.") : t("tutorial", "In a game, the results stay up until you click Continue.\n\nClick it now.")),
   },
   // 41
   {
     when: game("roundComplete"),
     ending: "next",
     lit: [scoreboard(), runColumn()],
+    wholeScores: true,
     title: () => t("tutorial", "Runs"),
     body: () => t("tutorial", "The points add up from round to round. Five exact bids in a row earn 10 points (this is called a bonus), and five misses in a row cost 10 (this is called a penalty); the 1-card rounds do not count for this. Each new round is started by the next player round the table."),
   },
@@ -474,7 +488,10 @@ export const STEPS: StepDef[] = ringed([
     ending: "next",
     lit: [finalHistory()],
     title: () => t("tutorial", "Round history"),
-    body: () => t("tutorial", "Round history lists every round of the game: each player's bid, tricks and score. It opens from here, and during a game from the button at the top left of the table."),
+    body: (_w, how) =>
+      how.bar
+        ? t("tutorial", "Round history lists every round of the game: each player's bid, tricks and score. It opens from here, and during a game from the button at the top left of the table.")
+        : t("tutorial", "Round history lists every round of the game: each player's bid, tricks and score. It opens from here, and during a game from the second button at the top left."),
   },
   // 44
   {
@@ -482,7 +499,10 @@ export const STEPS: StepDef[] = ringed([
     ending: "next",
     lit: [menuBar()],
     title: () => t("tutorial", "The menus"),
-    body: () => t("tutorial", "In the bar at the top you can open Settings, where you choose how fast the others play, and the Rules, where everything you have learned here is written in full. Exit (or the Esc key) pauses the game."),
+    body: (_w, how) =>
+      how.bar
+        ? t("tutorial", "In the bar at the top you can open Settings, where you choose how fast the others play, and the Rules, where everything you have learned here is written in full. Exit (or the Esc key) pauses the game.")
+        : t("tutorial", "The first button at the top left pauses the game. From there you can open Settings, where you choose how fast the others play, and the Rules, where everything you have learned here is written in full."),
   },
   // 45
   {

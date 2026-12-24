@@ -181,7 +181,7 @@ table/     stage scaling, seat geometry, name panels, racks, hand, trick, lead m
            scoreboard, trick panel, bid strip, bid bubbles
 sheets/    round, history, last trick, final results, rules, settings, pause
 lobby/     main menu, solo setup, create and join, the table's lobby
-tutorial/  the desktop's 45-step lesson: its script, the table that plays the server's part, the coach and its layer
+tutorial/  the 45-step lesson, on every table: its script, the table that plays the server's part, the coach and its layer
 i18n/      t(), plural and gender helpers, the generated catalogues
 dom/       element builders; text goes in only through textContent
 assets/    the generated asset manifest (§9)
@@ -1629,9 +1629,26 @@ The desktop's lesson ([#44](https://github.com/conectionist/romanian_whist_web/i
 menu, and 45 steps of one round at the real table, each with a title, a text, what it lights and rings, and the one
 thing that ends it.
 
-- **The first part is the lesson on a computer's table:** a window of 1366 by 686 or more, and a mouse's of 1162 by 584 and
-  up, where the desktop's table is laid out. The button shows only there. The compact table, the phone's and the upright
-  window's tables, with the wording of their small icon buttons, are the second part.
+- **The lesson is on every table.** The first part drew it on the computer's laid table, 1366 by 686 or more, and a mouse's
+  of 1162 by 584 and up. The second part brings it to the compact table, the phone's and the whole table in an upright
+  window, and the Tutorial button is on every main menu. What differs is in the table, not in the lesson: the three
+  buttons of the main menu are drawn smaller by height where a window is short, and the phone's menu keeps its type and
+  has its gaps tight; the other players' cards stand by their panels on each table, from the layout, clear of every panel
+  and button (`placeCompactRows`, `placePhoneRows` and `placeWholeRows` in `openCards.ts`); the round chip stands for the
+  round panel, and the pause button of the compact and phone tables for the menu bar. The wording follows the table: step
+  22 names the phone's two arrows, and steps 43 and 44 name the buttons at the top left where there is no menu bar
+  (`How` in `steps.ts`). Steps 22 and 41 hold every column of the phone's scores shown while they are on show, and
+  let them go after. The hint to turn the tablet or the phone sideways, the phone's Full screen or Bigger table control
+  with its panel, and the menu bar's Full screen button stay lit and usable at every step, and the bubble stands off them.
+  When the table changes under a step, by a window turned or resized, Full screen or a panel put up, the coach lights and
+  places the step again.
+- **The bubble folds away.** A bubble that covers more than a twentieth of the area of any one place its step lights
+  (`coversLit` in `placement.ts`, on the holes the dim draws) has a button in its corner, and its title keeps clear of
+  it. The button folds the bubble to a tab that shows the step's count, which `placeFixed` places off what is lit and
+  what stays usable, and the tab opens the bubble again in its place. The dim, the lights and the shield are the same
+  folded, so what the step asks for can be pressed; a new step starts open, and a redraw of the same step keeps the
+  state. The button and the tab are stops of the lesson's own Tab cycle, and Enter and Space on them press them and do
+  nothing else (`onFold` in `guard.ts`). On the laid table and on tablets no bubble covers that much, so no button shows.
 - **No server.** `src/tutorial/` plays the server's part: `lesson.ts` and `messages.ts` hold the script and turn it into
   messages the web app's decoder accepts, `lessonTable.ts` holds each one back until the coach lets it go and refuses a
   card or a bid that is not asked for, and `coach.ts` is the state machine over the steps in `steps.ts`. A message of a
@@ -1640,9 +1657,14 @@ thing that ends it.
   a place that covers nothing lit and as little else as it can, and `targets.ts` says where each part is. `guard.ts` and
   `tutorial.ts` stop every press and key that is not the bubble's or the one asked for, and hide the dimmed parts from
   a screen reader. `src/table/openCards.ts` draws the other players' cards face up, which only a lesson has.
-- **Pictures:** `look.html?lesson=N` plays the lesson to step N; the look tests walk it at three window sizes in both
-  languages and check each step: the bubble inside the window and off what is lit, its type at 15 pixels or more, and
-  something lit where the step names it.
+- **Pictures:** `look.html?lesson=N` plays the lesson to step N; the look tests walk it at three window sizes of the laid
+  table, and at nine more of the compact, the phone's and the whole table, in both languages, and check each step: the
+  bubble inside the window and off what is lit and what stays usable, its type at 15 pixels or more or scrolling with its
+  foot in view, something lit where the step names it, and each seat's open cards in view and clear of every panel. In the
+  smallest phone windows the bubble cannot stand beside everything lit, and the tests then ask only that it is inside the
+  window and off the controls that stay usable. They also check that the fold button is there exactly when the bubble
+  covers more than a twentieth of a lit place, and that the tab it folds to is inside the window and covers neither what
+  is lit nor a control that stays usable.
 
 ### Phase 10 (optional): offline solo — M to L
 

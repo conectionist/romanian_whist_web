@@ -187,6 +187,7 @@ async function main(): Promise<void> {
     say: () => undefined,
     kept: () => [],
     covered: () => false,
+    table: () => ({ bar: !barlessNow, phone: chosenNow?.kind === "phone" }),
     ended: () => undefined,
   });
 
@@ -215,7 +216,6 @@ async function main(): Promise<void> {
     frame.dataset.layout = choice.kind;
     frame.style.setProperty("--scale", String(drawing.scale));
     frame.style.setProperty("--band", bar !== null ? `${drawing.band}px` : "0px");
-    menuPage.offerTutorial(choice.kind === "desktop" && choice.fit === "laid");
     if (bar !== null) {
       bar.element.hidden = drawing.band === 0;
       bar.setUnder(drawing.under);

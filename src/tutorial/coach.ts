@@ -1,7 +1,7 @@
 import type { Card } from "../net/protocol";
 import { humanBid, playsOf } from "./lesson";
 import type { Mark } from "./messages";
-import { STEPS, type Ending, type Spot, type StepDef, type Words } from "./steps";
+import { STEPS, type Ending, type How, type Spot, type StepDef, type Words } from "./steps";
 
 // The tutorial's teacher: 45 steps, each started by something in the game and ended by one press. It owns
 // no element and reads no table: the lesson feeds it what happens and shows what it says. The game is held
@@ -17,6 +17,8 @@ export interface Step {
   // What a press goes through to, for a step that asks for one. Empty for "next".
   click: Spot[];
   ending: Ending;
+  // The phone's table shows every score column while the step is on.
+  wholeScores: boolean;
 }
 
 export interface CoachEvents {
@@ -34,8 +36,8 @@ export interface CoachEvents {
 
 export interface CoachOptions {
   words: Words;
-  // Whether the table is touched, which the texts are worded for.
-  touched(): boolean;
+  // What the texts are worded for, asked each time a step is built.
+  how(): How;
 }
 
 export class Coach {
@@ -112,6 +114,15 @@ export class Coach {
     if (this.onShow !== null && this.onShow.ending === "next") {
       this.advance();
     }
+  }
+
+  // The step on show, worded again for a table that has changed under it: null when none is on show.
+  reword(): Step | null {
+    if (this.onShow === null) {
+      return null;
+    }
+    this.onShow = this.build(this.at);
+    return this.onShow;
   }
 
   leave(): void {
@@ -265,10 +276,11 @@ export class Coach {
       number: index + 1,
       count: this.steps.length,
       title: def.title(this.options.words),
-      body: def.body(this.options.words, this.options.touched()),
+      body: def.body(this.options.words, this.options.how()),
       lit,
       click,
       ending: def.ending,
+      wholeScores: def.wholeScores === true,
     };
   }
 }

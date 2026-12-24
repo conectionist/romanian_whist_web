@@ -187,7 +187,8 @@ describe("what the live region says of a game", () => {
       { bet: 1, won: 1, roundScore: 0, total: 19, wins: 0, losses: 0 },
     ] };
     const said = announcementFor(game({ kind: "roundScored", result }));
-    expect(said).toBe("Round 3 is scored. You: +6, total 34. Ana: −1, total 41. Bogdan: +5, total 28. Cristina: 0, total 19.");
+    // Each seat's total in the message is from before the round: the total said is after it.
+    expect(said).toBe("Round 3 is scored. You: +6, total 40. Ana: −1, total 40. Bogdan: +5, total 33. Cristina: 0, total 19.");
     expect(said).toBe(roundAnnouncement(result as never, snapshot));
   });
 

@@ -1,4 +1,5 @@
 import { winnerAnnouncement } from "../sheets/gameOverSheet";
+import { scoreAfter } from "../sheets/historySheet";
 import { sheetNumber } from "../sheets/parts";
 import { cardInSentence, cardNameFor, suitName } from "../table/cardNames";
 import { foreheadSentence, foreheadTitle } from "../table/foreheadNotice";
@@ -21,8 +22,9 @@ function signed(points: number): string {
   return points > 0 ? `+${points}` : sheetNumber(points);
 }
 
+// A seat's total in the message is the one it had before the round, so the total said is the one the sheets show after it.
 export function roundAnnouncement(result: RoundResult, snapshot: Snapshot): string {
-  const scores = result.seats.map((seat, index) => t("announce", "%1: %2, total %3.", [nameOf(snapshot, index), signed(seat.roundScore), sheetNumber(seat.total)]));
+  const scores = result.seats.map((seat, index) => t("announce", "%1: %2, total %3.", [nameOf(snapshot, index), signed(seat.roundScore), scoreAfter(seat)]));
   return [t("announce", "Round %1 is scored.", [result.index + 1]), ...scores].join(" ");
 }
 

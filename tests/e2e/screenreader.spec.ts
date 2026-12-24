@@ -51,8 +51,18 @@ test("a screen reader is told the table: its cards and name panels have names, a
   expect(lines.filter((line) => /(wins|win) the trick\.$/.test(line))).toHaveLength(1);
   const scored = lines.filter((line) => line.startsWith("Round 1 is scored."));
   expect(scored).toHaveLength(1);
-  expect(scored[0]).toMatch(/You: [+−]?\d+, total \d+\. Ana: [+−]?\d+, total \d+\./);
+  expect(scored[0]).toMatch(/You: [+−]?\d+, total −?\d+\. Ana: [+−]?\d+, total −?\d+\./);
   expect(lines.findIndex((line) => line.startsWith("Round 1 is scored."))).toBe(lines.length - 1);
+  // Every total is 0 before the first round: each total said is the seat's score in it, as the round's sheet shows it after.
+  const number = (text: string) => Number(text.replace("−", "-").replace("+", ""));
+  const totals = Array.from(scored[0].matchAll(/(\S+): ([+−]?\d+), total (−?\d+)\./g), ([, name, score, total]) => ({ name, score, total }));
+  expect(totals).toHaveLength(3);
+  // The sheet's rows are in the order of the seats, as the sentence is, and the result is the cell with the arrow.
+  for (const [seat, { name, score, total }] of totals.entries()) {
+    expect(number(total), `${name}'s total`).toBe(number(score));
+    const result = page.locator(`.sheet[data-sheet="round"] .sheet-table [data-row="${seat}"]`).filter({ hasText: "→" });
+    await expect(result, `${name}'s result on the sheet`).toHaveText(new RegExp(`→ ${total}$`));
+  }
 });
 
 test("it is told in Romanian in a Romanian page, to the desktop's words", async ({ page }) => {

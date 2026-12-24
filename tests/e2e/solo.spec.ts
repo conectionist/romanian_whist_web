@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { answer, decide, waitForTurn } from "./support";
+import { answer, waitForTurn } from "./support";
 
 async function table(page: Page) {
   return {
@@ -204,8 +204,7 @@ test.describe("with the cards flying", () => {
     await expect(page.locator("body")).toHaveAttribute("data-status", "at a table");
     // A bid, a card, and the next round's bid: the first trick has been played in between.
     for (let decisions = 0; decisions < 3; decisions++) {
-      await decide(page);
-      await expect(page.locator(".bidstrip:not([hidden]) .opt:not(:disabled), .hand .hcard.playable:not([hidden])")).toHaveCount(0);
+      await answer(page);
       await waitForTurn(page);
     }
     // Your card and the three computer players' flew; the queue did not catch up on them.

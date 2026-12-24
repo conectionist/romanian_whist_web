@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { ASK, createTable, joinByCode, joinByLink, playUntil, sheet } from "./online";
+import { questionOf, taken } from "./support";
 
 const seatOf = (page: Page, name: string) => page.locator(".seat:not([hidden])", { has: page.locator(".name-text", { hasText: name }) });
 
@@ -290,8 +291,9 @@ test.describe("with the cards flying", () => {
       if ((await bet.count()) === 0) {
         break;
       }
+      const before = await questionOf(alice);
       await bet.first().click();
-      await expect(asked).toHaveCount(0);
+      await taken(alice, before);
     }
     const blind = alice.locator(".hand .hcard.playable");
     await expect(blind).toHaveCount(1);

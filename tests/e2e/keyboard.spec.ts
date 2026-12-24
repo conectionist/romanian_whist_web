@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { ASK, answerByKeys, dealByKeys, playToTheResults, sheet, tabTo, untilCardsToChooseFrom } from "./keyboard";
 import { visitor, withServer } from "./ownServer";
+import { questionOf, taken } from "./support";
 
 // Nothing flies, so what is on the table is what the server last said.
 test.beforeEach(async ({ page }) => {
@@ -196,8 +197,9 @@ test("Space closes the round sheet the game only rests on, with the keyboard on 
 
   for (let answers = 0; answers < 2; answers++) {
     await page.locator(ASK).first().waitFor();
+    const before = await questionOf(page);
     await answerByKeys(page, answers);
-    await expect(page.locator(ASK)).toHaveCount(0);
+    await taken(page, before);
   }
   const round = sheet(page, "round");
   await expect(round).toBeVisible({ timeout: 20_000 });

@@ -366,7 +366,7 @@ test.describe("the edge panels' choice", () => {
 test.describe("tapping through your plate", () => {
   test.use({ viewport: { width: 800, height: 360 }, ...touch });
 
-  test("picks a card under it with the first tap and plays it with the second", async ({ page }) => {
+  test("plays a card under it with one tap", async ({ page }) => {
     // The round waits for you when it is over, so the card you played is still on the table when the test looks.
     await page.goto("/?solo=3&seed=7&speed=4&wait=1");
     await stripUp(page);
@@ -386,9 +386,6 @@ test.describe("tapping through your plate", () => {
       return null;
     });
     expect(under, "a playable card under your plate").not.toBeNull();
-    const card = page.locator(`.hand .hcard[data-card="${under!.name}"]`);
-    await page.touchscreen.tap(under!.x, under!.y);
-    await expect(card).toHaveClass(/selected/);
     await page.touchscreen.tap(under!.x, under!.y);
     await expect(page.locator(`.trick .card[data-card="${under!.name}"]`)).toBeVisible();
   });
@@ -444,7 +441,6 @@ test.describe("the layout changing in the middle of a game", () => {
     await page.locator(".hand .hcard.playable").first().waitFor();
     const card = page.locator(".hand .hcard.playable").first();
     const name = await card.getAttribute("data-card");
-    await tapCard(page, card);
     await tapCard(page, card);
     expect(await page.evaluate(() => document.getAnimations().length), "the card is in the air").toBeGreaterThan(0);
     await page.setViewportSize({ width: 1280, height: 800 });

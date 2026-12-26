@@ -88,18 +88,16 @@ describe("holding on to a pick", () => {
 });
 
 describe("what a press on a card does", () => {
-  it("plays at once for a mouse and a pen", () => {
-    for (const pointer of ["mouse", "pen"]) {
+  it("plays at once for a mouse, a pen and a finger", () => {
+    for (const pointer of ["mouse", "pen", "touch"]) {
       expect(pressOn(pointer, false), pointer).toBe("play");
       expect(pressOn(pointer, true), pointer).toBe("play");
     }
   });
 
-  it("picks the card for a first touch or Enter and plays it for a second on the same card", () => {
-    for (const pointer of ["touch", "keyboard"]) {
-      expect(pressOn(pointer, false), pointer).toBe("select");
-      expect(pressOn(pointer, true), pointer).toBe("play");
-    }
+  it("picks the card for a first Enter and plays it for a second on the same card", () => {
+    expect(pressOn("keyboard", false)).toBe("select");
+    expect(pressOn("keyboard", true)).toBe("play");
   });
 });
 

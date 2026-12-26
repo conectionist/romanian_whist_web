@@ -556,7 +556,7 @@ test.describe("under a finger", () => {
     await page.touchscreen.tap(own!.x, own!.y);
   }
 
-  test("is taught by taps: a tap on what is not asked does nothing, and a card asked for is picked by a first tap and played by a second", async ({ page }) => {
+  test("is taught by taps: a tap on what is not asked does nothing, and a card asked for is played by one tap", async ({ page }) => {
     test.setTimeout(120_000);
     const problems: string[] = [];
     page.on("pageerror", (error) => problems.push(error.message));
@@ -589,9 +589,6 @@ test.describe("under a finger", () => {
       await tapOn(page, `.hand .hcard[data-card="${card}"]`);
     }
     expect(await state(page)).toBe(before);
-    await tapOn(page, '.hand .hcard[data-card="QC"]');
-    await expect(page.locator('.hand .hcard[data-card="QC"]')).toHaveClass(/selected/);
-    await onShow(page, 19);
     await tapOn(page, '.hand .hcard[data-card="QC"]');
     await onShow(page, 20);
     expect(problems).toEqual([]);

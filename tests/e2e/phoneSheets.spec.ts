@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { createTable, sheet } from "./online";
-import { NOTICE, questionOf, readNotice, tapCard, taken, unfold } from "./support";
+import { NOTICE, playByTap, questionOf, readNotice, unfold } from "./support";
 
 // The sheets and pages of the phone's table, played by touch at the window of a phone held sideways: where each opens,
 // that it closes to the one it was opened from, and the games that go through them.
@@ -26,7 +26,7 @@ async function opens(page: Page, name: string, placement: string): Promise<void>
   expect(await sheet(page, name).evaluate((node) => node.scrollTop)).toBe(0);
 }
 
-// Answers what the table asks, by touch: a bid is one tap and a card is two, the first picking it.
+// Answers what the table asks, by touch: a bid or a card is one tap.
 async function answerByTouch(page: Page): Promise<boolean> {
   // A Forehead round opens with a notice, which is read first and is not an answer.
   if ((await page.locator(NOTICE).count()) > 0) {
@@ -41,25 +41,13 @@ async function answerByTouch(page: Page): Promise<boolean> {
     return false;
   }
   const slot = await page.evaluate(() => Math.min(...Array.from(document.querySelectorAll<HTMLElement>(".hand .hcard.playable"), (card) => Number(card.dataset.slot))));
-  const card = page.locator(`.hand .hcard.playable[data-slot="${slot}"]`);
-  const question = await questionOf(page);
-  // The prompt may close between looking at the hand and tapping it, and a card drawn as playable a moment after its
-  // answer was taken is not the next question's: a tap on it picks nothing. The card is played by a tap on it once it is
-  // picked.
+  // The prompt may close between looking at the hand and tapping it.
   try {
-    for (let tries = 0; tries < 20; tries++) {
-      await tapCard(page, card, 3000);
-      if (await card.evaluate((node) => node.classList.contains("selected"), undefined, { timeout: 3000 })) {
-        await tapCard(page, card, 3000);
-        await taken(page, question);
-        return true;
-      }
-      await page.waitForTimeout(50);
-    }
+    await playByTap(page, page.locator(`.hand .hcard.playable[data-slot="${slot}"]`), 3000);
   } catch {
     return false;
   }
-  return false;
+  return true;
 }
 
 // Plays what is asked and goes on at every round's end, until the results are up.

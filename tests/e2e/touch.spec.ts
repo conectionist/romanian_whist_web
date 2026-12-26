@@ -16,13 +16,10 @@ const sheet = (page: Page, name: string) => page.locator(`.sheet[data-sheet="${n
 const bids = (page: Page) => page.locator(".bidstrip:not([hidden]) .opt:not(:disabled):not([hidden])");
 const playable = (page: Page) => page.locator(".hand .hcard.playable");
 
-// The first or the last card that can be played, by its place in the fan: the order of the elements is
-// not the order they are shown in.
-async function cardAt(page: Page, end: "first" | "last"): Promise<Locator> {
-  const slot = await page.evaluate((which) => {
-    const slots = Array.from(document.querySelectorAll<HTMLElement>(".hand .hcard.playable"), (card) => Number(card.dataset.slot));
-    return which === "first" ? Math.min(...slots) : Math.max(...slots);
-  }, end);
+// The first card that can be played, by its place in the fan: the order of the elements is not the order
+// they are shown in.
+async function firstCard(page: Page): Promise<Locator> {
+  const slot = await page.evaluate(() => Math.min(...Array.from(document.querySelectorAll<HTMLElement>(".hand .hcard.playable"), (card) => Number(card.dataset.slot))));
   return page.locator(`.hand .hcard.playable[data-slot="${slot}"]`);
 }
 
@@ -36,48 +33,41 @@ async function lift(page: Page): Promise<number> {
   });
 }
 
-// What a turn showed of the pick: that a tap on nothing put it down, and that a tap on another card moved it.
-interface Checked {
-  cleared: boolean;
-  moved: boolean;
+// The cards of the hand, by name. A back of a blind round has none.
+async function held(page: Page): Promise<string[]> {
+  return page.locator(".hand .hcard:not([hidden])").evaluateAll((cards) => cards.flatMap((card) => (card as HTMLElement).dataset.card ?? []));
 }
 
-// A card: a first tap picks it and raises it and plays nothing, a tap on another card moves the pick, a
-// tap on nothing puts it down, and a second tap on the picked card plays it. The move can only be tried
-// with two cards to choose from, so it waits for a turn that has them.
-async function playWithTwoTaps(page: Page, done: Checked): Promise<Checked> {
-  const card = await cardAt(page, "first");
+// A card is played by one tap. Before that, unless it has been seen, a card picked with an arrow key is put down
+// by a tap on nothing, which plays nothing. Says whether it has been seen.
+async function playWithOneTap(page: Page, cleared: boolean): Promise<boolean> {
+  const card = await firstCard(page);
   const felt = page.locator(".trick .card:not([hidden])");
-  const before = await felt.count();
-  const several = (await playable(page).count()) > 1;
   const question = await questionOf(page);
   // The hand is drawn again when a question arrives, and a tap while it moves lands on a neighbour of the card.
   await page.waitForFunction(() => document.getAnimations().length === 0, undefined, { timeout: 3000 }).catch(() => undefined);
-  await tapCard(page, card);
-  await expect(card).toHaveClass(/selected/);
-  expect(await felt.count()).toBe(before);
-  if (!done.moved && several) {
+  if (!cleared) {
+    const before = await felt.count();
+    await page.keyboard.press("ArrowRight");
+    await expect(card).toHaveClass(/selected/);
     const raised = await lift(page);
     expect(await card.locator(".face").evaluate((face) => getComputedStyle(face).transform)).toBe(`matrix(1, 0, 0, 1, 0, -${raised})`);
-    const other = await cardAt(page, "last");
-    await tapCard(page, other);
-    await expect(other).toHaveClass(/selected/);
-    await expect(card).not.toHaveClass(/selected/);
-    expect(await felt.count()).toBe(before);
-    await tapCard(page, other);
-    await taken(page, question);
-    return { ...done, moved: true };
-  }
-  if (!done.cleared) {
     await tapNothing(page);
     await expect(card).not.toHaveClass(/selected/);
     expect(await felt.count()).toBe(before);
-    await tapCard(page, card);
-    await expect(card).toHaveClass(/selected/);
   }
+  const name = await card.getAttribute("data-card");
+  const beside = (await held(page)).filter((other) => other !== name);
   await tapCard(page, card);
   await taken(page, question);
-  return { ...done, cleared: true };
+  // The card tapped is the one that left the hand. No other round is dealt before the round's end is gone on from.
+  if (name !== null) {
+    await expect(page.locator(`.hand .hcard[data-card="${name}"]`)).toBeHidden();
+    for (const other of beside) {
+      await expect(page.locator(`.hand .hcard[data-card="${other}"]`)).toBeVisible();
+    }
+  }
+  return true;
 }
 
 // The windows a game is played in by touch: a touch screen that has the desktop's table, and three phones' that have the
@@ -101,7 +91,7 @@ for (const [width, height, layout] of [
 
       const until = Date.now() + 200_000;
       let answered = 0;
-      let checked: Checked = { cleared: false, moved: false };
+      let cleared = false;
       while (Date.now() < until) {
         if ((await sheet(page, "game-over").count()) > 0) {
           break;
@@ -115,19 +105,19 @@ for (const [width, height, layout] of [
           // A Forehead round opens with a notice, read before anything is asked.
           await readNotice(page, "tap");
         } else if ((await bids(page).count()) > 0) {
-          // A bid takes one tap: there is no card to pick first.
+          // A bid takes one tap.
           await bids(page).first().tap();
           answered += 1;
         } else if ((await playable(page).count()) > 0) {
-          checked = await playWithTwoTaps(page, checked);
+          cleared = await playWithOneTap(page, cleared);
           answered += 1;
         } else {
           await page.waitForTimeout(15);
         }
       }
       expect(answered).toBe(20 + 76);
-      // A pick was put down by a tap on nothing, and moved to another card by a tap on it, in this game.
-      expect(checked).toEqual({ cleared: true, moved: true });
+      // A pick was put down by a tap on nothing in this game.
+      expect(cleared).toBe(true);
       await expect(sheet(page, "game-over").locator(".sheet-title")).toHaveText("Final results");
       // The ways on are reached by taps: the sheet fits a window of this height, or scrolls to them.
       await sheet(page, "game-over").locator('[data-action="main-menu"]').tap();
@@ -499,7 +489,7 @@ for (const [width, height] of [
       await expect(page.locator(".bidstrip")).toHaveCSS("pointer-events", "auto");
       await bids(page).first().tap();
       await playable(page).first().waitFor();
-      await playWithTwoTaps(page, { cleared: true, moved: true });
+      await playWithOneTap(page, true);
       const next = sheet(page, "round").locator('[data-action="continue"]:not(:disabled)');
       await next.waitFor();
 

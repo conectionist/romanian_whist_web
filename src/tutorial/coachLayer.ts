@@ -107,7 +107,7 @@ export class CoachLayer {
     this.tab.addEventListener("click", () => this.fold(false));
     frame.append(this.element);
     new ResizeObserver(() => this.refresh()).observe(frame);
-    // A card rises under the mouse, and at a first tap: its light goes with it, and the bubble stays.
+    // A card rises under the pointer, and at a press that only picks it: its light goes with it, and the bubble stays.
     for (const type of ["pointerover", "pointerout", "click"]) {
       frame.addEventListener(type, () => requestAnimationFrame(() => this.light()));
     }

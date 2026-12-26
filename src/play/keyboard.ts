@@ -4,7 +4,7 @@ import type { TableModel } from "./model";
 import { isPlain, keyAnswer, keyStateFor, shortcutFor, stepFor, type MenuShortcut, type Modifiers } from "./keys";
 import { moveSelection, optionsFor, pressOn, settleFocus, stillSelected, type Focused, type Selected } from "./selection";
 
-// What the keyboard and a finger need of the page.
+// What the keyboard and a press on a card need of the web app.
 export interface KeyboardDeps {
   // The table as it stands, an answer that waits to be taken counted.
   model(): TableModel | null;
@@ -46,7 +46,7 @@ function atTable(target: Target | null, body: unknown): boolean {
   return target === null || target === body || (target.closest?.(".hand, .bidstrip") ?? null) !== null;
 }
 
-// The table's keys and the finger's picks: what is picked, and what each press does to it.
+// The table's keys and the presses on its cards: what is picked, and what each press does to it.
 export class Keyboard {
   private selected: Selected | null = null;
 

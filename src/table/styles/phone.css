@@ -532,8 +532,8 @@
     0 8px 14px var(--raised-shadow);
 }
 
-/* Under a mouse one press plays the card, so the one under it is marked. Not for a finger, whose hover stays on the card
-   after it lifts. */
+/* The card under a mouse is marked as the one a press would play. Not for a finger, whose hover stays on the card after it
+   lifts. */
 @media (hover: hover) {
   .stage .hcard.playable:not(.selected):hover .face {
     transform: translateY(calc(-1 * var(--lift-sel, 0px)));

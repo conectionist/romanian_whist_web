@@ -55,8 +55,8 @@ const RELEASE_GRACE = 400;
 export type Pointer = "mouse" | "pen" | "touch" | "keyboard";
 
 // Your hand: a fan of cards at the bottom of the table, each a button resting in place. The card
-// under the cursor rises when it can be played, and so does the one picked with the keys or a finger;
-// a card that cannot be played is darkened and dulled and still shown.
+// under the cursor rises when it can be played, and so does the one picked with the keys; a card
+// that cannot be played is darkened and dulled and still shown.
 export class HandView {
   readonly element: HTMLElement;
   private readonly slots = new Map<string, Slot>();
@@ -147,8 +147,8 @@ export class HandView {
       const made: Slot = { view, slot: 0, playable: false };
       // The pointer that pressed it, which the click that follows does not say in every browser.
       let pointer: Pointer = "keyboard";
-      // A press takes the focus before its click, which must not make the card the pick: on a touch
-      // screen the first tap picks it, and a pick already made would play it.
+      // A press takes the focus before its click, which must not make the card the pick: one let go
+      // somewhere else would leave it picked.
       let pressing = false;
       view.element.addEventListener("pointerdown", (event) => {
         pressing = true;
@@ -291,8 +291,8 @@ export class HandView {
     return touched() ? this.raisedBy(entry.view.element, rest, scale) : rest;
   }
 
-  // Under a finger a card is played from the place it is drawn at, which is raised if it is picked; a
-  // mouse's flight starts at the rest, as the desktop's does. The raise is turned with the card and
+  // Under a finger a card is played from the place it is drawn at, which a tap or a pick may have raised;
+  // a mouse's flight starts at the rest, as the desktop's does. The raise is turned with the card and
   // scaled with the fan.
   private raisedBy(card: HTMLElement, rest: Placement, scale: number): Placement {
     const face = card.querySelector(".face");

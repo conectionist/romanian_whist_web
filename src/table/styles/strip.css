@@ -75,8 +75,7 @@
   cursor: pointer;
 }
 
-/* An offered bid under the cursor, or picked with the keys or a finger: a ring and a glow in place of
-   the shadow. */
+/* An offered bid under the cursor, or picked with the keys: a ring and a glow in place of the shadow. */
 .opt:not(:disabled):hover,
 .opt.selected {
   border-color: var(--gold-bright);

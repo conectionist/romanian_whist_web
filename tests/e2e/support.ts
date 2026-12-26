@@ -134,6 +134,18 @@ export async function tapCard(page: Page, card: Locator, timeout?: number): Prom
   await page.touchscreen.tap(at!.x, at!.y);
 }
 
+// Plays a card by one tap and waits until the answer is taken. A card can be drawn as playable a moment after its
+// answer was taken, so it is tapped again only while the same question is still open.
+export async function playByTap(page: Page, card: Locator, timeout?: number): Promise<void> {
+  const before = await questionOf(page);
+  await expect(async () => {
+    if ((await page.locator(ASK).count()) > 0 && (await questionOf(page)) === before) {
+      await tapCard(page, card, timeout);
+    }
+    await taken(page, before);
+  }).toPass({ timeout: 15_000 });
+}
+
 // A tap on the table where nothing is: not a card and not a control, found by asking the page.
 export async function tapNothing(page: Page): Promise<void> {
   const at = await page.evaluate(() => {

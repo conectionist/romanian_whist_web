@@ -330,8 +330,7 @@ Paths are in the desktop repository.
 - **Reduced motion:** treat `prefers-reduced-motion` as the desktop client's animation setting,
   Off.
 - **Touch:**
-  - the first tap selects a card, shown as the desktop client shows a card selected from the
-    keyboard, and the second plays it, so a stray tap never plays;
+  - one tap on a playable card plays it, as a click does;
   - controls are at least 44 px;
   - `touch-action: manipulation` on the table.
 - **Small screens:** the table scales to fit, as the desktop client's does (`TableView.cpp`), and

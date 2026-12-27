@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { handRested } from "./support";
 
 // What the tutorial's end-to-end tests share: the bubble of a step, and the places on an element that a press or a tap reaches.
 
@@ -20,6 +21,9 @@ export interface Point {
 // Points inside a card, or other element, or null where there is none: one where a press reaches it; one that is its own, on
 // which nothing lies but the lesson's shield; and one that something else on the table covers.
 export async function points(page: Page, selector: string): Promise<{ clear: Point | null; own: Point | null; covered: Point | null }> {
+  if (selector.includes(".hcard")) {
+    await handRested(page);
+  }
   return page.evaluate((wanted) => {
     const node = document.querySelector<HTMLElement>(wanted)!;
     const box = node.getBoundingClientRect();

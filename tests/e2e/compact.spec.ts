@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { createTable, sheet } from "./online";
-import { NOTICE, playByTap, questionOf, readNotice, taken, unfold } from "./support";
+import { NOTICE, handRested, playByTap, questionOf, readNotice, taken, unfold } from "./support";
 
 // The compact table, played by touch at a tablet's window held sideways: it has no menu bar, three buttons at its corner
 // in place of one, and a menu that is a list in a dialog.
@@ -305,6 +305,7 @@ test.describe("your card as one row at a small tablet's window", () => {
 
     let through = 0;
     for (let tries = 0; tries < 600 && through < 3; tries++) {
+      await handRested(page);
       const spot = await underRow();
       if (spot !== null) {
         const card = page.locator(`.hand .hcard[data-card="${spot.card}"]`);

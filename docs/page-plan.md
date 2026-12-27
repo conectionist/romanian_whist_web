@@ -1363,6 +1363,7 @@ and a Full screen or Bigger table control where it is drawn small.
     The strip beside the camera is left alone.
   - **Phase 8's enlargements under a finger** (the strip, the hand, the corner panels) go where the
     scaled layout replaces them. The two taps, the pressed state and the 44-pixel targets stay.
+    One tap has since replaced the two taps.
 - **Done when:**
   - a phone held sideways finishes a game: the owner's, in full screen, in a solo game and at an
     online table;

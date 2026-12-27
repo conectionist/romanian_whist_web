@@ -97,8 +97,14 @@ export async function questionOf(page: Page): Promise<string> {
 // Waits until an answer is taken: nothing is asked, or the table is on a later question. A computer
 // player at the top speed answers before the page can be looked at, so the moment with nothing asked
 // may never be seen.
-export async function taken(page: Page, before: string): Promise<void> {
-  await expect.poll(async () => (await page.locator(ASK).count()) === 0 || (await questionOf(page)) !== before).toBe(true);
+export async function taken(page: Page, before: string, timeout?: number): Promise<void> {
+  await expect.poll(async () => (await page.locator(ASK).count()) === 0 || (await questionOf(page)) !== before, { timeout }).toBe(true);
+}
+
+// The hand takes no pointer for a moment after a press: waits that out, before anything that asks what a press on a card
+// would reach, or presses one without waiting for it.
+export async function handRested(page: Page): Promise<void> {
+  await expect(page.locator(".hand.resting")).toHaveCount(0);
 }
 
 // Decides, and waits until the answer is taken.
@@ -109,29 +115,42 @@ export async function answer(page: Page): Promise<void> {
   await taken(page, before);
 }
 
-// A tap on a card where a finger would land: the card nearest its middle that is not under another card, since
-// the cards of a fan overlap and the middle of one may be another's.
+// Where a finger would land on a card: the point nearest its middle that is not under another card, since the cards of
+// a fan overlap and the middle of one may be another's. Waits for one, as a resting hand has none.
+export async function cardPoint(card: Locator, timeout?: number): Promise<{ x: number; y: number }> {
+  let at: { x: number; y: number } | null = null;
+  await expect
+    .poll(
+      async () => {
+        at = await card.evaluate((node) => {
+          const box = node.getBoundingClientRect();
+          const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+          let best: { x: number; y: number } | null = null;
+          for (let row = 1; row < 16; row++) {
+            for (let column = 1; column < 16; column++) {
+              const x = box.x + (box.width * column) / 16;
+              const y = box.y + (box.height * row) / 16;
+              if (x < 0 || y < 0 || x > window.innerWidth || y > window.innerHeight || document.elementFromPoint(x, y)?.closest(".hcard") !== node) {
+                continue;
+              }
+              if (best === null || Math.hypot(x - middle.x, y - middle.y) < Math.hypot(best.x - middle.x, best.y - middle.y)) {
+                best = { x, y };
+              }
+            }
+          }
+          return best;
+        }, undefined, { timeout });
+        return at;
+      },
+      { message: "a part of the card that a finger could land on", intervals: [50], timeout },
+    )
+    .not.toBeNull();
+  return at!;
+}
+
 export async function tapCard(page: Page, card: Locator, timeout?: number): Promise<void> {
-  const at = await card.evaluate((node) => {
-    const box = node.getBoundingClientRect();
-    const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-    let best: { x: number; y: number } | null = null;
-    for (let row = 1; row < 16; row++) {
-      for (let column = 1; column < 16; column++) {
-        const x = box.x + (box.width * column) / 16;
-        const y = box.y + (box.height * row) / 16;
-        if (x < 0 || y < 0 || x > window.innerWidth || y > window.innerHeight || document.elementFromPoint(x, y)?.closest(".hcard") !== node) {
-          continue;
-        }
-        if (best === null || Math.hypot(x - middle.x, y - middle.y) < Math.hypot(best.x - middle.x, best.y - middle.y)) {
-          best = { x, y };
-        }
-      }
-    }
-    return best;
-  }, undefined, { timeout });
-  expect(at, "a part of the card that a finger could land on").not.toBeNull();
-  await page.touchscreen.tap(at!.x, at!.y);
+  const at = await cardPoint(card, timeout);
+  await page.touchscreen.tap(at.x, at.y);
 }
 
 // Plays a card by one tap and waits until the answer is taken. A card can be drawn as playable a moment after its
@@ -142,7 +161,8 @@ export async function playByTap(page: Page, card: Locator, timeout?: number): Pr
     if ((await page.locator(ASK).count()) > 0 && (await questionOf(page)) === before) {
       await tapCard(page, card, timeout);
     }
-    await taken(page, before);
+    // Short, so a tap that was not taken is soon made again.
+    await taken(page, before, 500);
   }).toPass({ timeout: 15_000 });
 }
 

@@ -44,7 +44,6 @@
 }
 
 .card.raised .face,
-.hcard.playable:hover .face,
 .hcard.selected .face {
   border-radius: 8px;
   transform: translateY(-30px);
@@ -53,6 +52,20 @@
     0 0 0 2px var(--gold-bright),
     0 0 22px var(--raised-glow),
     0 14px 22px var(--raised-shadow);
+}
+
+/* The same raise under a mouse. Not for a finger, whose hover arrives with its tap and would move the card as it
+   leaves. */
+@media (hover: hover) {
+  .hcard.playable:hover .face {
+    border-radius: 8px;
+    transform: translateY(-30px);
+    background: var(--gold-bright);
+    box-shadow:
+      0 0 0 2px var(--gold-bright),
+      0 0 22px var(--raised-glow),
+      0 14px 22px var(--raised-shadow);
+  }
 }
 
 /* Your hand: each card is a button resting in place. Only a playable card under the cursor rises,
@@ -75,6 +88,11 @@
 
 .hcard.playable {
   cursor: pointer;
+}
+
+/* The script sets this for a moment after a press, when the next one is not meant for a card. */
+.hand.resting .hcard {
+  pointer-events: none;
 }
 
 /* The picked card is raised as the one under the cursor is, which is its cue for the keyboard's focus

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { createTable, sheet } from "./online";
-import { answer, tapCard } from "./support";
+import { answer, handRested, tapCard } from "./support";
 
 // The phone's table, which a window under 950 by 600 has by finger or by mouse and a window too tight for the compact
 // table has too. Touch is what Chromium emulates with touch events and the coarse pointer the web app asks about.
@@ -373,6 +373,7 @@ test.describe("tapping through your plate", () => {
     await page.locator(".bidstrip:not([hidden]) .opt:not(:disabled)").first().tap();
     await page.locator(".hand .hcard.playable").first().waitFor();
     // The plate is over the foot of the hand and takes no touch itself: a tap in its box goes to the card under it.
+    await handRested(page);
     const under = await page.evaluate(() => {
       const plate = document.querySelector(".stage .seat.mine")!.getBoundingClientRect();
       for (let step = 1; step < 20; step++) {

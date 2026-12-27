@@ -51,6 +51,9 @@ interface Slot {
 // How long after a press is let go its click can still come, in milliseconds.
 const RELEASE_GRACE = 400;
 
+// How long the cards take no pointer after a press of the player's, in milliseconds.
+const PRESS_REST = 400;
+
 // How a card was pressed: by the pointer that pressed it, or "keyboard" for Enter and Space.
 export type Pointer = "mouse" | "pen" | "touch" | "keyboard";
 
@@ -68,6 +71,7 @@ export class HandView {
   private fan: PhoneFan | null = null;
   // The slot picked, which rises as the one under the cursor does.
   private selected: number | null = null;
+  private resting: ReturnType<typeof setTimeout> | undefined;
   private shown: HandModel = { entries: [], backs: 0, positions: [], playable: false };
 
   constructor() {
@@ -100,6 +104,14 @@ export class HandView {
     }
     style.scale = String(drawn.scale);
     style.transformOrigin = `${drawn.origin.x}px ${drawn.origin.y}px`;
+  }
+
+  // The second tap of a quick pair must not play a card: one a closing sheet left under the finger, or one of a turn
+  // that came at once. The keys and a bare click still answer.
+  rest(): void {
+    clearTimeout(this.resting);
+    this.element.classList.add("resting");
+    this.resting = setTimeout(() => this.element.classList.remove("resting"), PRESS_REST);
   }
 
   // Raises the picked slot, and puts the keyboard on it when asked, so a screen reader reads it.
@@ -150,20 +162,21 @@ export class HandView {
       // A press takes the focus before its click, which must not make the card the pick: one let go
       // somewhere else would leave it picked.
       let pressing = false;
+      let forgetting: ReturnType<typeof setTimeout> | undefined;
+      const forget = () => {
+        pointer = "keyboard";
+        pressing = false;
+      };
+      // A press let go somewhere else has no click on the card, and must not make a later bare activation a
+      // mouse's. One let go on it has its click within a moment, so the pointer is forgotten after that.
+      const released = () => {
+        forgetting = setTimeout(forget, RELEASE_GRACE);
+      };
       view.element.addEventListener("pointerdown", (event) => {
+        clearTimeout(forgetting);
         pressing = true;
         pointer = event.pointerType === "touch" || event.pointerType === "pen" ? event.pointerType : "mouse";
-        // A press let go somewhere else has no click on the card, and must not make a later bare activation a
-        // mouse's. One let go on it has its click within a moment, so the pointer is forgotten after that.
-        document.addEventListener(
-          "pointerup",
-          () =>
-            setTimeout(() => {
-              pointer = "keyboard";
-              pressing = false;
-            }, RELEASE_GRACE),
-          { once: true, capture: true },
-        );
+        document.addEventListener("pointerup", released, { once: true, capture: true });
       });
       view.element.addEventListener("click", () => {
         const how = pointer;
@@ -176,8 +189,10 @@ export class HandView {
           view.element.blur();
         }
       });
+      // A press the browser takes over, to scroll or to zoom, is let go of by no pointerup and has no click.
       view.element.addEventListener("pointercancel", () => {
-        pressing = false;
+        document.removeEventListener("pointerup", released, { capture: true });
+        forget();
       });
       view.element.addEventListener("blur", () => {
         pressing = false;
@@ -291,8 +306,8 @@ export class HandView {
     return touched() ? this.raisedBy(entry.view.element, rest, scale) : rest;
   }
 
-  // Under a finger a card is played from the place it is drawn at, which a tap or a pick may have raised;
-  // a mouse's flight starts at the rest, as the desktop's does. The raise is turned with the card and
+  // Under a finger a card is played from the place it is drawn at, which is raised if it is picked; a
+  // mouse's flight starts at the rest, as the desktop's does. The raise is turned with the card and
   // scaled with the fan.
   private raisedBy(card: HTMLElement, rest: Placement, scale: number): Placement {
     const face = card.querySelector(".face");

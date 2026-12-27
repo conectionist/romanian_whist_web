@@ -352,8 +352,9 @@ the fonts are not asked for again.
   page's language, and nothing else. In Romanian a card is a rank in a word, "de" and its suit:
   "Ana a pus damă de inimă roșie", "Atu: Zece de inimă neagră".
 - **Touch.** A tap on a card plays it, as a click does, and a tap on a bid bids; a touch away from the
-  cards puts down what the keys picked. A touch screen gets no double-tap zoom, no callout and no
-  selection. Where the pointer is coarse the bid strip and
+  cards puts down what the keys picked. For 0.4 seconds after you play a card or press a button, the hand
+  takes no tap or click, so that the second tap of a quick pair plays nothing. A touch screen gets no
+  double-tap zoom, no callout and no selection. Where the pointer is coarse the bid strip and
   the hand are drawn larger on a small window, so that a bid is 44 pixels from the next and a card of the
   fan 32, and the panels are drawn no smaller than half, with a tab or a corner button made up to 44 pixels
   by invisible padding; the look is the mouse's everywhere else. A laid out table (below) has the same 44

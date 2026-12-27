@@ -116,7 +116,7 @@ describe("About", () => {
     expect(fields.privacy).toContain("no accounts and no cookies");
   });
 
-  it("says that the page asks no other site for anything only where no visit is counted", () => {
+  it("says that the web app asks no other site for anything only where no visit is counted", () => {
     const plain = fieldsFor(versions(), items());
     expect(plain.privacy).toBe("There are no accounts and no cookies, and the page asks no other site for anything.");
     expect(fieldsFor(versions(), items(), null)).toEqual(plain);

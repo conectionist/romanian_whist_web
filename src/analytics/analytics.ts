@@ -28,7 +28,7 @@ function opened(): Promise<void> {
   });
 }
 
-// Waiting for load keeps a host that hangs from holding it back.
+// A script added before load would hold load back for as long as its host hangs.
 function loaded(): Promise<void> {
   return new Promise((resolve) => {
     if (document.readyState === "complete") {

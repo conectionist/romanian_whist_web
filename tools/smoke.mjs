@@ -10,7 +10,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { smokeGame, waitForPage } from "../libs/romanian_whist_server/tools/smoke/smoke.mjs";
 
-// The page's content-security-policy while visits are not counted. Every place that sends it carries this exact string.
+// The web app's content-security-policy while visits are not counted. Every place that sends it carries this exact string.
 export const PAGE_CSP =
   "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 

@@ -271,6 +271,53 @@ describe("the ways on from the end of a game", () => {
   });
 });
 
+describe("the score race", () => {
+  // The fixture's state, as a sync after a lost connection gives it again.
+  const reconnected = (change: (state: any) => void) => {
+    const state = structuredClone(lookFixture("sheet-game-over").state);
+    change(state);
+    return syncOf(state);
+  };
+
+  it("opens over the results, and Esc and Close go back to them, with no pause asked of a game that is over", () => {
+    const { flow, sent } = setup("sheet-game-over");
+    for (const close of [() => flow.closeMenu(), () => flow.escape()]) {
+      flow.openMenu("race");
+      expect(flow.shown()).toBe("race");
+      close();
+      expect(flow.shown()).toBe("game-over");
+    }
+    expect(sent.messages).toEqual([]);
+  });
+
+  it("stays open through a reconnect and a word of the finished table", () => {
+    const { flow, receive } = setup("sheet-game-over", online("finished"));
+    flow.openMenu("race");
+    receive(reconnected(online("finished")));
+    expect(flow.shown()).toBe("race");
+    receive(message({ ...serverFixture("tableState"), mode: "online", state: "finished" }, 2));
+    expect(flow.shown()).toBe("race");
+  });
+
+  it("closes when the next game starts, and does not come back with that game's results", () => {
+    const { flow, receive } = setup("sheet-game-over", online("finished"));
+    flow.openMenu("race");
+    receive(message({ ...serverFixture("tableState"), mode: "online", state: "playing" }, 2));
+    receive(message({ type: "game", game: 2, event: { kind: "gameStarted" }, snapshot: serverFixture("game.gameStarted").snapshot }, 3));
+    expect(flow.ui.menu).toBeNull();
+    expect(flow.shown()).toBeNull();
+    receive(message(serverFixture("game.gameOver"), 4));
+    expect(flow.shown()).toBe("game-over");
+  });
+
+  it("closes when a sync finds a game being played", () => {
+    const { flow, receive } = setup("sheet-game-over", online("finished"));
+    flow.openMenu("race");
+    receive(syncOf(serverFixture("sync")));
+    expect(flow.ui.menu).toBeNull();
+  });
+});
+
 describe("a sync", () => {
   it("shows the pause menu for a game the server holds, which a reload or a lost connection leaves held", () => {
     const { flow, sent, receive } = setup("sheet-pause");

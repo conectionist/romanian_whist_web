@@ -8,6 +8,7 @@ import { OnlineSheet } from "../lobby/onlineSheet";
 import { defaultProfile } from "../lobby/profile";
 import { rulesOf, type Setup } from "../lobby/setup";
 import type { Profile } from "../net/protocol";
+import type { Pace } from "../play/motion";
 import type { MenuSheet, SheetName } from "../play/sheets";
 import { holdAwaitsYou, isOnline, inLobby, gameOn, scoredRound } from "../play/sheets";
 import type { StoreState } from "../play/store";
@@ -21,8 +22,10 @@ import { LastTrickSheet, fieldsFor as lastTrickFields } from "./lastTrickSheet";
 import { SheetLayer } from "./layer";
 import { LeaveSheet } from "./leaveSheet";
 import { PauseSheet } from "./pauseSheet";
+import { RaceSheet } from "./raceSheet";
 import { RoundSheet, fieldsFor as roundFields } from "./roundSheet";
 import { RulesSheet, configOf, linesFor } from "./rulesSheet";
+import { seriesFrom } from "./scoreRace";
 import { seatingOf } from "./seating";
 
 // What the sheets do, which the page binds to the flow and the look tool leaves empty.
@@ -81,6 +84,8 @@ export interface Remembered {
   setup(): Setup;
   profile(): Profile | null;
   pace(): SettingsValues["pace"];
+  // The pace things move at, which the system's reduced motion turns off whatever was chosen.
+  motion(): Pace;
 }
 
 // What a render knows besides the store.
@@ -111,6 +116,7 @@ export class Sheets {
   readonly layer: SheetLayer;
   private readonly round: RoundSheet;
   private readonly history: HistorySheet;
+  private readonly race: RaceSheet;
   private readonly lastTrick: LastTrickSheet;
   private readonly gameOver: GameOverSheet;
   private readonly rules: RulesSheet;
@@ -136,10 +142,12 @@ export class Sheets {
   ) {
     this.round = new RoundSheet({ history: () => actions.openMenu("history"), continueRound: () => actions.continueRound() });
     this.history = new HistorySheet({ close: () => actions.closeMenu() });
+    this.race = new RaceSheet({ close: () => actions.closeMenu() });
     this.lastTrick = new LastTrickSheet({ close: () => actions.closeMenu() });
     this.gameOver = new GameOverSheet({
       playAgain: () => actions.playAgain(),
       history: () => actions.openMenu("history"),
+      race: () => actions.openMenu("race"),
       mainMenu: () => actions.mainMenu(),
     });
     this.rules = new RulesSheet({ close: () => actions.closeMenu() });
@@ -159,6 +167,7 @@ export class Sheets {
     this.byName = {
       round: this.round,
       history: this.history,
+      race: this.race,
       "last-trick": this.lastTrick,
       "game-over": this.gameOver,
       rules: this.rules,
@@ -181,6 +190,9 @@ export class Sheets {
 
   // Shows this sheet, or none, filled from the store.
   render(name: SheetName | null, state: StoreState, context: RenderContext): void {
+    if (name !== "race") {
+      this.race.stop();
+    }
     if (name === null) {
       this.layer.show(null);
       this.roundHolding = false;
@@ -244,6 +256,8 @@ export class Sheets {
       case "create-table":
         this.createTable.busy(context.asking);
         break;
+      // Filled as it opens and not again, so that a message that comes during the race leaves it running.
+      case "race":
       case "settings":
       case "pause":
         break;
@@ -278,6 +292,11 @@ export class Sheets {
 
   private opened(name: SheetName, state: StoreState, context: RenderContext): void {
     switch (name) {
+      case "race": {
+        const avatars = (state.table?.seats ?? []).map((seat) => (seat.kind === "open" ? "" : seat.avatar));
+        this.race.start(seriesFrom(state.history, seatingOf(state), avatars), this.memory.motion());
+        break;
+      }
       case "settings": {
         const solo = state.table === null ? this.memory.setup() : state.table.settings;
         const values: SettingsValues = { botSpeed: solo.botSpeed, waitAfterRound: solo.waitAfterRound, pace: this.memory.pace() };

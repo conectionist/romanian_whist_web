@@ -64,6 +64,7 @@ import "./table/styles/compact.css";
 import "./table/styles/notice.css";
 import "./sheets/styles/sheet.css";
 import "./lobby/styles/lobby.css";
+import "./sheets/styles/race.css";
 import "./sheets/styles/phone.css";
 import "./tutorial/styles/coach.css";
 
@@ -239,7 +240,7 @@ const sheets = new Sheets(
     start: () => flow.startGame(),
     leave: () => flow.mainMenu(),
   },
-  { setup: () => remembered, profile: () => profile, pace: storedPace },
+  { setup: () => remembered, profile: () => profile, pace: storedPace, motion: currentPace },
 );
 
 // What the server said of itself in its welcome, which About and the link to its source read.

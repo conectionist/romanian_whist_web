@@ -1,0 +1,287 @@
+/* The score race, src/ui/ScoreRaceSheet.cpp: a row a player, the place, name, star and bar, and after the bar the
+   portrait, the score and what the round was worth. */
+
+/* As wide as a sheet gets, and the rooms between its parts as the desktop's are measured. */
+.sheet[data-sheet="race"] {
+  --actions-top: 18px;
+  width: min(720px, calc(100% - 32px));
+}
+
+.sheet[data-sheet="race"][data-placement="dialog"] > .race-chart {
+  margin-top: 14px;
+}
+
+/* The words that are shown and the longest they will be, in one place. */
+.race-steady {
+  display: grid;
+}
+
+.race-steady > * {
+  grid-area: 1 / 1;
+}
+
+.race-unseen {
+  visibility: hidden;
+}
+
+.race-line {
+  display: block;
+}
+
+/* The rows stand in one place and are moved down by their place in the race. A row is a share of the chart's height,
+   and all of them take their columns from the chart, so the bars start and end together. */
+.race-chart {
+  --row: calc(100cqh / var(--players, 1));
+  container-type: size;
+  display: grid;
+  grid-template-columns: max-content fit-content(170px) max-content minmax(0, 1fr);
+  grid-template-rows: 100%;
+  column-gap: 8px;
+  height: calc(var(--players, 1) * 44px);
+  color: var(--cream);
+}
+
+.race-row,
+.race-guide {
+  grid-area: 1 / 1 / 2 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: center;
+}
+
+.race-row {
+  --bar: min(26px, calc(var(--row) * 0.6));
+  --face: min(32px, calc(var(--row) - 6px));
+  align-self: start;
+  height: var(--row);
+  font-size: min(17px, calc(var(--row) * 0.62));
+}
+
+.race-guide {
+  --face: min(32px, calc(var(--row) - 6px));
+}
+
+.race-place {
+  justify-items: end;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+/* The room of the widest place, in the names' bold. */
+.race-place .race-unseen {
+  font-weight: 700;
+}
+
+.race-name {
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.race-name > * {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The ellipsis is drawn where the words are in the line of the box that cuts them. */
+.race-name .race-line {
+  display: inline;
+}
+
+/* Bold for you and for a winner, so neither is told by colour alone. */
+.race-name .race-unseen,
+.race-row:is(.you, .winner) .race-name {
+  font-weight: 700;
+}
+
+.race-star {
+  visibility: hidden;
+  font-weight: 700;
+  color: var(--gold-bright);
+}
+
+.race-row.winner .race-star {
+  visibility: visible;
+}
+
+.race-plot {
+  grid-column: 4;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  height: 100%;
+}
+
+.race-scale {
+  position: relative;
+}
+
+.race-bar {
+  position: absolute;
+  left: calc(var(--from, 0) * 100%);
+  top: calc(50% - var(--bar) / 2);
+  width: calc((var(--to, 0) - var(--from, 0)) * 100%);
+  height: var(--bar);
+  border-radius: 6px;
+  background: var(--gold);
+  box-shadow:
+    0 0 0 2px rgb(242 211 140 / calc(0.22 * var(--glow, 0))),
+    0 0 0 4px rgb(242 211 140 / calc(0.22 * var(--glow, 0))),
+    0 0 0 6px rgb(242 211 140 / calc(0.22 * var(--glow, 0)));
+}
+
+.race-row.you .race-bar {
+  background: var(--gold-bright);
+}
+
+.race-tip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.race-tip > * {
+  flex: none;
+}
+
+/* Right of the bar's end, or of the zero line for a score below it, where no bar lies. */
+.race-scale > .race-tip {
+  position: absolute;
+  left: calc(var(--to, 0) * 100% + 8px);
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.race-room {
+  visibility: hidden;
+  padding-left: 8px;
+}
+
+.race-face {
+  box-sizing: border-box;
+  width: var(--face);
+  height: var(--face);
+  overflow: hidden;
+  border: 1px solid var(--button-border);
+  border-radius: 6px;
+  background: var(--portrait-edge);
+}
+
+.race-face img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: sepia(0.18) contrast(1.05);
+}
+
+.race-face img:not([src]) {
+  display: none;
+}
+
+.race-score {
+  font-size: min(18px, calc(var(--row) * 0.64));
+}
+
+.race-delta {
+  font-size: min(15px, calc(var(--row) * 0.56));
+  color: var(--muted);
+}
+
+.race-delta.good {
+  color: var(--good);
+}
+
+.race-delta.bad {
+  color: var(--bad);
+}
+
+.race-zero {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  margin-left: -0.5px;
+  background: var(--hud-rule);
+}
+
+.race-controls {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 14px;
+}
+
+.race-controls .sheet-btn {
+  flex: none;
+  place-content: center;
+  justify-items: center;
+}
+
+.race-controls .slider {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.sheet-note.race-streak {
+  margin-top: 9px;
+  line-height: 18px;
+  text-align: center;
+}
+
+/* A finger takes the slider in 44 pixels, about the line it is drawn on. */
+@media (pointer: coarse) {
+  .sheet[data-sheet="race"] .slider input {
+    top: -11px;
+    height: 44px;
+  }
+}
+
+/* A phone held upright: a name and a bar need the room more than a portrait and the sheet's sides do, and a
+   long name leaves the bar its share. */
+@media (max-width: 480px) {
+  .sheet[data-sheet="race"][data-placement="dialog"] {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .sheet[data-sheet="race"][data-placement="dialog"] .race-chart {
+    grid-template-columns: max-content fit-content(120px) max-content minmax(0, 1fr);
+  }
+
+  .sheet[data-sheet="race"][data-placement="dialog"] .race-face {
+    display: none;
+  }
+}
+
+/* The phone's page: Back is in the bar, and the chart takes what height the rest leaves, up to 44 a row. */
+.window[data-layout="phone"] .sheet[data-sheet="race"][data-placement="page"] > .sheet-actions {
+  display: none;
+}
+
+.window[data-layout="phone"] .sheet[data-sheet="race"][data-placement="page"] > .race-meta {
+  margin-top: 6px;
+}
+
+.window[data-layout="phone"] .sheet[data-sheet="race"][data-placement="page"] > .race-chart {
+  flex: 0 1 calc(var(--players, 1) * 44px);
+  min-height: calc(var(--players, 1) * 22px);
+  margin-top: 4px;
+}
+
+.window[data-layout="phone"] .sheet[data-sheet="race"][data-placement="page"] > .race-controls {
+  margin-top: 4px;
+}
+
+/* The lines of a payout run on, where there is no height to stack them. */
+.window[data-layout="phone"] .sheet[data-sheet="race"][data-placement="page"] > .race-streak {
+  margin-top: 4px;
+  margin-bottom: 6px;
+  line-height: 17px;
+}
+
+.window[data-layout="phone"] .sheet[data-sheet="race"] .race-streak .race-line {
+  display: inline;
+}

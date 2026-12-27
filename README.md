@@ -11,7 +11,7 @@ and terminal versions, is [ewhist.ro](https://ewhist.ro).
 server sends, in the desktop client's look. The main menu opens on New Game, with the desktop's
 fields, bounds and defaults, and on Play online, which makes a table or joins one by its code or its
 link (`/t/` and the code), waits in a lobby, and plays it. The round, history, last trick, game over,
-rules, settings and pause sheets are the desktop's. The page is in Romanian and English: it asks which
+score race, rules, settings and pause sheets are the desktop's. The page is in Romanian and English: it asks which
 the first time, with the desktop's language dialog, and keeps the answer in the browser; the flag at
 the top right of the main menu opens the dialog again. The foot of the main menu links to the source
 of the server and of the page, and opens About. [`docs/page-plan.md`](docs/page-plan.md) is the plan
@@ -290,9 +290,10 @@ checkable without a server:
   at the desktop picture's own size, into `build/shots/web/<name>.png`. The server's, in
   `libs/romanian_whist_server/protocol/look/*.json`, are nine captures: `table-3-players` to
   `table-6-players`, `bidding`, `table-empty` and `hand-1-card`, `hand-4-cards` and `hand-8-cards`.
-  The page's own, in `tests/look/fixtures/*.json`, are the seven sheets over a table, the main
-  menu and the language dialog. The desktop's tool builds those by hand, so `tools/sheet_fixtures.py` does too, from its
-  numbers; run it again after changing one, and commit what it writes.
+  The web app's own, in `tests/look/fixtures/*.json`, are its sheets over a table (the score race
+  before its first round, near its end, over, and in its hardest case), the main menu and the
+  language dialog. The desktop's tool builds those by hand, so `tools/sheet_fixtures.py` does too,
+  from its numbers; run it again after changing one, and commit what it writes.
 - `npm run compare` pairs each capture with the desktop's picture of the same name, which its
   screenshot tool writes (`WHIST_SHOTS_DIR=build/shots/web-reference ./build/tests/desktop_tests
   "[.screenshot]"` in the desktop's checkout). Put those pictures in `build/shots/desktop/`;

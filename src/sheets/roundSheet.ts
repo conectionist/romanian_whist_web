@@ -26,12 +26,13 @@ export function resultFor(seat: RoundSeatResult): ResultParts {
   return { before: sheetNumber(seat.total), score: roundScoreFor(seat), after: sheetNumber(seat.total + seat.roundScore) };
 }
 
-// The round score with its sign, which is what carries the meaning: the colour only makes it quick.
+// A score with its sign, which is what carries the meaning: the colour only makes it quick.
+export function signedScore(value: number): string {
+  return value > 0 ? `+${value}` : sheetNumber(value);
+}
+
 export function roundScoreFor(seat: RoundSeatResult): string {
-  if (seat.roundScore > 0) {
-    return `+${seat.roundScore}`;
-  }
-  return seat.roundScore < 0 ? sheetNumber(seat.roundScore) : "0";
+  return signedScore(seat.roundScore);
 }
 
 export function toneFor(seat: RoundSeatResult): Tone {

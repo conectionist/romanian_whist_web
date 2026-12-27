@@ -6,7 +6,7 @@ import { settingsFor, type Setup } from "../lobby/setup";
 import type { ClientMessage, Level, Profile, ServerMessage } from "../net/protocol";
 import { continueRound, createTable, joinTable, takeSeat, updateSettings } from "../net/send";
 import type { Pace } from "./motion";
-import { NOTHING_ASKED, atTable, canExit, canLeave, canPause, gameOn, holdAwaitsYou, isOnline, scoredRound, isSolo, sheetFor, wantsPause, type MenuSheet, type SheetName, type UiState } from "./sheets";
+import { NOTHING_ASKED, atTable, canExit, canLeave, canPause, gameFinished, gameOn, holdAwaitsYou, isOnline, scoredRound, isSolo, sheetFor, wantsPause, type MenuSheet, type SheetName, type UiState } from "./sheets";
 import type { Store } from "./store";
 
 // What the page remembers between visits: the last New Game and who you are online.
@@ -151,6 +151,10 @@ export class Flow {
   private settle(): void {
     if (this.ui.pauseMenu && !canExit(this.state)) {
       this.ui = { ...this.ui, pauseMenu: false };
+    }
+    // The race is of a game that is over, and goes with it.
+    if (this.ui.menu === "race" && !gameFinished(this.state)) {
+      this.ui = { ...this.ui, menu: null };
     }
     // Once there is a table the sheets that made one have done their work, and the address no longer
     // asks to join one.

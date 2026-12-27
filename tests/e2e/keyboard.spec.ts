@@ -22,6 +22,26 @@ test("a whole solo game is played with the keyboard alone, from the main menu to
 
   const over = sheet(page, "game-over");
   await expect(over.locator(".sheet-title")).toHaveText("Final results");
+
+  // The score race: Left and Right step it from its Play button, its slider goes to the end, and Esc is the results.
+  const announced = (await over.locator(".sheet-meta").textContent()) ?? "";
+  await tabTo(page, '[data-action="race"]');
+  await page.keyboard.press("Enter");
+  const race = sheet(page, "race");
+  await expect(race.locator('[data-action="race-play"]')).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
+  await expect(race.locator('[data-action="race-play"] .race-said')).toHaveText("Play");
+  const slider = race.locator('input[type="range"]');
+  const stood = Number(await slider.inputValue());
+  await page.keyboard.press("ArrowRight");
+  await expect(slider).toHaveValue(String(stood + 1));
+  await tabTo(page, 'input[type="range"]');
+  await page.keyboard.press("End");
+  await expect(slider).toHaveValue("20");
+  await expect(race.locator(".race-meta .race-said")).toHaveText(announced);
+  await page.keyboard.press("Escape");
+  await expect(over).toBeVisible();
+
   // The results have the keyboard, and Enter on Main menu leaves the table: the way out is a key too.
   await tabTo(page, '[data-action="main-menu"]');
   await page.keyboard.press("Enter");

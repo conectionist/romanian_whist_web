@@ -397,7 +397,7 @@ for (const [width, height] of [
   test.describe(`a window of ${width} by ${height} under a mouse`, () => {
     test.use({ viewport: { width, height }, hasTouch: false, isMobile: false });
 
-    for (const name of ["sheet-round", "sheet-history", "sheet-last-trick", "sheet-game-over", "sheet-rules", "sheet-rules-full", "sheet-settings", "sheet-pause", "sheet-about"]) {
+    for (const name of ["sheet-round", "sheet-history", "sheet-race-mid", "sheet-race-long", "sheet-last-trick", "sheet-game-over", "sheet-rules", "sheet-rules-full", "sheet-settings", "sheet-pause", "sheet-about"]) {
       test(`${name} fits, and every one of its controls can be reached`, async ({ page }) => {
         await page.goto(`/look.html?shot=${name}`);
         await page.waitForSelector("body[data-ready]");
@@ -553,6 +553,8 @@ for (const [touch, pointer] of [
 const ACTION_SHEETS = [
   "sheet-round",
   "sheet-history",
+  "sheet-race-mid",
+  "sheet-race-long",
   "sheet-last-trick",
   "sheet-game-over",
   "sheet-rules",

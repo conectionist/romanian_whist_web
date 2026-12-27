@@ -31,7 +31,7 @@ const press = (key: string, held?: string) => ({ key, altKey: false, ctrlKey: fa
 describe("where a sheet is placed", () => {
   const sides: SheetKey[] = ["last-trick"];
   const bottoms: SheetKey[] = ["round", "settings", "pause", "leave", "game-over", "menu"];
-  const pages: SheetKey[] = ["history", "rules", "new-game", "online", "create-table", "lobby", "about"];
+  const pages: SheetKey[] = ["history", "race", "rules", "new-game", "online", "create-table", "lobby", "about"];
 
   it("is the centred dialog for every sheet on the desktop's table", () => {
     for (const name of [...sides, ...bottoms, ...pages]) {
@@ -39,7 +39,7 @@ describe("where a sheet is placed", () => {
     }
   });
 
-  it("is a side sheet for the last trick, a bottom sheet for what ends or pauses the game, and a page for what is filled in before a table and for the history and the rules, which need the whole window", () => {
+  it("is a side sheet for the last trick, a bottom sheet for what ends or pauses the game, and a page for what is filled in before a table and for the history, the score race and the rules, which need the whole window", () => {
     for (const name of sides) {
       expect(placementFor(name, true), name).toBe("side");
     }
@@ -54,6 +54,7 @@ describe("where a sheet is placed", () => {
   it("is decided for every sheet the flow can name", () => {
     const names: Record<SheetName, true> = {
       history: true,
+      race: true,
       "last-trick": true,
       rules: true,
       settings: true,
@@ -73,8 +74,8 @@ describe("where a sheet is placed", () => {
   });
 
   it("gives a page the action that does what it is for", () => {
-    // The history, the rules and About have Back and no action.
-    expect(Object.keys(PAGE_ACTION).sort()).toEqual(pages.filter((each) => !["history", "rules", "about"].includes(each)).sort());
+    // The history, the race, the rules and About have Back and no action.
+    expect(Object.keys(PAGE_ACTION).sort()).toEqual(pages.filter((each) => !["history", "race", "rules", "about"].includes(each)).sort());
     expect(PAGE_ACTION).toMatchObject({ "new-game": "deal", online: "join", "create-table": "create", lobby: "start" });
   });
 

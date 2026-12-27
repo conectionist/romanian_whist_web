@@ -4,7 +4,7 @@ import type { TableModel } from "./model";
 import { isPlain, keyAnswer, keyStateFor, shortcutFor, stepFor, type MenuShortcut, type Modifiers } from "./keys";
 import { moveSelection, optionsFor, pressOn, settleFocus, stillSelected, type Focused, type Selected } from "./selection";
 
-// What the keyboard and a finger need of the page.
+// What the keyboard and a press on a card need of the web app.
 export interface KeyboardDeps {
   // The table as it stands, an answer that waits to be taken counted.
   model(): TableModel | null;
@@ -15,6 +15,8 @@ export interface KeyboardDeps {
   // The sheet that is up, which Space may let go.
   sheet(): SheetName | null;
   play(slot: number): void;
+  // Keeps the hand's cards from taking a pointer for a moment.
+  rest(): void;
   bid(bet: number): void;
   continueRound(): void;
   // Presses the Forehead notice's OK if it is up, and says whether it is.
@@ -46,7 +48,7 @@ function atTable(target: Target | null, body: unknown): boolean {
   return target === null || target === body || (target.closest?.(".hand, .bidstrip") ?? null) !== null;
 }
 
-// The table's keys and the finger's picks: what is picked, and what each press does to it.
+// The table's keys and the presses on its cards: what is picked, and what each press does to it.
 export class Keyboard {
   private selected: Selected | null = null;
 
@@ -65,6 +67,18 @@ export class Keyboard {
         if (event.pointerType === "touch" && !(event.target instanceof Element && event.target.closest(".hcard") !== null)) {
           this.set(null, false);
           this.deps.release();
+        }
+      },
+      true,
+    );
+    // The second tap of a quick pair must not reach a card that the first one, on a control, uncovered or made
+    // playable. The hand is left out: a card that cannot be played must not hold up a try on one that can.
+    document.addEventListener(
+      "click",
+      (event) => {
+        const target = event.target instanceof Element ? event.target : null;
+        if (target !== null && target.closest(".hand") === null && target.closest("button, .edge, .bigger-scrim") !== null) {
+          this.deps.rest();
         }
       },
       true,
@@ -120,6 +134,8 @@ export class Keyboard {
     if (pressOn(pointer, picked) === "play") {
       this.deps.play(slot);
       this.answered();
+      // After the card has left, so its flight starts as it was drawn.
+      this.deps.rest();
     } else {
       this.set({ prompt: options.prompt, kind: "card", value: slot }, false);
     }

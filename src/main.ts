@@ -337,6 +337,7 @@ const keyboard = new Keyboard({
   menuLive: () => !appElement.inert,
   sheet: () => shownSheet,
   play: (slot) => controller.onPlay(slot),
+  rest: () => scene.hand.rest(),
   bid: (bet) => controller.onBid(bet),
   continueRound: () => flow.continueRound(),
   pressNotice: () => pressNotice(),

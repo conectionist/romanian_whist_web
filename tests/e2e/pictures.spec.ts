@@ -1,6 +1,6 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { sheet } from "./online";
-import { questionOf, tapCard, taken } from "./support";
+import { playByTap, questionOf, taken } from "./support";
 
 // A card's picture, under the name the build gave it, and which card it is of.
 const CARD = /\/assets\/([2-9TJQKA][CDHS])-[\w-]+\.webp$/;
@@ -93,14 +93,7 @@ test.describe("on the phone table", () => {
     await taken(page, before);
     const card = page.locator(".hand .hcard.playable").first();
     await card.waitFor();
-    for (let tries = 0; tries < 20; tries++) {
-      await tapCard(page, card, 3000);
-      if (await card.evaluate((node) => node.classList.contains("selected"))) {
-        await tapCard(page, card, 3000);
-        break;
-      }
-      await page.waitForTimeout(50);
-    }
+    await playByTap(page, card, 3000);
     await sheet(page, "round").locator('[data-action="continue"]:not(:disabled)').tap();
     await bids.first().waitFor();
 

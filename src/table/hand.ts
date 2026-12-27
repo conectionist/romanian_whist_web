@@ -51,12 +51,15 @@ interface Slot {
 // How long after a press is let go its click can still come, in milliseconds.
 const RELEASE_GRACE = 400;
 
+// How long the cards take no pointer after a press of the player's, in milliseconds.
+const PRESS_REST = 400;
+
 // How a card was pressed: by the pointer that pressed it, or "keyboard" for Enter and Space.
 export type Pointer = "mouse" | "pen" | "touch" | "keyboard";
 
 // Your hand: a fan of cards at the bottom of the table, each a button resting in place. The card
-// under the cursor rises when it can be played, and so does the one picked with the keys or a finger;
-// a card that cannot be played is darkened and dulled and still shown.
+// under the cursor rises when it can be played, and so does the one picked with the keys; a card
+// that cannot be played is darkened and dulled and still shown.
 export class HandView {
   readonly element: HTMLElement;
   private readonly slots = new Map<string, Slot>();
@@ -68,6 +71,7 @@ export class HandView {
   private fan: PhoneFan | null = null;
   // The slot picked, which rises as the one under the cursor does.
   private selected: number | null = null;
+  private resting: ReturnType<typeof setTimeout> | undefined;
   private shown: HandModel = { entries: [], backs: 0, positions: [], playable: false };
 
   constructor() {
@@ -100,6 +104,14 @@ export class HandView {
     }
     style.scale = String(drawn.scale);
     style.transformOrigin = `${drawn.origin.x}px ${drawn.origin.y}px`;
+  }
+
+  // The second tap of a quick pair must not play a card: one a closing sheet left under the finger, or one of a turn
+  // that came at once. The keys and a bare click still answer.
+  rest(): void {
+    clearTimeout(this.resting);
+    this.element.classList.add("resting");
+    this.resting = setTimeout(() => this.element.classList.remove("resting"), PRESS_REST);
   }
 
   // Raises the picked slot, and puts the keyboard on it when asked, so a screen reader reads it.
@@ -147,23 +159,24 @@ export class HandView {
       const made: Slot = { view, slot: 0, playable: false };
       // The pointer that pressed it, which the click that follows does not say in every browser.
       let pointer: Pointer = "keyboard";
-      // A press takes the focus before its click, which must not make the card the pick: on a touch
-      // screen the first tap picks it, and a pick already made would play it.
+      // A press takes the focus before its click, which must not make the card the pick: one let go
+      // somewhere else would leave it picked.
       let pressing = false;
+      let forgetting: ReturnType<typeof setTimeout> | undefined;
+      const forget = () => {
+        pointer = "keyboard";
+        pressing = false;
+      };
+      // A press let go somewhere else has no click on the card, and must not make a later bare activation a
+      // mouse's. One let go on it has its click within a moment, so the pointer is forgotten after that.
+      const released = () => {
+        forgetting = setTimeout(forget, RELEASE_GRACE);
+      };
       view.element.addEventListener("pointerdown", (event) => {
+        clearTimeout(forgetting);
         pressing = true;
         pointer = event.pointerType === "touch" || event.pointerType === "pen" ? event.pointerType : "mouse";
-        // A press let go somewhere else has no click on the card, and must not make a later bare activation a
-        // mouse's. One let go on it has its click within a moment, so the pointer is forgotten after that.
-        document.addEventListener(
-          "pointerup",
-          () =>
-            setTimeout(() => {
-              pointer = "keyboard";
-              pressing = false;
-            }, RELEASE_GRACE),
-          { once: true, capture: true },
-        );
+        document.addEventListener("pointerup", released, { once: true, capture: true });
       });
       view.element.addEventListener("click", () => {
         const how = pointer;
@@ -176,8 +189,10 @@ export class HandView {
           view.element.blur();
         }
       });
+      // A press the browser takes over, to scroll or to zoom, is let go of by no pointerup and has no click.
       view.element.addEventListener("pointercancel", () => {
-        pressing = false;
+        document.removeEventListener("pointerup", released, { capture: true });
+        forget();
       });
       view.element.addEventListener("blur", () => {
         pressing = false;

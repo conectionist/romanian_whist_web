@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { dealByKeys, sheet, tabTo } from "./keyboard";
 import { visitor, withServer } from "./ownServer";
-import { keepSetup } from "./support";
+import { handRested, keepSetup } from "./support";
 import { BUBBLE, at, onShow, points } from "./tutorialSupport";
 
 // The lesson on a computer's table: the 45 steps are played with the mouse and with the keyboard alone, in both languages,
@@ -163,6 +163,10 @@ async function pokeAround(page: Page, except: string[] = []): Promise<void> {
     return found;
   }, except);
   for (const spot of spots) {
+    // A resting hand would let the click through to the felt, which proves nothing about the card.
+    if (spot.name.startsWith(".hand")) {
+      await handRested(page);
+    }
     await page.mouse.click(spot.x, spot.y);
   }
   // Where nothing is lit, in each corner of the dim, and a press of the other button and a double one.
@@ -556,7 +560,7 @@ test.describe("under a finger", () => {
     await page.touchscreen.tap(own!.x, own!.y);
   }
 
-  test("is taught by taps: a tap on what is not asked does nothing, and a card asked for is picked by a first tap and played by a second", async ({ page }) => {
+  test("is taught by taps: a tap on what is not asked does nothing, and a card asked for is played by one tap", async ({ page }) => {
     test.setTimeout(120_000);
     const problems: string[] = [];
     page.on("pageerror", (error) => problems.push(error.message));
@@ -589,9 +593,6 @@ test.describe("under a finger", () => {
       await tapOn(page, `.hand .hcard[data-card="${card}"]`);
     }
     expect(await state(page)).toBe(before);
-    await tapOn(page, '.hand .hcard[data-card="QC"]');
-    await expect(page.locator('.hand .hcard[data-card="QC"]')).toHaveClass(/selected/);
-    await onShow(page, 19);
     await tapOn(page, '.hand .hcard[data-card="QC"]');
     await onShow(page, 20);
     expect(problems).toEqual([]);

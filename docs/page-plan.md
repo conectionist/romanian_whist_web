@@ -330,8 +330,7 @@ Paths are in the desktop repository.
 - **Reduced motion:** treat `prefers-reduced-motion` as the desktop client's animation setting,
   Off.
 - **Touch:**
-  - the first tap selects a card, shown as the desktop client shows a card selected from the
-    keyboard, and the second plays it, so a stray tap never plays;
+  - one tap on a playable card plays it, as a click does;
   - controls are at least 44 px;
   - `touch-action: manipulation` on the table.
 - **Small screens:** the table scales to fit, as the desktop client's does (`TableView.cpp`), and
@@ -1364,6 +1363,7 @@ and a Full screen or Bigger table control where it is drawn small.
     The strip beside the camera is left alone.
   - **Phase 8's enlargements under a finger** (the strip, the hand, the corner panels) go where the
     scaled layout replaces them. The two taps, the pressed state and the 44-pixel targets stay.
+    One tap has since replaced the two taps.
 - **Done when:**
   - a phone held sideways finishes a game: the owner's, in full screen, in a solo game and at an
     online table;

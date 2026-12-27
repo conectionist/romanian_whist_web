@@ -123,13 +123,13 @@ describe("the steps", () => {
       expect(STEPS[number - 1].body(WORDS, CLICK)).toMatch(/\bpress\b/);
     }
     expect(STEPS[11].body(WORDS, TAP)).toMatch(/\n\nTap the 0\.$/);
-    expect(STEPS[18].body(WORDS, TAP)).toContain("Play the Queen: tap it, then tap it again.\n\nIn a real game, a card you may not play is dimmed, and the panel on the left says why.");
-    expect(STEPS[26].body(WORDS, TAP)).toMatch(/\n\nPlay the Jack of clubs: tap it, then tap it again\.$/);
+    expect(STEPS[18].body(WORDS, TAP)).toContain("Play the Queen: tap it.\n\nIn a real game, a card you may not play is dimmed, and the panel on the left says why.");
+    expect(STEPS[26].body(WORDS, TAP)).toMatch(/\n\nPlay the Jack of clubs: tap it\.$/);
     // In Romanian a touch screen says "apasă" as a mouse does, with no key.
     setLanguage("ro");
     expect(STEPS[11].body(WORDS, TAP)).toMatch(/\n\nApasă pe 0\.$/);
-    expect(STEPS[18].body(WORDS, TAP)).toContain("Pune dama: apasă pe ea, apoi încă o dată.\n\nÎntr-un joc adevărat");
-    expect(STEPS[26].body(WORDS, TAP)).toMatch(/\n\nPune valetul de treflă: apasă pe el, apoi încă o dată\.$/);
+    expect(STEPS[18].body(WORDS, TAP)).toContain("Pune dama: apasă pe ea.\n\nÎntr-un joc adevărat");
+    expect(STEPS[26].body(WORDS, TAP)).toMatch(/\n\nPune valetul de treflă: apasă pe el\.$/);
   });
 
   it("word the menu step for the menu bar", () => {

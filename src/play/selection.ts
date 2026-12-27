@@ -2,9 +2,9 @@ import { isPlayable } from "../table/hand";
 import { offers } from "../table/bidStrip";
 import type { TableModel } from "./model";
 
-// What the player has picked but not yet answered with, a card of the hand or a bid: Left and Right
-// move it, Enter answers with it, and a first tap makes it. It belongs to the prompt it was made for,
-// since an answer is irrevocable and a card picked for one trick must not be played in the next.
+// What the player has picked with the keys but not yet answered with, a card of the hand or a bid: Left and
+// Right move it and Enter answers with it. It belongs to the prompt it was made for, since an answer is
+// irrevocable and a card picked for one trick must not be played in the next.
 export interface Selected {
   prompt: number;
   kind: "card" | "bid";
@@ -53,10 +53,11 @@ export function moveSelection(options: Options, selected: Selected | null, step:
   return { prompt: options.prompt, kind: options.kind, value: options.values[next] };
 }
 
-// What a press on a card of the hand does: a mouse and a pen play it at once, and a finger or the keyboard
-// picks it first and plays it on the second press, so a card nobody picked is never played unseen.
+// What a press on a card of the hand does: a mouse, a pen and a finger are on the card they mean and play it
+// at once. The keyboard picks it first and plays it on the second press, so a card nobody picked is never
+// played unseen.
 export function pressOn(pointer: string, alreadySelected: boolean): "play" | "select" {
-  return (pointer === "touch" || pointer === "keyboard") && !alreadySelected ? "select" : "play";
+  return pointer === "keyboard" && !alreadySelected ? "select" : "play";
 }
 
 // The control of the table that has the keyboard: a card of the hand or a bid.

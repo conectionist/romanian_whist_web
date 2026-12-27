@@ -41,13 +41,9 @@ async function begin(page: Page): Promise<void> {
   await onShow(page, 1);
 }
 
-// What the step on show asks, by taps: a bid is one, a card is two, the first picking it.
+// What the step on show asks, by one tap on it.
 async function answerByTap(page: Page, step: number): Promise<void> {
-  const card = async (name: string) => {
-    await tapOn(page, `.hand .hcard[data-card="${name}"]`);
-    await expect(page.locator(`.hand .hcard[data-card="${name}"]`)).toHaveClass(/selected/);
-    await tapOn(page, `.hand .hcard[data-card="${name}"]`);
-  };
+  const card = (name: string) => tapOn(page, `.hand .hcard[data-card="${name}"]`);
   switch (step) {
     case 12:
       await tapOn(page, '.bidstrip .opt[data-bid="0"]');
@@ -473,17 +469,12 @@ test.describe("the bubble folded away on the smallest phone window", () => {
     await expect(page.locator(TAB)).toBeHidden();
   });
 
-  test("stays folded through the first tap on a card, which only picks it, and the second plays it", async ({ page }) => {
+  test("is open again at the next step once a tap on a card has played it, though it was folded", async ({ page }) => {
     test.setTimeout(120_000);
     await begin(page);
     await playTo(page, 19);
     await expect(page.locator(FOLD)).toBeVisible();
     await tapOn(page, FOLD);
-    await expect(page.locator(TAB)).toBeVisible();
-    await tapOn(page, '.hand .hcard[data-card="QC"]');
-    await expect(page.locator('.hand .hcard[data-card="QC"]')).toHaveClass(/selected/);
-    await onShow(page, 19);
-    expect(await folded(page)).toBe("true");
     await expect(page.locator(TAB)).toBeVisible();
     await tapOn(page, '.hand .hcard[data-card="QC"]');
     await onShow(page, 20);

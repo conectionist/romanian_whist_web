@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { createTable, sheet } from "./online";
-import { NOTICE, questionOf, readNotice, tapCard, taken, unfold } from "./support";
+import { NOTICE, handRested, playByTap, questionOf, readNotice, taken, unfold } from "./support";
 
 // The compact table, played by touch at a tablet's window held sideways: it has no menu bar, three buttons at its corner
 // in place of one, and a menu that is a list in a dialog.
@@ -30,7 +30,7 @@ async function expectCompact(page: Page): Promise<void> {
   }
 }
 
-// Answers what the table asks, by touch: a bid is one tap and a card is two, the first picking it.
+// Answers what the table asks, by touch: a bid or a card is one tap.
 async function answerByTouch(page: Page): Promise<boolean> {
   // A Forehead round opens with a notice, which is read first and is not an answer.
   if ((await page.locator(NOTICE).count()) > 0) {
@@ -45,22 +45,13 @@ async function answerByTouch(page: Page): Promise<boolean> {
     return false;
   }
   const slot = await page.evaluate(() => Math.min(...Array.from(document.querySelectorAll<HTMLElement>(".hand .hcard.playable"), (card) => Number(card.dataset.slot))));
-  const card = page.locator(`.hand .hcard.playable[data-slot="${slot}"]`);
-  const question = await questionOf(page);
+  // The prompt may close between looking at the hand and tapping it.
   try {
-    for (let tries = 0; tries < 20; tries++) {
-      await tapCard(page, card, 3000);
-      if (await card.evaluate((node) => node.classList.contains("selected"), undefined, { timeout: 3000 })) {
-        await tapCard(page, card, 3000);
-        await taken(page, question);
-        return true;
-      }
-      await page.waitForTimeout(50);
-    }
+    await playByTap(page, page.locator(`.hand .hcard.playable[data-slot="${slot}"]`), 3000);
   } catch {
     return false;
   }
-  return false;
+  return true;
 }
 
 // Plays what is asked and goes on at every round's end, until the results are up.
@@ -286,11 +277,12 @@ test.describe("a solo game at a tablet's window", () => {
 test.describe("your card as one row at a small tablet's window", () => {
   test.use({ viewport: { width: 960, height: 600 }, ...touch });
 
-  test("passes a tap to the card under it, which picks the card, and the card is played by a second tap", async ({ page }) => {
+  test("passes a tap to the card under it, which plays the card", async ({ page }) => {
     test.setTimeout(120_000);
     const problems: string[] = [];
     page.on("pageerror", (error) => problems.push(error.message));
-    await page.goto("/?solo=4&seed=42&speed=4");
+    // The round waits when it is over, so the card played is not dealt again before the hand is looked at.
+    await page.goto("/?solo=4&seed=42&speed=4&wait=1");
     await expect(page.locator("body")).toHaveAttribute("data-status", "at a table");
     await expectCompact(page);
     await expect(page.locator('.seat[data-seat="0"]')).toHaveClass(/\brow\b/);
@@ -313,14 +305,14 @@ test.describe("your card as one row at a small tablet's window", () => {
 
     let through = 0;
     for (let tries = 0; tries < 600 && through < 3; tries++) {
+      await handRested(page);
       const spot = await underRow();
       if (spot !== null) {
         const card = page.locator(`.hand .hcard[data-card="${spot.card}"]`);
         const question = await questionOf(page);
         await page.touchscreen.tap(spot.x, spot.y);
-        await expect(card, `the tap under the row picks ${spot.card}`).toHaveClass(/\bselected\b/);
-        await tapCard(page, card, 3000);
         await taken(page, question);
+        await expect(card, `the tap under the row plays ${spot.card}`).toBeHidden();
         through++;
       } else if (!(await answerByTouch(page))) {
         const next = sheet(page, "round").locator('[data-action="continue"]:not(:disabled)');
@@ -330,7 +322,7 @@ test.describe("your card as one row at a small tablet's window", () => {
         await page.waitForTimeout(25);
       }
     }
-    expect(through, "cards picked and played through the row").toBe(3);
+    expect(through, "cards played through the row").toBe(3);
     expect(problems).toEqual([]);
   });
 });

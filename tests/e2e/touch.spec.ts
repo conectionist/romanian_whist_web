@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { createTable } from "./online";
-import { NOTICE, keepSetup, questionOf, readNotice, swipe, tapCard, tapNothing, taken, unfold } from "./support";
+import { NOTICE, cardPoint, handRested, keepSetup, playByTap, questionOf, readNotice, swipe, tapCard, tapNothing, taken, unfold } from "./support";
 
 // A phone held sideways: a touch screen of 844 by 390, which Chromium emulates with touch events and
 // the coarse pointer the stylesheet asks about. Every answer here is a tap. A window smaller than 1100 by
@@ -16,13 +16,10 @@ const sheet = (page: Page, name: string) => page.locator(`.sheet[data-sheet="${n
 const bids = (page: Page) => page.locator(".bidstrip:not([hidden]) .opt:not(:disabled):not([hidden])");
 const playable = (page: Page) => page.locator(".hand .hcard.playable");
 
-// The first or the last card that can be played, by its place in the fan: the order of the elements is
-// not the order they are shown in.
-async function cardAt(page: Page, end: "first" | "last"): Promise<Locator> {
-  const slot = await page.evaluate((which) => {
-    const slots = Array.from(document.querySelectorAll<HTMLElement>(".hand .hcard.playable"), (card) => Number(card.dataset.slot));
-    return which === "first" ? Math.min(...slots) : Math.max(...slots);
-  }, end);
+// The first card that can be played, by its place in the fan: the order of the elements is not the order
+// they are shown in.
+async function firstCard(page: Page): Promise<Locator> {
+  const slot = await page.evaluate(() => Math.min(...Array.from(document.querySelectorAll<HTMLElement>(".hand .hcard.playable"), (card) => Number(card.dataset.slot))));
   return page.locator(`.hand .hcard.playable[data-slot="${slot}"]`);
 }
 
@@ -36,48 +33,186 @@ async function lift(page: Page): Promise<number> {
   });
 }
 
-// What a turn showed of the pick: that a tap on nothing put it down, and that a tap on another card moved it.
-interface Checked {
-  cleared: boolean;
-  moved: boolean;
+// The cards of the hand, by name. A back of a blind round has none.
+async function held(page: Page): Promise<string[]> {
+  return page.locator(".hand .hcard:not([hidden])").evaluateAll((cards) => cards.flatMap((card) => (card as HTMLElement).dataset.card ?? []));
 }
 
-// A card: a first tap picks it and raises it and plays nothing, a tap on another card moves the pick, a
-// tap on nothing puts it down, and a second tap on the picked card plays it. The move can only be tried
-// with two cards to choose from, so it waits for a turn that has them.
-async function playWithTwoTaps(page: Page, done: Checked): Promise<Checked> {
-  const card = await cardAt(page, "first");
+// A card is played by one tap. Before that, unless it has been seen, a card picked with an arrow key is put down
+// by a tap on nothing, which plays nothing. Says whether it has been seen.
+async function playWithOneTap(page: Page, cleared: boolean): Promise<boolean> {
+  const card = await firstCard(page);
   const felt = page.locator(".trick .card:not([hidden])");
-  const before = await felt.count();
-  const several = (await playable(page).count()) > 1;
   const question = await questionOf(page);
   // The hand is drawn again when a question arrives, and a tap while it moves lands on a neighbour of the card.
   await page.waitForFunction(() => document.getAnimations().length === 0, undefined, { timeout: 3000 }).catch(() => undefined);
-  await tapCard(page, card);
-  await expect(card).toHaveClass(/selected/);
-  expect(await felt.count()).toBe(before);
-  if (!done.moved && several) {
+  if (!cleared) {
+    const before = await felt.count();
+    await page.keyboard.press("ArrowRight");
+    await expect(card).toHaveClass(/selected/);
     const raised = await lift(page);
     expect(await card.locator(".face").evaluate((face) => getComputedStyle(face).transform)).toBe(`matrix(1, 0, 0, 1, 0, -${raised})`);
-    const other = await cardAt(page, "last");
-    await tapCard(page, other);
-    await expect(other).toHaveClass(/selected/);
-    await expect(card).not.toHaveClass(/selected/);
-    expect(await felt.count()).toBe(before);
-    await tapCard(page, other);
-    await taken(page, question);
-    return { ...done, moved: true };
-  }
-  if (!done.cleared) {
     await tapNothing(page);
     await expect(card).not.toHaveClass(/selected/);
     expect(await felt.count()).toBe(before);
-    await tapCard(page, card);
-    await expect(card).toHaveClass(/selected/);
   }
+  const name = await card.getAttribute("data-card");
+  const beside = (await held(page)).filter((other) => other !== name);
   await tapCard(page, card);
   await taken(page, question);
-  return { ...done, cleared: true };
+  // The card tapped is the one that left the hand. No other round is dealt before the round's end is gone on from.
+  if (name !== null) {
+    await expect(page.locator(`.hand .hcard[data-card="${name}"]`)).toBeHidden();
+    for (const other of beside) {
+      await expect(page.locator(`.hand .hcard[data-card="${other}"]`)).toBeVisible();
+    }
+  }
+  return true;
+}
+
+// A deal whose first rounds have eight cards, so the hand has cards in the middle of the window and turns to try them
+// on. It is bid, and the first turn is open.
+async function dealEight(page: Page): Promise<void> {
+  await page.goto("/");
+  await keepSetup(page, { bots: [{ name: "Dan", gender: "male", level: "low-risk" }], structure: "8-1-8", waitAfterRound: true, seed: 7 });
+  await page.reload();
+  await page.locator('[data-menu-page="new-game"]').tap();
+  await sheet(page, "new-game").locator('[data-action="deal"]').tap();
+  await bids(page).first().tap();
+  await playable(page).first().waitFor();
+}
+
+// The card in the middle of those that can be played.
+async function middleCard(page: Page): Promise<Locator> {
+  const slots = await playable(page).evaluateAll((cards) => cards.map((card) => Number((card as HTMLElement).dataset.slot)).sort((a, b) => a - b));
+  return page.locator(`.hand .hcard.playable[data-slot="${slots[(slots.length - 1) >> 1]}"]`);
+}
+
+// Whether a press at a point would reach a card that can be played.
+async function cardAt(page: Page, at: { x: number; y: number }): Promise<boolean> {
+  return page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest(".hcard.playable") != null, at);
+}
+
+test("a second tap on Resume plays nothing from the hand under it, and a tap after that plays", async ({ page }) => {
+  await dealEight(page);
+  await handRested(page);
+  await page.locator('.stage [data-button="menu"]').tap();
+  const box = (await sheet(page, "menu").locator('[data-action="resume"]').boundingBox())!;
+  const resume = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  const before = await held(page);
+  await page.touchscreen.tap(resume.x, resume.y);
+  await expect(sheet(page, "menu")).toHaveCount(0);
+  await page.waitForTimeout(200);
+  await page.touchscreen.tap(resume.x, resume.y);
+  await handRested(page);
+  expect(await cardAt(page, resume), "a card that can be played where Resume was").toBe(true);
+  expect(await held(page)).toEqual(before);
+  const name = await (await firstCard(page)).getAttribute("data-card");
+  const card = page.locator(`.hand .hcard[data-card="${name}"]`);
+  await tapCard(page, card);
+  await expect(card).toBeHidden();
+});
+
+test("two taps in quick succession play one card, however soon the next turn comes", async ({ page }) => {
+  await dealEight(page);
+  // The turns after which a second tap had a card to play.
+  let open = 0;
+  while ((await held(page)).length >= 3) {
+    await playable(page).first().waitFor();
+    await handRested(page);
+    const before = await held(page);
+    const at = await cardPoint(await middleCard(page));
+    await page.touchscreen.tap(at.x, at.y);
+    await page.waitForTimeout(200);
+    await page.touchscreen.tap(at.x, at.y);
+    await handRested(page);
+    expect(await held(page)).toHaveLength(before.length - 1);
+    if (await cardAt(page, at)) {
+      open += 1;
+    }
+  }
+  expect(open).toBeGreaterThanOrEqual(2);
+});
+
+test("a tap on a card that cannot be played does not hold up a tap on one that can", async ({ page }) => {
+  await dealEight(page);
+  const illegal = page.locator(".hand .hcard.illegal:not([hidden])");
+  // Play on until the hand holds a card that cannot be played.
+  while ((await illegal.count()) === 0) {
+    await playByTap(page, await middleCard(page));
+    await playable(page).first().waitFor();
+  }
+  await handRested(page);
+  const name = await (await firstCard(page)).getAttribute("data-card");
+  const card = page.locator(`.hand .hcard[data-card="${name}"]`);
+  const wrong = await cardPoint(illegal.first());
+  const right = await cardPoint(card);
+  await page.touchscreen.tap(wrong.x, wrong.y);
+  await page.touchscreen.tap(right.x, right.y);
+  await expect(card).toBeHidden();
+});
+
+test("a tap plays the card tapped, not one picked with a key, which stays", async ({ page }) => {
+  await dealEight(page);
+  await handRested(page);
+  await page.keyboard.press("ArrowRight");
+  const picked = page.locator(".hand .hcard.selected");
+  await expect(picked).toHaveCount(1);
+  const kept = page.locator(`.hand .hcard[data-card="${await picked.getAttribute("data-card")}"]`);
+  const name = await page.locator(".hand .hcard.playable:not(.selected)").last().getAttribute("data-card");
+  const card = page.locator(`.hand .hcard[data-card="${name}"]`);
+  const before = await held(page);
+  await tapCard(page, card);
+  await expect(card).toBeHidden();
+  await expect(kept).toBeVisible();
+  expect(await held(page)).toHaveLength(before.length - 1);
+});
+
+// The raise a mouse gets must not come with a finger's tap, which would move the card as it leaves.
+for (const [width, height] of [
+  [1280, 800],
+  [390, 844],
+] as const) {
+  test.describe(`a touch screen of ${width} by ${height} with cards that fly`, () => {
+    test.use({ viewport: { width, height } });
+
+    test("a tapped card starts its flight where it was last painted", async ({ page }) => {
+      await page.addInitScript(() => window.localStorage.setItem("whist.pace", "slow"));
+      await page.goto("/?solo=3&seed=7&speed=4&wait=1");
+      await bids(page).first().tap();
+      await playable(page).first().waitFor();
+      await page.waitForFunction(() => document.getAnimations().length === 0, undefined, { timeout: 3000 }).catch(() => undefined);
+      const name = await playable(page).first().getAttribute("data-card");
+      const at = await cardPoint(playable(page).first());
+      // Looks at every frame until the card flies: the middle of its face in the hand, then where its flight begins.
+      await page.evaluate((card) => {
+        const middle = (face: Element) => {
+          const box = face.getBoundingClientRect();
+          return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+        };
+        const seen: { hand?: { x: number; y: number }; flight?: { x: number; y: number } } = {};
+        (window as unknown as { seen: typeof seen }).seen = seen;
+        const look = () => {
+          const flying = document.querySelector(`.trick .card[data-card="${card}"]:not([hidden]) .face`);
+          if (flying !== null) {
+            seen.flight = middle(flying);
+            return;
+          }
+          const held = document.querySelector(`.hand .hcard[data-card="${card}"]:not([hidden]) .face`);
+          if (held !== null) {
+            seen.hand = middle(held);
+          }
+          requestAnimationFrame(look);
+        };
+        requestAnimationFrame(look);
+      }, name);
+      await page.waitForTimeout(100);
+      await page.touchscreen.tap(at.x, at.y);
+      await page.waitForFunction(() => (window as unknown as { seen: { flight?: unknown } }).seen.flight !== undefined);
+      const seen = await page.evaluate(() => (window as unknown as { seen: { hand: { x: number; y: number }; flight: { x: number; y: number } } }).seen);
+      expect(Math.hypot(seen.flight.x - seen.hand.x, seen.flight.y - seen.hand.y)).toBeLessThanOrEqual(2);
+    });
+  });
 }
 
 // The windows a game is played in by touch: a touch screen that has the desktop's table, and three phones' that have the
@@ -101,7 +236,7 @@ for (const [width, height, layout] of [
 
       const until = Date.now() + 200_000;
       let answered = 0;
-      let checked: Checked = { cleared: false, moved: false };
+      let cleared = false;
       while (Date.now() < until) {
         if ((await sheet(page, "game-over").count()) > 0) {
           break;
@@ -115,19 +250,19 @@ for (const [width, height, layout] of [
           // A Forehead round opens with a notice, read before anything is asked.
           await readNotice(page, "tap");
         } else if ((await bids(page).count()) > 0) {
-          // A bid takes one tap: there is no card to pick first.
+          // A bid takes one tap.
           await bids(page).first().tap();
           answered += 1;
         } else if ((await playable(page).count()) > 0) {
-          checked = await playWithTwoTaps(page, checked);
+          cleared = await playWithOneTap(page, cleared);
           answered += 1;
         } else {
           await page.waitForTimeout(15);
         }
       }
       expect(answered).toBe(20 + 76);
-      // A pick was put down by a tap on nothing, and moved to another card by a tap on it, in this game.
-      expect(checked).toEqual({ cleared: true, moved: true });
+      // A pick was put down by a tap on nothing in this game.
+      expect(cleared).toBe(true);
       await expect(sheet(page, "game-over").locator(".sheet-title")).toHaveText("Final results");
       // The ways on are reached by taps: the sheet fits a window of this height, or scrolls to them.
       await sheet(page, "game-over").locator('[data-action="main-menu"]').tap();
@@ -499,7 +634,7 @@ for (const [width, height] of [
       await expect(page.locator(".bidstrip")).toHaveCSS("pointer-events", "auto");
       await bids(page).first().tap();
       await playable(page).first().waitFor();
-      await playWithTwoTaps(page, { cleared: true, moved: true });
+      await playWithOneTap(page, true);
       const next = sheet(page, "round").locator('[data-action="continue"]:not(:disabled)');
       await next.waitFor();
 

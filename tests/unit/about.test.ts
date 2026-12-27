@@ -116,6 +116,25 @@ describe("About", () => {
     expect(fields.privacy).toContain("no accounts and no cookies");
   });
 
+  it("says that the page asks no other site for anything only where no visit is counted", () => {
+    const plain = fieldsFor(versions(), items());
+    expect(plain.privacy).toBe("There are no accounts and no cookies, and the page asks no other site for anything.");
+    expect(fieldsFor(versions(), items(), null)).toEqual(plain);
+    const counted = fieldsFor(versions(), items(), "rybbit.example.org:8443");
+    expect(counted.privacy).toContain("no accounts and no cookies");
+    expect(counted.privacy).toContain("Rybbit, at rybbit.example.org:8443");
+    expect(counted.privacy).not.toContain("no other site");
+    // Nothing else About says changes with it.
+    expect({ ...counted, privacy: plain.privacy }).toEqual(plain);
+
+    setLanguage("ro");
+    expect(fieldsFor(versions(), items()).privacy).toContain("altor site-uri");
+    const romanian = fieldsFor(versions(), items(), "rybbit.example.org:8443").privacy;
+    expect(romanian).toContain("cookie-uri");
+    expect(romanian).toContain("Rybbit, la rybbit.example.org:8443");
+    expect(romanian).not.toContain("altor site-uri");
+  });
+
   it("is the same in Romanian, with the sources and versions named", () => {
     setLanguage("ro");
     const fields = fieldsFor(versions(), items());

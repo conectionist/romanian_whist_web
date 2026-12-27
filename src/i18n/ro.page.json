@@ -1011,6 +1011,11 @@
     },
     {
       "context": "about",
+      "source": "There are no accounts and no cookies. Visits are counted with Rybbit, at %1: the pages you open, the links to other sites you follow, the site you came from, your browser and its language, your system and screen size and, from your IP address, your approximate location and internet provider.",
+      "translation": "Nu există conturi și nu se folosesc cookie-uri. Vizitele sunt numărate cu Rybbit, la %1: paginile pe care le deschizi, linkurile spre alte site-uri pe care le urmezi, site-ul de pe care ai venit, browserul și limba lui, sistemul, mărimea ecranului și, după adresa IP, locul aproximativ și furnizorul de internet."
+    },
+    {
+      "context": "about",
       "source": "Close",
       "translation": "Închide"
     },

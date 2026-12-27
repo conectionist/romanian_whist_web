@@ -137,8 +137,10 @@ RYBBIT_SITE_ID=<the site's id in Rybbit>
 RYBBIT_SCRIPT_URL=https://rybbit.example.org/api/script.js
 ```
 
-If you already run the web app, setting them is not enough. Download `docker-compose.yml` again, which
-passes them to the container, and get an image that reads them:
+Analytics needs the web app from 2.2.0 on, and behind your own proxy the server from 1.2.0 on. If
+you already run the web app, setting them is not enough. Download `docker-compose.yml` again, which
+passes them to the container. A pinned `WHIST_WEB_TAG` (behind your own proxy, `WHIST_SERVER_TAG`
+too) has to be raised to such a version first. Then run
 `docker compose pull && docker compose up -d`. The same holds for the server's stack.
 
 - **Who answers.** The browser reads the two from `/analytics.json`, and the content-security-policy
@@ -150,8 +152,10 @@ passes them to the container, and get an image that reads them:
 - **What is counted.** Page views, and the links followed to other sites. A table's address is counted
   as `/t/*`, since its code is an invitation, and no session is recorded. In Rybbit's dashboard, leave
   the site's other options off: session replay, feature flags, error, button, copy and form tracking,
-  and web vitals. About speaks of none of them, and feature flags would also keep an id in the browser
-  and send a table's full address.
+  web vitals, "Track IP Address" and URL fragment tracking. About speaks of none of them, and feature
+  flags would also keep an id in the browser and send a table's full address. Turn "User ID Salting"
+  on: without it Rybbit gives a visitor the same ID on every visit, made from the IP address and
+  browser, which About doesn't say. The cost is that people who come back on another day count as new.
 - **A wrong value,** such as one without the other, an id with anything but letters, digits, `_` and
   `-`, or an address that is not an `https://…/script.js` with no query, leaves analytics off:
   `/analytics.json` is `"invalid"`, the policy is as it is without analytics, and the web app runs.

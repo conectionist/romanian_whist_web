@@ -19,6 +19,12 @@ describe("which sheet is up", () => {
     expect(sheetFor(storeFor("sheet-game-over").state, NOTHING_ASKED)).toBe("game-over");
   });
 
+  it("is the score race when it is asked for over the results, and the results when it closes", () => {
+    const { state } = storeFor("sheet-game-over");
+    expect(sheetFor(state, asked({ menu: "race" }))).toBe("race");
+    expect(sheetFor(state, NOTHING_ASKED)).toBe("game-over");
+  });
+
   it("is the pause menu when the player asked for it over a game being played", () => {
     expect(sheetFor(storeFor("sheet-pause").state, asked({ pauseMenu: true }))).toBe("pause");
   });

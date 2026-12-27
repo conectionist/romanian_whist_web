@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { decode } from "../../src/net/decode";
-import type { ServerMessage } from "../../src/net/protocol";
+import type { ServerMessage, TableSeat } from "../../src/net/protocol";
 import { Store, apply, applyPromptClosed, emptyStore } from "../../src/play/store";
 
 const FIXTURES = join(dirname(fileURLToPath(import.meta.url)), "../../libs/romanian_whist_server/protocol/fixtures");
@@ -204,5 +204,47 @@ describe("how a game ends", () => {
     expect(store.state.snapshot).toBeNull();
     expect(store.state.history).toEqual([]);
     expect(store.state.lastError).toEqual({ code: "illegal" });
+  });
+});
+
+describe("who played a game", () => {
+  const seats = (state: { players: TableSeat[] }) => state.players.map((seat) => (seat.kind === "open" ? null : seat.name));
+  // The table once its game is over: the first player is out of their seat, and the second has moved to it.
+  const after = () => {
+    const table = of("tableState", "tableState");
+    return { ...table, state: "finished" as const, seats: [table.seats[1], { kind: "open" as const }, ...table.seats.slice(2)] };
+  };
+  const played = () => {
+    const store = new Store();
+    store.apply({ ...of("tableState", "tableState"), state: "playing" }, 0);
+    store.apply({ ...of("game.gameOver", "game"), game: 1 }, 1);
+    return store;
+  };
+
+  it("is who sat at the table while it was played, whoever sits there after it", () => {
+    const store = played();
+    const names = seats(store.state);
+    expect(names).not.toContain(null);
+    store.apply(after(), 2);
+    expect(store.state.table?.seats[1].kind).toBe("open");
+    expect(seats(store.state)).toEqual(names);
+  });
+
+  it("stands through a sync of the same game, and is the table's for another game or another table", () => {
+    const { type: _type, seq: _seq, ...table } = after();
+    const sync = { ...of("sync", "sync"), table };
+    for (const [game, code, stands] of [[1, table.code, true], [2, table.code, false], [1, "AAAAAA", false]] as const) {
+      const store = played();
+      const names = seats(store.state);
+      store.apply({ ...sync, game, table: { ...table, code } }, 2);
+      expect(seats(store.state)).toEqual(stands ? names : [names[1], null, ...names.slice(2)]);
+    }
+  });
+
+  it("is the next game's players once that has started", () => {
+    const store = played();
+    store.apply(after(), 2);
+    store.apply({ ...after(), state: "playing" }, 3);
+    expect(seats(store.state)[1]).toBeNull();
   });
 });

@@ -1,4 +1,4 @@
-import type { Gender } from "../net/protocol";
+import type { Gender, TableSeat } from "../net/protocol";
 import type { StoreState } from "../play/store";
 
 // Who sits where, as the sheets name them: the round results, the last trick and the standings
@@ -18,6 +18,15 @@ export function seatingOf(state: Pick<StoreState, "snapshot" | "table">): Seatin
     genders: (state.table?.seats ?? []).map((seat) => (seat.kind === "open" ? "male" : seat.gender)),
     you: snapshot?.you ?? null,
   };
+}
+
+// The portrait of each player of the game, and none for one who is not known any more. Looked for by name, since a
+// browser that came after the game knows only the seats of now, where someone else may sit.
+export function avatarsOf(state: Pick<StoreState, "snapshot" | "players">): string[] {
+  return (state.snapshot?.seats ?? []).map(({ name }, seat) => {
+    const is = (each: TableSeat | undefined): each is Exclude<TableSeat, { kind: "open" }> => each !== undefined && each.kind !== "open" && each.name === name;
+    return [state.players[seat], ...state.players].find(is)?.avatar ?? "";
+  });
 }
 
 export function nameOf(seating: Seating, seat: number): string {

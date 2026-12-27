@@ -8,6 +8,7 @@ import type {
   ServerMessage,
   Snapshot,
   Standing,
+  TableSeat,
   TableState,
 } from "../net/protocol";
 
@@ -50,6 +51,9 @@ export interface StoreState {
   stopped: boolean;
   // The round just scored, while the game rests on it: the next game message moves on from it.
   scored: number | null;
+  // The table's seats while the game was played. Once it is over the table's own change hands: one who left it is
+  // out of theirs, and another may sit there.
+  players: TableSeat[];
 }
 
 // What a message changed, for the table to animate: the event of a game message, and whether the
@@ -77,6 +81,7 @@ export function emptyStore(): StoreState {
     result: null,
     stopped: false,
     scored: null,
+    players: [],
   };
 }
 
@@ -88,8 +93,14 @@ function liveHold(hold: Hold, receivedAt: number): LiveHold {
   return { ...hold, receivedAt, deadlineAt: hold.deadline === null ? null : receivedAt + hold.deadline };
 }
 
-// A sync replaces everything.
-export function applySync(message: Extract<ServerMessage, { type: "sync" }>, receivedAt: number): StoreState {
+// Who played the sync's game. A sync after its end has the seats as they are now, so those known from before it stand.
+function playersIn({ table, game }: Extract<ServerMessage, { type: "sync" }>, before: StoreState): TableSeat[] {
+  const known = table?.state !== "playing" && before.table?.code === table?.code && before.game === game;
+  return known ? before.players : (table?.seats ?? []);
+}
+
+// A sync replaces everything but who played a game that is over.
+export function applySync(message: Extract<ServerMessage, { type: "sync" }>, receivedAt: number, before: StoreState): StoreState {
   return {
     table: message.table,
     game: message.game,
@@ -104,6 +115,7 @@ export function applySync(message: Extract<ServerMessage, { type: "sync" }>, rec
     result: null,
     stopped: false,
     scored: null,
+    players: playersIn(message, before),
   };
 }
 
@@ -178,9 +190,9 @@ export function applyTableState(state: StoreState, table: TableState, receivedAt
   // The next game at the table has started: the server says so before the game's first message, and
   // the last game's ending is not this one's.
   if (table.state === "playing" && state.table?.state === "finished") {
-    return { ...state, table, tableAt: receivedAt, result: null, stopped: false, scored: null };
+    return { ...state, table, tableAt: receivedAt, result: null, stopped: false, scored: null, players: table.seats };
   }
-  return { ...state, table, tableAt: receivedAt };
+  return { ...state, table, tableAt: receivedAt, players: table.state === "playing" ? table.seats : state.players };
 }
 
 export function applyHeld(state: StoreState, hold: Hold, receivedAt: number): StoreState {
@@ -195,7 +207,7 @@ export function applyError(state: StoreState, code: ErrorCode, detail?: string):
 export function apply(state: StoreState, message: ServerMessage, receivedAt: number): { state: StoreState; change: Change } {
   switch (message.type) {
     case "sync":
-      return { state: applySync(message, receivedAt), change: { kind: "sync", event: null, fresh: true } };
+      return { state: applySync(message, receivedAt, state), change: { kind: "sync", event: null, fresh: true } };
     case "game":
       return { state: applyGame(state, message), change: { kind: "game", event: message.event, fresh: false } };
     case "prompt":

@@ -66,6 +66,13 @@
   display: none;
 }
 
+/* The results' words are smaller than a dialog's, so that four ways on stand in one row of the narrowest window in both
+   languages. */
+.window[data-layout="phone"] .sheet[data-sheet="game-over"] > .sheet-actions .sheet-btn {
+  padding: 0 12px;
+  font-size: 17px;
+}
+
 /* The foot of a sheet with nothing above it that scrolls keeps its place under the content. */
 .window[data-layout="phone"] .sheet[data-placement]::after {
   content: none;

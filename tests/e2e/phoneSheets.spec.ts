@@ -86,6 +86,20 @@ async function historyAndBack(page: Page, from: "round" | "game-over"): Promise<
   await opens(page, from, "bottom");
 }
 
+// The score race from the results: at its end it names the winner the results name, and Back is the results again.
+async function raceAndBack(page: Page): Promise<void> {
+  const announced = (await sheet(page, "game-over").locator(".sheet-meta").textContent()) ?? "";
+  await sheet(page, "game-over").locator('[data-action="race"]').tap();
+  await opens(page, "race", "page");
+  const race = sheet(page, "race");
+  await race.locator('input[type="range"]').focus();
+  await page.keyboard.press("End");
+  await expect(race.locator(".race-meta .race-said")).toHaveText(announced);
+  await expect(race.locator('[data-action="race-play"] .race-said')).toHaveText("Replay");
+  await race.locator(".page-back").tap();
+  await opens(page, "game-over", "bottom");
+}
+
 test.describe("under a finger at 832 by 384, without a table", () => {
   test.use({ viewport: PHONE, ...touch });
 
@@ -453,6 +467,7 @@ test.describe("a whole solo game under a finger at 832 by 384", () => {
     await opens(page, "game-over", "bottom");
     await expect(sheet(page, "game-over").locator(".sheet-title")).toHaveText("Final results");
     await historyAndBack(page, "game-over");
+    await raceAndBack(page);
     await sheet(page, "game-over").locator('[data-action="main-menu"]').tap();
     await expect(page.locator(".menu-page")).toBeVisible();
     expect(problems).toEqual([]);
@@ -537,6 +552,7 @@ test.describe("a whole online game under a finger at 832 by 384", () => {
     await opens(alice.page, "game-over", "bottom");
     await expect(sheet(alice.page, "game-over").locator(".sheet-title")).toHaveText("Final results");
     await historyAndBack(alice.page, "game-over");
+    await raceAndBack(alice.page);
     await expect(sheet(alice.page, "game-over").getByRole("button", { name: "Leave table" })).toBeVisible();
     expect(problems).toEqual([]);
     await alice.context.close();

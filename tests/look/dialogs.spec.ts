@@ -155,14 +155,14 @@ test.describe("the dialogs at 1920 by 1034 under a mouse", () => {
     });
   }
 
-  for (const name of ["sheet-rules", "sheet-rules-full", "sheet-online", "sheet-create-table", "sheet-lobby"]) {
+  for (const name of ["sheet-rules", "sheet-rules-full", "sheet-online", "sheet-create-table", "sheet-lobby", "sheet-race-start", "sheet-race-mid", "sheet-race-end", "sheet-race-long"]) {
     test(`${name} keeps the full 720`, async ({ page }) => {
       await open(page, name);
       expect((await measure(page)).width).toBe(720);
     });
   }
 
-  for (const name of ["sheet-round", "sheet-history", "sheet-game-over", "sheet-last-trick", "sheet-pause", "sheet-settings", "sheet-rules", "sheet-rules-full", "sheet-about", "sheet-new-game", "sheet-new-game-all", "sheet-online", "sheet-create-table", "sheet-lobby"]) {
+  for (const name of ["sheet-round", "sheet-history", "sheet-game-over", "sheet-last-trick", "sheet-pause", "sheet-settings", "sheet-rules", "sheet-rules-full", "sheet-about", "sheet-new-game", "sheet-new-game-all", "sheet-online", "sheet-create-table", "sheet-lobby", "sheet-race-mid", "sheet-race-long"]) {
     test(`${name} has its title in the middle`, async ({ page }) => {
       await open(page, name);
       const sheet = await measure(page);
@@ -176,6 +176,7 @@ test.describe("the dialogs at 1920 by 1034 under a mouse", () => {
     ["sheet-game-over", ["meta"]],
     ["sheet-last-trick", ["meta"]],
     ["sheet-settings", ["meta"]],
+    ["sheet-race-mid", ["meta"]],
   ] as const) {
     test(`${name} has its ${roles.join(" and ")} in the middle`, async ({ page }) => {
       await open(page, name);
@@ -186,7 +187,7 @@ test.describe("the dialogs at 1920 by 1034 under a mouse", () => {
     });
   }
 
-  for (const name of ["sheet-round", "sheet-history", "sheet-game-over", "sheet-last-trick", "sheet-pause", "sheet-settings", "sheet-rules", "sheet-rules-full", "sheet-about", "sheet-new-game", "sheet-new-game-all"]) {
+  for (const name of ["sheet-round", "sheet-history", "sheet-game-over", "sheet-last-trick", "sheet-pause", "sheet-settings", "sheet-rules", "sheet-rules-full", "sheet-about", "sheet-new-game", "sheet-new-game-all", "sheet-race-mid", "sheet-race-long"]) {
     test(`${name} has its buttons in the middle`, async ({ page }) => {
       await open(page, name);
       const sheet = await measure(page);

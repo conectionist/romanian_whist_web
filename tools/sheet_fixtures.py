@@ -8,8 +8,9 @@ are not: tests/ScreenshotTool.cpp builds a table by hand and puts each sheet ove
 built by hand too, from its numbers (fullTable() and sheetTable() in tests/TableFixtures.h and
 ScreenshotTool.cpp, sheetRound(), sheetHistory(), sheetTrick() and the standings). A fixture is the
 look format of protocol/look/README.md, with `sheet`, the sheet the picture shows when it is not the
-round sheet or the end of the game, `rulesView`, the view of the rules that is chosen, `open`, the folded sections that New
-Game opens with, and `messages`, server messages applied after the state.
+round sheet or the end of the game, `rulesView`, the view of the rules that is chosen, `raceStep`, the round the score
+race stands at, `open`, the folded sections that New Game opens with, and `messages`, server messages applied after the
+state.
 
 Run it again after changing a number here; the files it writes are committed.
 """
@@ -143,11 +144,16 @@ def history():
     taken = [[0, 1, 0, 0, 0, 0], [1, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 1], [0, 1, 0, 0, 0, 0],
              [0, 0, 0, 1, 0, 0], [0, 1, 0, 0, 0, 0], [1, 1, 0, 0, 0, 0], [0, 1, 1, 0, 0, 1],
              [1, 2, 0, 1, 0, 0], [1, 1, 2, 0, 1, 0], [2, 2, 1, 0, 1, 0], [2, 1, 1, 1, 1, 1]]
+    return scored(32, cards, bets, taken)
+
+
+def scored(count, cards, bets, taken):
+    """The rounds of a game of `count`, scored as the engine scores these bids and tricks."""
     totals = [0] * 6
     hits = [0] * 6
     misses = [0] * 6
     rounds = []
-    for r in range(12):
+    for r in range(len(cards)):
         seats = []
         for i in range(6):
             bet, won = bets[r][i], taken[r][i]
@@ -163,9 +169,17 @@ def history():
             seats.append({'bet': bet, 'won': won, 'roundScore': worth, 'total': totals[i],
                           'wins': hits[i], 'losses': misses[i]})
             totals[i] += worth
-        rounds.append({'index': r, 'count': 32, 'tricks': cards[r], 'type': 'normal', 'trump': None,
-                       'nextCountsForStreaks': r + 1 < 12 and cards[r + 1] > 1, 'seats': seats})
+        rounds.append({'index': r, 'count': count, 'tricks': cards[r], 'type': 'normal', 'trump': None,
+                       'nextCountsForStreaks': r + 1 < len(cards) and cards[r + 1] > 1, 'seats': seats})
     return rounds
+
+
+def uneven_history():
+    """Five rounds that leave the score race its hardest case: two level in first place, one far below zero, and
+    in the last round three paid a streak's ten and one fined it."""
+    bets = [[1, 1, 2, 1, 1, 0], [1, 1, 2, 0, 1, 1], [2, 2, 2, 1, 0, 1], [2, 2, 2, 0, 1, 0], [3, 3, 2, 1, 0, 1]]
+    taken = [[1, 1, 0, 1, 0, 0], [1, 1, 0, 0, 1, 1], [2, 2, 0, 1, 0, 0], [2, 2, 0, 0, 0, 0], [3, 3, 0, 1, 0, 1]]
+    return scored(32, [2, 3, 4, 5, 6], bets, taken)
 
 
 def last_trick():
@@ -257,6 +271,13 @@ def main():
         write(f'sheet-history-{count}', fixture(f'sheet-history-{count}.png', fewer(state(history=history()), count), sheet='history'))
     write('sheet-history-long', fixture('sheet-history-long.png', fewer(state(history=history()), 6, [
         'Alexandrina-Maria', 'Constantin-Mihai', 'Gheorghița Elena', 'Bogdănescu Radu', 'Ecaterina Ioana', 'Mălina-Ioana Ana']), sheet='history'))
+    # The score race over the history's twelve rounds, before the first, at the eleventh and over, and its hardest
+    # case with names of the longest length a player may have.
+    for name, step in (('start', 0), ('mid', 11), ('end', 12)):
+        write(f'sheet-race-{name}', fixture(f'sheet-race-{name}.png', state(history=history()), sheet='race', raceStep=step))
+    write('sheet-race-long', fixture('sheet-race-long.png', fewer(state(history=uneven_history()), 6, [
+        'Alexandru-Constantin', 'Constantin-Mihai', 'Gheorghița Elena', 'Bogdănescu Radu', 'Ecaterina Ioana', 'Mălina-Ioana Ana']),
+        sheet='race', raceStep=5))
     write('sheet-last-trick', fixture('sheet-last-trick.png', state(lastTrick=last_trick()), sheet='last-trick'))
     write('sheet-menu-online', fixture('sheet-menu-online.png', state(table=online_table()), sheet='pause'))
     write('sheet-new-game', fixture('sheet-new-game.png', state(), sheet='new-game'))

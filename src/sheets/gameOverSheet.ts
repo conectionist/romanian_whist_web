@@ -109,6 +109,7 @@ export function failureFields(): GameOverFields {
 export interface GameOverActions {
   playAgain(): void;
   history(): void;
+  race(): void;
   mainMenu(): void;
 }
 
@@ -119,6 +120,7 @@ export class GameOverSheet implements Sheet {
   private readonly table = new SheetTable();
   private readonly mainMenu = new SheetButton(t("GameOverPanel", "Main menu"), "quiet", "main-menu");
   private readonly history = new SheetButton(t("GameOverPanel", "Round history"), "quiet", "history");
+  private readonly race = new SheetButton(t("GameOverPanel", "Score race"), "quiet", "race");
   private readonly playAgain = new SheetButton(t("GameOverPanel", "Play again"), "primary", "play-again");
   private readonly buttons: HTMLElement;
   // Which arrangement of the buttons is shown: put again only when it changes, since taking a button
@@ -127,7 +129,7 @@ export class GameOverSheet implements Sheet {
 
   constructor(handlers: GameOverActions) {
     this.table.element.classList.add("sheet-after-head");
-    this.buttons = actions(this.mainMenu, this.history, this.playAgain);
+    this.buttons = actions(this.mainMenu, this.history, this.race, this.playAgain);
     this.element = el(
       "section",
       { class: "sheet", data: { sheet: "game-over" }, attrs: { role: "dialog", "aria-modal": "true", "aria-labelledby": "sheet-game-over-title" } },
@@ -138,6 +140,7 @@ export class GameOverSheet implements Sheet {
     );
     this.mainMenu.onClick(handlers.mainMenu);
     this.history.onClick(handlers.history);
+    this.race.onClick(handlers.race);
     this.playAgain.onClick(handlers.playAgain);
   }
 
@@ -156,12 +159,14 @@ export class GameOverSheet implements Sheet {
     // The green one is last. A solo game's failure face has no Play again, so Main menu is the green one.
     const showPlayAgain = !fields.failed || options.online;
     this.playAgain.element.hidden = !showPlayAgain;
+    // A game that failed has no scores to run again, and the tutorial's lesson has its own way on.
+    this.race.element.hidden = fields.failed || options.lesson === true;
     this.mainMenu.setKind(showPlayAgain ? "quiet" : "primary");
     if (this.arranged !== showPlayAgain) {
       this.arranged = showPlayAgain;
       this.buttons.replaceChildren(
         ...(showPlayAgain
-          ? [this.mainMenu.element, this.history.element, this.playAgain.element]
+          ? [this.mainMenu.element, this.history.element, this.race.element, this.playAgain.element]
           : [this.history.element, this.mainMenu.element]),
       );
     }

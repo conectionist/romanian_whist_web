@@ -6,7 +6,7 @@ import { settingsFor, type Setup } from "../lobby/setup";
 import type { ClientMessage, Level, Profile, ServerMessage } from "../net/protocol";
 import { continueRound, createTable, joinTable, takeSeat, updateSettings } from "../net/send";
 import type { Pace } from "./motion";
-import { NOTHING_ASKED, atTable, canExit, canLeave, canPause, gameOn, holdAwaitsYou, isOnline, scoredRound, isSolo, sheetFor, wantsPause, type MenuSheet, type SheetName, type UiState } from "./sheets";
+import { NOTHING_ASKED, atTable, canExit, canLeave, canPause, gameFinished, gameOn, holdAwaitsYou, isOnline, scoredRound, isSolo, sheetFor, wantsPause, type MenuSheet, type SheetName, type UiState } from "./sheets";
 import type { Store } from "./store";
 
 // What the page remembers between visits: the last New Game and who you are online.
@@ -45,6 +45,8 @@ export class Flow {
   private leftForIt = false;
   // What Leave table goes on to when the question was raised by a sheet, and the sheet Stay returns to.
   private afterLeave: { sheet: MenuSheet; run(): void } | null = null;
+  // The game whose race was opened.
+  private raced: number | null = null;
   // Set when the menu list's Leave table row asked for the offer to leave, whose Stay returns to the list.
   private leaveOffered = false;
 
@@ -152,6 +154,11 @@ export class Flow {
     if (this.ui.pauseMenu && !canExit(this.state)) {
       this.ui = { ...this.ui, pauseMenu: false };
     }
+    // The race is of one game that is over, and goes with it. The next may be over too, when a lost connection
+    // missed all of it.
+    if (this.ui.menu === "race" && (!gameFinished(this.state) || this.state.game !== this.raced)) {
+      this.ui = { ...this.ui, menu: null };
+    }
     // Once there is a table the sheets that made one have done their work, and the address no longer
     // asks to join one.
     const made = atTable(this.state) && !this.leaving;
@@ -190,6 +197,9 @@ export class Flow {
   }
 
   openMenu(sheet: MenuSheet): void {
+    if (sheet === "race") {
+      this.raced = this.state.game;
+    }
     this.ask({ ...this.ui, menu: sheet });
   }
 

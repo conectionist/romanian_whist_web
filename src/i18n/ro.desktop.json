@@ -1,5 +1,5 @@
 {
-  "desktopCommit": "45e795d43eca79823362e57a93759f75b0d66c52",
+  "desktopCommit": "251288fa808cdc5db68e932104673fe8366da478",
   "language": "ro",
   "entries": [
     {
@@ -91,6 +91,11 @@
       "context": "GameOverPanel",
       "source": "Round history",
       "translation": "Istoricul rundelor"
+    },
+    {
+      "context": "GameOverPanel",
+      "source": "Score race",
+      "translation": "Cursa"
     },
     {
       "context": "GameOverPanel",
@@ -1453,6 +1458,56 @@
       "context": "scoreboard",
       "source": "Run",
       "translation": "Serie"
+    },
+    {
+      "context": "scorerace",
+      "source": "Before the first round",
+      "translation": "Înainte de prima rundă"
+    },
+    {
+      "context": "scorerace",
+      "source": "Round %1 of %2 · %3",
+      "translation": "Runda %1 din %2 · %3"
+    },
+    {
+      "context": "scorerace",
+      "source": "%1 hit five in a row: %2.",
+      "translation": "%1 a nimerit de cinci ori la rând: %2."
+    },
+    {
+      "context": "scorerace",
+      "source": "%1 missed five in a row: %2.",
+      "translation": "%1 a greșit de cinci ori la rând: %2."
+    },
+    {
+      "context": "scorerace",
+      "source": "%1.",
+      "translation": "%1."
+    },
+    {
+      "context": "scorerace",
+      "source": "Score race",
+      "translation": "Cursa scorurilor"
+    },
+    {
+      "context": "scorerace",
+      "source": "Play",
+      "translation": "Redă"
+    },
+    {
+      "context": "scorerace",
+      "source": "Pause",
+      "translation": "Pauză"
+    },
+    {
+      "context": "scorerace",
+      "source": "Replay",
+      "translation": "Redă din nou"
+    },
+    {
+      "context": "scorerace",
+      "source": "Close",
+      "translation": "Închide"
     },
     {
       "context": "trickpanel",

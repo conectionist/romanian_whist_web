@@ -43,6 +43,7 @@ import "../table/styles/compact.css";
 import "../table/styles/notice.css";
 import "../sheets/styles/sheet.css";
 import "../lobby/styles/lobby.css";
+import "../sheets/styles/race.css";
 import "../sheets/styles/phone.css";
 import "../tutorial/styles/coach.css";
 
@@ -55,6 +56,8 @@ interface Fixture {
   sheet?: "pause" | MenuSheet;
   // The view of the rules that is chosen on its switch, when it is not the one the sheet opens on.
   rulesView?: "full";
+  // The round the score race stands at, 0 for before the first.
+  raceStep?: number;
   // The folded sections that New Game opens with.
   open?: ("more" | "technical")[];
   // The page that is shown when there is no table: the main menu, or the language dialog, which has
@@ -142,7 +145,7 @@ async function main(): Promise<void> {
   // The sheets, as the live page has them, asking for nothing.
   let shown = first;
   const setup = (): Setup => ({ ...defaults(seededRandom(1)), moreOptions: shown.open?.includes("more"), technicalOptions: shown.open?.includes("technical") });
-  const sheets = new Sheets(NO_ACTIONS, { setup, profile: () => null, pace: storedPace }, seededRandom(1));
+  const sheets = new Sheets(NO_ACTIONS, { setup, profile: () => null, pace: storedPace, motion: () => pace }, seededRandom(1));
   const menuPage = new MenuPage({ newGame: () => undefined, tutorial: () => undefined, playOnline: () => undefined, language: () => undefined, settings: () => undefined, rules: () => undefined, about: () => undefined });
   menuPage.setSource(VERSIONS);
   const notices = new Notices();
@@ -262,6 +265,12 @@ async function main(): Promise<void> {
     drawSheet();
     if (fixture.rulesView !== undefined) {
       sheets.layer.element.querySelector<HTMLElement>(`.switch-tab[data-view="${fixture.rulesView}"]`)?.click();
+    }
+    // The slider stops the race at that round, as a person's hand on it does.
+    const slider = sheets.layer.element.querySelector<HTMLInputElement>('.sheet[data-sheet="race"] input[type="range"]');
+    if (fixture.raceStep !== undefined && slider !== null) {
+      slider.value = String(fixture.raceStep);
+      slider.dispatchEvent(new Event("input"));
     }
     // The capture may leave the banner out, to hold a closed one to.
     if (fixture.restarting === undefined || params.get("restarting") === "off") {

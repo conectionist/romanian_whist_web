@@ -21,6 +21,8 @@ export default defineConfig({
     // The server's limits per address are lifted in server.json: every test connects, makes tables and plays from the
     // one address 127.0.0.1, and the defaults would refuse them.
     command: `${server} --config tests/e2e/server.json`,
+    // Empty over whatever the shell has set, so that no test's browser is given a real Rybbit to count with.
+    env: { RYBBIT_SITE_ID: "", RYBBIT_SCRIPT_URL: "" },
     url: "http://127.0.0.1:8090/",
     reuseExistingServer: false,
     timeout: 30_000,

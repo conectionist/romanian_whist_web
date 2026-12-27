@@ -51,7 +51,9 @@ async function start(port: number, settings: Record<string, number>): Promise<Ru
       ...settings,
     }),
   );
-  const child = spawn(SERVER, ["--config", config], { stdio: ["ignore", "pipe", "pipe"] });
+  // With no analytics, whatever the shell has set.
+  const env = { ...process.env, RYBBIT_SITE_ID: "", RYBBIT_SCRIPT_URL: "" };
+  const child = spawn(SERVER, ["--config", config], { env, stdio: ["ignore", "pipe", "pipe"] });
   let text = "";
   child.stdout?.on("data", (chunk) => (text += String(chunk)));
   child.stderr?.on("data", (chunk) => (text += String(chunk)));

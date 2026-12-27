@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { readSettings } from "../../src/analytics/settings";
+import { PAGE_CSP } from "../../tools/smoke.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const read = (file: string) => readFileSync(join(ROOT, file), "utf8");
@@ -17,6 +19,72 @@ describe("the Caddyfile", () => {
   it("leaves the caching of the server's own answers to the server", () => {
     const other = /@other not path ([^\n]+)/.exec(caddy)?.[1].split(/\s+/);
     expect(other).toEqual(expect.arrayContaining(["/ws", "/version", "/health"]));
+  });
+});
+
+describe("analytics in the deployment", () => {
+  const caddy = read("deploy/Caddyfile");
+  const paths = (matcher: RegExp) => matcher.exec(caddy)?.[1].split(/\s+/) ?? [];
+
+  it("lets Rybbit's origin into script-src and connect-src, and nowhere else in the policy", () => {
+    const policy = /Content-Security-Policy "([^"]*)"/.exec(caddy)?.[1];
+    expect(policy).toBe(PAGE_CSP.replace("script-src 'self'", "script-src 'self'{rybbit_origin}").replace("connect-src 'self'", "connect-src 'self'{rybbit_origin}"));
+  });
+
+  it("answers /analytics.json itself, and has the browser ask again at each load", () => {
+    expect(caddy).toMatch(/handle \/analytics\.json \{\s+header Content-Type application\/json\s+respond "\{analytics_json\}"\s+\}/);
+    expect(paths(/@server path ([^\n]+)/)).not.toContain("/analytics.json");
+    expect(paths(/@page path ([^\n]+)/)).toContain("/analytics.json");
+    expect(paths(/@other not path ([^\n]+)/)).toContain("/analytics.json");
+  });
+
+  it("takes the variables that the web app can use, and no others", () => {
+    expect(caddy).toContain('map "{env.RYBBIT_SITE_ID} {env.RYBBIT_SCRIPT_URL}" {rybbit_origin} {analytics_json} {');
+    expect(caddy).toContain('" " "" "null"');
+    expect(caddy).toContain('default "" `"invalid"`');
+    const rule = /"~(\^[^"]+\$)" " \$\{2\}" `([^`]+)`/.exec(caddy);
+    expect(rule).not.toBeNull();
+    const [, pattern, answer] = rule!;
+    // What Caddy makes of the two variables, by its own rule.
+    const answerFor = (siteId: string, scriptUrl: string): unknown => {
+      const found = new RegExp(pattern).exec(`${siteId} ${scriptUrl}`);
+      return found === null ? "invalid" : JSON.parse(answer.replace(/\$\{(\d)\}/g, (_, group: string) => found[Number(group)]));
+    };
+    const usable = [
+      ["site-1", "https://rybbit.example.org/api/script.js"],
+      ["a_B-9", "https://rybbit.example.org/script.js"],
+      ["1", "https://rybbit.example.org:8443/a/b~c/script.js"],
+    ];
+    for (const [siteId, scriptUrl] of usable) {
+      expect(answerFor(siteId, scriptUrl), scriptUrl).toEqual({ siteId, scriptUrl });
+      expect(readSettings(answerFor(siteId, scriptUrl)), scriptUrl).toEqual({ siteId, scriptUrl });
+    }
+    const unusable = [
+      ["", "https://rybbit.example.org/api/script.js"],
+      ["site-1", ""],
+      ['"site-1"', "https://rybbit.example.org/api/script.js"],
+      ["site 1", "https://rybbit.example.org/api/script.js"],
+      [" site-1", "https://rybbit.example.org/api/script.js"],
+      ["site-1", "http://rybbit.example.org/api/script.js"],
+      ["site-1", "https://rybbit.example.org/api/"],
+      ["site-1", "https://rybbit.example.org/api/script.js?v=1"],
+      ["site-1", "https://rybbit.example.org/api/script.js "],
+      ["site-1", 'https://rybbit.example.org/api/script.js";default-src *'],
+      ["site-1", "https://rybbit.example.org;default-src/script.js"],
+    ];
+    for (const [siteId, scriptUrl] of unusable) {
+      expect(answerFor(siteId, scriptUrl), `${siteId} ${scriptUrl}`).toBe("invalid");
+    }
+  });
+
+  it("is given both variables by the compose files, empty when .env leaves them out", () => {
+    for (const file of ["compose.yaml", "deploy/docker-compose.yml"]) {
+      expect(read(file), file).toContain("RYBBIT_SITE_ID: ${RYBBIT_SITE_ID:-}");
+      expect(read(file), file).toContain("RYBBIT_SCRIPT_URL: ${RYBBIT_SCRIPT_URL:-}");
+    }
+    const example = read("deploy/.env.example");
+    expect(example).toMatch(/^#RYBBIT_SITE_ID=$/m);
+    expect(example).toMatch(/^#RYBBIT_SCRIPT_URL=$/m);
   });
 });
 

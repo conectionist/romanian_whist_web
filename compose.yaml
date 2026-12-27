@@ -27,4 +27,7 @@ services:
     environment:
       SITE_ADDRESS: ":80"
       WHIST_SERVER_ADDRESS: server:8080
+      # Optional: analytics in your own Rybbit, both or neither. See deploy/.env.example.
+      RYBBIT_SITE_ID: ${RYBBIT_SITE_ID:-}
+      RYBBIT_SCRIPT_URL: ${RYBBIT_SCRIPT_URL:-}
     ports: ["127.0.0.1:8000:80"]

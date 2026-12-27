@@ -65,9 +65,12 @@ test("an image that counts at rybbit.example.org lets the script in, and what it
   }
   const track = new URL("track", analytics.scriptUrl).href;
   await page.route(analytics.scriptUrl, (route) =>
-    route.fulfill({ contentType: "text/javascript", body: 'fetch(new URL("track", document.currentScript.src), { method: "POST", body: "{}" }).then(() => (window.sent = true));' }),
+    route.fulfill({
+      contentType: "text/javascript",
+      body: 'fetch(new URL("track", document.currentScript.src), { method: "POST", body: "{}" }).then((r) => r.text()).then(() => (window.sent = true));',
+    }),
   );
-  await page.route(track, (route) => route.fulfill({ status: 204, headers: { "access-control-allow-origin": "*" } }));
+  await page.route(track, (route) => route.fulfill({ contentType: "application/json", body: "{}", headers: { "access-control-allow-origin": "*" } }));
   const watched = await watch(page);
 
   await page.goto("/");

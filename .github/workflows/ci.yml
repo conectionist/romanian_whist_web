@@ -225,6 +225,26 @@ jobs:
           WHIST_SERVER_ADDRESS=server:8080 $alone up -d --pull never --wait --wait-timeout 120
           node tools/smoke.mjs --url http://127.0.0.1 --profile web --server-commit "$SERVER_COMMIT" --web-commit "$WEB_COMMIT"
           WHIST_SERVER_ADDRESS=server:8080 $alone down -v
+
+          # The web app counting visits, and then with a setting that is wrong, which must not keep it from serving.
+          # The name is nobody's, so CI reaches no Rybbit: the browser check answers for it.
+          export WHIST_SERVER_ADDRESS=server:8080 RYBBIT_SITE_ID=ci-site RYBBIT_SCRIPT_URL=https://rybbit.example.org/api/script.js
+          answers() { timeout 60 sh -c 'until curl -fsS -o /dev/null http://127.0.0.1/analytics.json; do sleep 1; done'; }
+          $alone up -d --pull never --wait --wait-timeout 120
+          answers
+          test "$(curl -fsS http://127.0.0.1/analytics.json)" = "{\"siteId\":\"$RYBBIT_SITE_ID\",\"scriptUrl\":\"$RYBBIT_SCRIPT_URL\"}"
+          curl -fsSI http://127.0.0.1/ | grep -q "script-src 'self' https://rybbit.example.org;.*connect-src 'self' https://rybbit.example.org;"
+          node tools/smoke.mjs --url http://127.0.0.1 --profile web --server-commit "$SERVER_COMMIT" --web-commit "$WEB_COMMIT"
+          WHIST_URL=http://127.0.0.1 npx playwright test --config playwright.docker.config.ts
+          export RYBBIT_SCRIPT_URL=http://rybbit.example.org/api/script.js
+          $alone up -d --pull never --wait --wait-timeout 120
+          answers
+          test "$(curl -fsS http://127.0.0.1/analytics.json)" = '"invalid"'
+          if curl -fsSI http://127.0.0.1/ | grep -q rybbit; then exit 1; fi
+          node tools/smoke.mjs --url http://127.0.0.1 --profile web --server-commit "$SERVER_COMMIT" --web-commit "$WEB_COMMIT"
+          test "$(docker inspect -f '{{.State.Running}} {{.RestartCount}}' whist-page-web-1)" = "true 0"
+          $alone down -v
+          unset RYBBIT_SITE_ID RYBBIT_SCRIPT_URL
           $compose stop
           test "$(docker inspect -f '{{.State.ExitCode}}' whist-server-1)" = 0
           $compose down -v

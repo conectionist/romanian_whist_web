@@ -114,7 +114,7 @@ your browser's, which warns about this certificate either way.
 
 The image reads two environment variables: `SITE_ADDRESS` (the default, `:80`, serves plain HTTP) and
 `WHIST_SERVER_ADDRESS` (the default, `server:8080`, is the server service of the server's compose
-file).
+file). Two more are optional, for analytics, below.
 
 **Pairing.** The page and the server speak the same protocol only when their versions match. Each
 image carries the version as the label `io.github.conectionist.whist.protocol`, and this one also
@@ -125,6 +125,45 @@ docker image inspect --format '{{ index .Config.Labels "io.github.conectionist.w
 ```
 
 Pin both tags in production, and pick two whose labels are equal.
+
+### Analytics (optional)
+
+The web app can send its visits to a Rybbit of your own, which shows what your players use: systems,
+screen sizes, where they came from. It is off unless you set both of these in `.env`, then run
+`docker compose up -d`:
+
+```
+RYBBIT_SITE_ID=<the site's id in Rybbit>
+RYBBIT_SCRIPT_URL=https://rybbit.example.org/api/script.js
+```
+
+Analytics needs the web app from 2.2.0 on, and behind your own proxy the server from 1.2.0 on. If
+you already run the web app, setting them is not enough. Download `docker-compose.yml` again, which
+passes them to the container. A pinned `WHIST_WEB_TAG` (behind your own proxy, `WHIST_SERVER_TAG`
+too) has to be raised to such a version first. Then run
+`docker compose pull && docker compose up -d`. The same holds for the server's stack.
+
+- **Who answers.** The browser reads the two from `/analytics.json`, and the content-security-policy
+  then allows Rybbit's origin, for the script and for what it sends. Where this image's Caddy is in
+  front, with the compose file here or the server's stack, the Caddy answers, and the variables go to
+  its container. Behind your own proxy, and without Docker, the server answers: see "Analytics" in
+  [the server's README](https://github.com/conectionist/romanian_whist_server/blob/master/README.md#analytics-optional).
+  A server that knows nothing of analytics serves the build's own file, which says off.
+- **What is counted.** Page views, and the links followed to other sites. A table's address is counted
+  as `/t/*`, since its code is an invitation, and no session is recorded. In Rybbit's dashboard, leave
+  the site's other options off: session replay, feature flags, error, button, copy and form tracking,
+  web vitals, "Track IP Address" and URL fragment tracking. About speaks of none of them, and feature
+  flags would also keep an id in the browser and send a table's full address. Turn "User ID Salting"
+  on: without it Rybbit gives a visitor the same ID on every visit, made from the IP address and
+  browser, which About doesn't say. The cost is that people who come back on another day count as new.
+- **A wrong value,** such as one without the other, an id with anything but letters, digits, `_` and
+  `-`, or an address that is not an `https://…/script.js` with no query, leaves analytics off:
+  `/analytics.json` is `"invalid"`, the policy is as it is without analytics, and the web app runs.
+  `curl https://whist.example.org/analytics.json` shows which of the three it is.
+- **A Rybbit that is down, slow, blocked or broken** costs the visitor nothing: nothing of it starts
+  before the web app has loaded, and nothing waits for it. Most failures leave a warning in the
+  browser's console; a host that hangs gives none until the browser gives up. The next load tries
+  again. Once Rybbit's script runs, what it reports of its own is its own.
 
 ### Checking a deployment
 
@@ -145,7 +184,9 @@ node tools/smoke.mjs --url http://127.0.0.1:8000 --profile web --server-commit <
 
 The server sends the content-security-policy, `nosniff`, the referrer policy and the caching rules
 itself, so every profile checks them, on the page, the assets, the status pages, errors and `/ws`, with the
-handshake and without, and that an error is not given a rule that keeps it. The `web` and `server` profiles also
+handshake and without, and that an error is not given a rule that keeps it. It reads `/analytics.json` and
+expects the policy that goes with it, with Rybbit's origin while visits are counted. A wrong setting passes,
+with `off: a setting is wrong` beside that check, so read it after you set one. The `web` and `server` profiles also
 check that no answer sends a `Server` header, which the server and our Caddy leave out; a proxy of your own adds
 one, so `proxy` does not. Every profile also checks the page, a table's link, the file
 types, that `/health` says the server is up, that `/version` and `/health` are `no-store`, and the game
@@ -153,7 +194,8 @@ through `/ws`. `--server-commit` is the commit the server was built from, which 
 report; `--web-commit` is the commit the page was built from, which must be in the page's script. Leave
 either out to skip that check: an empty one is refused, since it would match any page. `--timeout` is the seconds to wait for the page, and again for the game
 (10 by default). `node tools/smoke.mjs --copies` checks, with no server, that this image's Caddyfile and
-the server's own header file send the same content-security-policy; the unit tests check that too.
+the server's own header file send the same content-security-policy, apart from the Caddyfile's place for
+Rybbit's origin; the unit tests check that too.
 
 ### The footer and About
 
@@ -174,7 +216,9 @@ links to the repository, and About says that its commit is unknown or that it ha
 About lists the licence (AGPL-3.0-or-later), both links, the versions and commits of the page and the
 server, the protocol, and everything the page keeps in the browser, by name: your player token, your name
 and portrait for online tables, the last New Game, the pace, the language, and two notes that last until
-the tab is closed. There are no accounts and no cookies, and the page asks no other site for anything.
+the tab is closed. There are no accounts and no cookies. While analytics is off, which is how it comes,
+About says that no other site is asked for anything; while it is on, it says instead that visits are counted
+with Rybbit, at which address, and what is counted.
 "Forget this browser" asks first, then removes exactly those names from the browser's storage and loads the
 page again; a game you are at can then no longer be returned to. "Report a problem" opens this repository's
 issues.
@@ -271,8 +315,9 @@ the banner, the refusal of a new game, the game cut at the deadline and the exit
 more start one on port 8092 that asks whether you are still there after two seconds, and check the
 question answered by its button and by a move, and left unanswered. Two more start one on port 8094, and kill
 it or have it restart in the middle of the tutorial. The
-server's limits per address are lifted in `tests/e2e/server.json`, since every test is one address. The tests need
-Playwright's Chromium once: `npx playwright install chromium`.
+server's limits per address are lifted in `tests/e2e/server.json`, since every test is one address. The tests of
+analytics answer `/analytics.json` and the Rybbit at `rybbit.example.org` themselves, and no test reaches a real
+one. The tests need Playwright's Chromium once: `npx playwright install chromium`.
 
 With the stack above running, one more test loads the page under the image's content-security-policy
 and starts a solo game, and fails on a violation, a script error, a failed request or an error answer:

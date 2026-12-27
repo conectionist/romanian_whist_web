@@ -358,8 +358,22 @@ sets the rules. The page's share:
   rules, on every answer; its proxy examples add none. The image's Caddy sends it too, since it
   serves the page. The copies are the image's Caddyfile and the server's `PageHeaders.h`, each the
   exact string of `PAGE_CSP` in `tools/smoke.mjs`, which a unit test and the smoke test compare.
-- Every asset is served by the server itself, so the page makes no third-party requests. That is
-  also a privacy point.
+  With analytics on, below, Rybbit's origin, and no other, is added to `script-src` and
+  `connect-src`; the Caddyfile holds a place for it, which is empty while analytics is off.
+- Every asset is served by the server itself, so with analytics off, which is how it comes, the web
+  app makes no third-party requests. That is also a privacy point.
+- **Analytics, in a Rybbit of the owner's, optional.** It is off unless `RYBBIT_SITE_ID` and
+  `RYBBIT_SCRIPT_URL` are both set and usable. Whatever serves the web app answers
+  `GET /analytics.json`, with `no-cache`: `{"siteId","scriptUrl"}`, `null` or `"invalid"`. The image's
+  Caddy does it from its variables, the server from its own, and the build's `public/analytics.json`
+  says `null` for the dev server and for a server that serves it as a file. On the root,
+  `/index.html` and a table's link, the web app asks after load, without waiting for the language
+  question to be answered, so that someone who leaves there is counted, and then adds Rybbit's
+  script, with a table's address masked as `/t/*` and session replay off. Any other address may be a
+  mistyped link that still holds a table's code: nothing is asked for there, and one that the address
+  turns into later is reported as `/**`. Nothing waits for any of it and a failure ends in a console
+  warning: a Rybbit that is down, slow or broken must never affect the web app. It is meant to count
+  page views and the links followed to other sites, nothing else.
 - The token is kept in the browser's storage and sent only in `hello`, never in a URL or a log.
 - **The footer** of the main menu, on the desktop and the phone, reads "Source: server · page ·
   About". Server links to the server at the commit its welcome gives, which is the commit `GET
@@ -376,8 +390,9 @@ sets the rules. The page's share:
   keeps in the browser, by name: the token, the profile, the last New Game for each language, the
   pace, the language, and two notes that last for the tab. The names are one registry, which the
   list and "Forget this browser" both read, and a test holds the source to it. Forget asks first,
-  clears exactly those names and reloads. It says there are no accounts and no cookies, and the
-  page asks no other site for anything. "Report a problem" opens this repository's issues.
+  clears exactly those names and reloads. It says there are no accounts and no cookies, and that the
+  web app asks no other site for anything; where visits are counted, it says instead who counts them
+  and what is counted. "Report a problem" opens this repository's issues.
 - **A server that restarts** sends `restarting` with the time left, to every page and again right
   after the welcome of one that comes in during the drain. It is about the server, not the table,
   so the page takes it before the playback queue and shows it in the strip of notices, as a slim
@@ -502,7 +517,8 @@ checkout of the server beside this one.
     answers it never gives a caching rule: the server says `no-store` itself. It sends the
     content-security-policy, `nosniff` and the referrer policy on every answer, errors included,
     and the caching rules on successful ones only: `immutable` under `/assets/`, `no-cache` for
-    the page and a table's link, an hour for the rest.
+    the page, a table's link and `/analytics.json`, an hour for the rest. It answers
+    `/analytics.json` itself, from the two analytics variables (§12).
   - **Compose files.** `deploy/docker-compose.yml` runs the image alone, pointed at any server, with
     a read-only root and only the right to bind ports 80 and 443.
     The full stack and the setup behind the user's own proxy are the server's repository's
@@ -513,7 +529,9 @@ checkout of the server beside this one.
     page, a table's link, the file types, the policy and caching headers, that an error is not
     kept by a cache, that `/ws` carries the headers too, with the handshake and without, that `/health` says the server is up and `/version` and `/health` are
     `no-store`, that the page's script holds the commit it was built from (`--web-commit`), and a
-    solo game through `/ws`, using the server's smoke test. The server sends the headers itself, so
+    solo game through `/ws`, using the server's smoke test. It reads `/analytics.json` and holds
+    the policy to what it says; a server that serves it as a file, saying `null`, may give it the
+    hour of any other file. The server sends the headers itself, so
     every profile is held to them. A browser check, `playwright.docker.config.ts`, loads the page
     under the image's policy, and fails if the page arrives without it.
   - **CI.** The `docker` job checks that this repository's compose files and the override its
@@ -1562,7 +1580,8 @@ is the page's share of it, from §12 and "Left for the server's phase 9" in §14
     - the owner's Romanian wording, `fcc2bc7`, and the submodule at the cap of 40, `377e771`.
   - **Who built it:** the server phase's implementing agent, at extra-high effort.
 - **The owner's choices,** besides the server plan's:
-  - **About:** privacy (what the browser keeps, no accounts, cookies or third parties), the
+  - **About:** privacy (what the browser keeps, no accounts, cookies or third parties, unless
+    visits are counted: §12), the
     licence, both repositories at their commits, the versions and the protocol, "Report a problem"
     on this repository's issues, and "Forget this browser".
   - **The footer:** a small line on the main menu, "Source: server · page · About".

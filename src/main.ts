@@ -1,3 +1,4 @@
+import { startAnalytics } from "./analytics/analytics";
 import { soloRequestFrom, createSolo } from "./dev/solo";
 import { DecodeError } from "./net/decode";
 import { Connection, type Status } from "./net/connection";
@@ -72,6 +73,9 @@ import "./tutorial/styles/coach.css";
 // through the controller. A page is told what the connection is doing, and whether it is at a table,
 // in the body's data-status, which the browser tests read.
 const body = document.body;
+
+// Before the language is asked for, so that someone who leaves at that question is counted too. Nothing waits for it.
+const counted = startAnalytics();
 
 // The language is fixed before anything below makes a string: what the address asks for, else what
 // the browser kept from the last visit, else what the person says, the first time.
@@ -245,6 +249,9 @@ const sheets = new Sheets(
 
 // What the server said of itself in its welcome, which About and the link to its source read.
 let serverInfo: { version: string; commit: string } | null = null;
+
+// The host that counts visits, for About to name.
+let countedAt: string | null = null;
 
 // The page forgets what it keeps in this browser and loads anew. The connection is closed first, so that no welcome
 // writes the token again before the page has gone.
@@ -539,6 +546,7 @@ function render(): void {
     asking: flow.asking(),
     withoutBar: barlessNow,
     leaving: flow.leaveAsked(),
+    countedAt,
     ...(tutorial.on ? { lesson: HUMAN_SEAT } : {}),
   });
   // The lesson's bubble, and its Leave tutorial, stand beside an open sheet, so the sheet is no modal dialog then.
@@ -777,3 +785,10 @@ watchFullscreen(() => scene.refreshControl());
 void scene.relayout(null, { kind: "sync", event: null, fresh: true }, false);
 void loadFonts().then(() => scene.refit());
 connection.start();
+// An About that is up when the answer arrives is filled again.
+void counted.then((host) => {
+  countedAt = host;
+  if (shownSheet === "about") {
+    render();
+  }
+});

@@ -1,6 +1,6 @@
 (page_headers) {
 	header {
-		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+		Content-Security-Policy "default-src 'self'; script-src 'self'{rybbit_origin}; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'{rybbit_origin}; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 		X-Content-Type-Options nosniff
 		Referrer-Policy no-referrer
 		-Server
@@ -10,12 +10,28 @@
 # The page, and the game server's WebSocket behind it, on one origin.
 #   SITE_ADDRESS          a domain name gets HTTPS by itself; :80 serves plain HTTP
 #   WHIST_SERVER_ADDRESS  the game server: host:port on the same network, or https://host
+#   RYBBIT_SITE_ID        with RYBBIT_SCRIPT_URL, visits are counted by that Rybbit; both empty is off
+#   RYBBIT_SCRIPT_URL     https://.../script.js
 {$SITE_ADDRESS::80} {
+	# The regex is what keeps a value from breaking out of the policy or the JSON. It allows no space, so
+	# the one that parts the two variables is the only one a match can have. Read while Caddy runs.
+	map "{env.RYBBIT_SITE_ID} {env.RYBBIT_SCRIPT_URL}" {rybbit_origin} {analytics_json} {
+		" " "" "null"
+		"~^([A-Za-z0-9_-]+) (https://[A-Za-z0-9.-]+(?::[0-9]+)?)((?:/[A-Za-z0-9._~/-]*)?/script\.js)$" " ${2}" `{"siteId":"${1}","scriptUrl":"${2}${3}"}`
+		default "" `"invalid"`
+	}
+
 	@server path /ws /version /health
 	handle @server {
 		reverse_proxy {$WHIST_SERVER_ADDRESS:server:8080} {
 			header_up Host {upstream_hostport}
 		}
+	}
+
+	# What the web app asks, to learn whether visits are counted and by which Rybbit. Answered here, never passed on.
+	handle /analytics.json {
+		header Content-Type application/json
+		respond "{analytics_json}"
 	}
 
 	handle {
@@ -43,12 +59,13 @@
 		Cache-Control "public, max-age=31536000, immutable"
 		match status 2xx 304
 	}
-	@page path / /index.html /t/*
+	# The web app, and the answer about analytics, which follows the container's settings.
+	@page path / /index.html /t/* /analytics.json
 	header @page {
 		Cache-Control no-cache
 		match status 2xx 304
 	}
-	@other not path /assets/* / /index.html /t/* /ws /version /health
+	@other not path /assets/* / /index.html /t/* /analytics.json /ws /version /health
 	header @other {
 		Cache-Control "public, max-age=3600"
 		match status 2xx 304

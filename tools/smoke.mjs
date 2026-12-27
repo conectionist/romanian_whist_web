@@ -10,24 +10,54 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { smokeGame, waitForPage } from "../libs/romanian_whist_server/tools/smoke/smoke.mjs";
 
-// The page's content-security-policy. Every place that sends it carries this exact string.
+// The web app's content-security-policy while visits are not counted. Every place that sends it carries this exact string.
 export const PAGE_CSP =
   "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 
 // Every place that sends the policy: the image's Caddyfile and the server's own header file, which holds
-// it as a bare string literal.
+// it as a bare string literal. The Caddyfile's has a placeholder for Rybbit's origin, which is empty while it is off.
 const CSP_FILES = [
-  { file: "deploy/Caddyfile", pattern: /Content-Security-Policy[ \t]+"([^"]*)"/g },
+  { file: "deploy/Caddyfile", pattern: /Content-Security-Policy[ \t]+"([^"]*)"/g, placeholder: "{rybbit_origin}" },
   { file: "libs/romanian_whist_server/server/app/PageHeaders.h", pattern: /contentSecurityPolicy\s*=\s*"([^"]*)"/g },
 ];
+
+const SITE_ID = /^[A-Za-z0-9_-]+$/;
+const SCRIPT_URL = /^https:\/\/[A-Za-z0-9.-]+(?::[0-9]+)?(?:\/[A-Za-z0-9._~/-]*)?\/script\.js$/;
+
+// What /analytics.json may say: Rybbit's settings, null or "invalid" for off, and undefined for anything else. The web
+// app reads it in src/analytics/settings.ts, which this script cannot import, so a test holds the two to each other.
+export function analyticsOf(answer) {
+  if (answer === null || answer === "invalid") {
+    return answer;
+  }
+  if (typeof answer !== "object" || Array.isArray(answer)) {
+    return undefined;
+  }
+  const { siteId, scriptUrl, ...rest } = answer;
+  if (Object.keys(rest).length > 0 || typeof siteId !== "string" || typeof scriptUrl !== "string") {
+    return undefined;
+  }
+  return SITE_ID.test(siteId) && SCRIPT_URL.test(scriptUrl) ? { siteId, scriptUrl } : undefined;
+}
+
+// The policy that goes with what /analytics.json says: while visits are counted, Rybbit's origin may send its script and
+// take what the script sends.
+export function policyFor(analytics) {
+  if (typeof analytics !== "object" || analytics === null) {
+    return PAGE_CSP;
+  }
+  const origin = /^https:\/\/[^/]+/.exec(analytics.scriptUrl)[0];
+  return PAGE_CSP.replace("script-src 'self'", `script-src 'self' ${origin}`).replace("connect-src 'self'", `connect-src 'self' ${origin}`);
+}
 
 const here = fileURLToPath(new URL("..", import.meta.url));
 
 // The policy each file sends, or null where a file has none or says it more than once.
 export function cspCopies(root = here) {
-  return CSP_FILES.map(({ file, pattern }) => {
+  return CSP_FILES.map(({ file, pattern, placeholder }) => {
     const found = [...readFileSync(`${root}/${file}`, "utf8").matchAll(pattern)];
-    return { file, csp: found.length === 1 ? found[0][1] : null };
+    const csp = found.length === 1 ? found[0][1] : null;
+    return { file, csp: placeholder === undefined ? csp : (csp?.replaceAll(placeholder, "") ?? null) };
   });
 }
 
@@ -183,15 +213,29 @@ export async function checkPage(baseUrl, profileName, { serverCommit, webCommit,
     return `content-encoding: ${encoding ?? "none"}`;
   });
 
+  // What the deployment says about counting visits, which its policy and caching have to agree with. Where it says
+  // nothing usable, the rest is checked as with analytics off.
+  let analytics = null;
+  await check("/analytics.json says whether visits are counted", async () => {
+    const response = await expectOk("/analytics.json", ["application/json"]);
+    const read = analyticsOf(JSON.parse(response.body.toString("utf8")));
+    if (read === undefined) {
+      throw new Error(`/analytics.json says ${response.body.toString("utf8").trim()}`);
+    }
+    analytics = read;
+    return read === null ? "off" : read === "invalid" ? "off: a setting is wrong" : `on, ${read.scriptUrl}`;
+  });
+  const policy = policyFor(analytics);
+
   await check("the content-security-policy is the page's, on every kind of answer", async () => {
     const policyOf = (what, status, headers) => {
-      expectEqual(`the policy of ${what} (${status})`, headers.get("content-security-policy"), PAGE_CSP);
+      expectEqual(`the policy of ${what} (${status})`, headers.get("content-security-policy"), policy);
       expectEqual(`x-content-type-options of ${what}`, headers.get("x-content-type-options"), "nosniff");
       expectEqual(`referrer-policy of ${what}`, headers.get("referrer-policy"), "no-referrer");
     };
     // /version, /health and /ws are the server's answers, which a proxy passes on: /ws without the handshake is its
     // refusal, and with it the 101.
-    for (const path of ["/", `/t/${TABLE_CODE}`, script, "/avatars.json", "/assets/nope.js", "/nope.svg", "/version", "/health", "/ws"]) {
+    for (const path of ["/", `/t/${TABLE_CODE}`, script, "/avatars.json", "/analytics.json", "/assets/nope.js", "/nope.svg", "/version", "/health", "/ws"]) {
       const response = await get(baseUrl, path);
       policyOf(path, response.status, response.headers);
     }
@@ -202,7 +246,7 @@ export async function checkPage(baseUrl, profileName, { serverCommit, webCommit,
   if (profile.noServerHeader) {
     await check("no answer says what server it is", async () => {
       const said = [];
-      for (const path of ["/", `/t/${TABLE_CODE}`, script, "/nope.svg", "/version", "/health", "/ws"]) {
+      for (const path of ["/", `/t/${TABLE_CODE}`, script, "/analytics.json", "/nope.svg", "/version", "/health", "/ws"]) {
         const server = (await get(baseUrl, path)).headers.get("server");
         if (server !== null) {
           said.push(`${path}: ${server}`);
@@ -227,6 +271,11 @@ export async function checkPage(baseUrl, profileName, { serverCommit, webCommit,
     ];
     for (const [path, want] of rules) {
       expectEqual(`cache-control of ${path}`, (await get(baseUrl, path)).headers.get("cache-control"), want);
+    }
+    // A server from before analytics serves the web app's own file, which says off, as it serves any other.
+    const cache = (await get(baseUrl, "/analytics.json")).headers.get("cache-control");
+    if (!(profileName !== "web" && analytics === null && cache === "public, max-age=3600")) {
+      expectEqual("cache-control of /analytics.json", cache, "no-cache");
     }
   });
 

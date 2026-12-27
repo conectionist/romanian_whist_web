@@ -107,6 +107,8 @@ export interface RenderContext {
   leaving?: boolean;
   // What About says of the page and the server it is talking to.
   versions?: Versions;
+  // The host that counts visits, for About to name: none while they are not counted or that is not known yet.
+  countedAt?: string | null;
   // The seat of the tutorial's lesson that is told "You win", while the lesson is on.
   lesson?: number;
 }
@@ -237,7 +239,7 @@ export class Sheets {
         this.rules.update(linesFor(state.table === null ? rulesOf(this.memory.setup()) : configOf(state.table.settings)));
         break;
       case "about":
-        this.about.update(aboutFields(context.versions ?? versionsOf(null), storedItems(LANGUAGES)));
+        this.about.update(aboutFields(context.versions ?? versionsOf(null), storedItems(LANGUAGES), context.countedAt ?? null));
         break;
       case "leave":
         this.leave.update(!inLobby(state));

@@ -36,7 +36,8 @@ function build(version: string, commit: string | null, dirty = false): string {
   return short === null ? t("about", "%1, commit unknown", [version]) : t("about", "%1, commit %2", [version, short]);
 }
 
-export function fieldsFor(versions: Versions, items: readonly StoredItem[]): AboutFields {
+// countedAt is the host of the Rybbit that counts visits, or null while there is none to name.
+export function fieldsFor(versions: Versions, items: readonly StoredItem[], countedAt: string | null = null): AboutFields {
   const page = versions.page;
   const server = versions.server;
   const pageCommit = shortCommit(page.commit);
@@ -74,7 +75,10 @@ export function fieldsFor(versions: Versions, items: readonly StoredItem[]): Abo
     ],
     storedHeading: t("about", "What this page keeps in your browser"),
     stored: items.map((item) => ({ what: item.what, keys: item.keys.join(", ") })),
-    privacy: t("about", "There are no accounts and no cookies, and the page asks no other site for anything."),
+    privacy:
+      countedAt === null
+        ? t("about", "There are no accounts and no cookies, and the page asks no other site for anything.")
+        : t("about", "There are no accounts and no cookies. Visits are counted with Rybbit, at %1: the pages you open, the links to other sites you follow, the site you came from, your browser and its language, your system and screen size and, from your IP address, your approximate location and internet provider.", [countedAt]),
   };
 }
 

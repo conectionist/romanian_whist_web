@@ -239,8 +239,8 @@
   }
 }
 
-/* A phone held upright: a name and a bar need the room more than a portrait and the sheet's sides do, and a
-   long name leaves the bar its share. */
+/* A phone held upright: a name and a bar need the room more than a portrait and the sheet's sides do. The scale
+   keeps its least width however narrow the window is, and a long name gives way to it. */
 @media (max-width: 480px) {
   .sheet[data-sheet="race"][data-placement="dialog"] {
     padding-left: 16px;
@@ -248,7 +248,11 @@
   }
 
   .sheet[data-sheet="race"][data-placement="dialog"] .race-chart {
-    grid-template-columns: max-content fit-content(120px) max-content minmax(0, 1fr);
+    grid-template-columns: max-content fit-content(120px) max-content minmax(auto, 1fr);
+  }
+
+  .sheet[data-sheet="race"][data-placement="dialog"] .race-plot {
+    grid-template-columns: minmax(72px, 1fr) auto;
   }
 
   .sheet[data-sheet="race"][data-placement="dialog"] .race-face {

@@ -48,8 +48,9 @@ function tipFor(series: Series) {
   score.reserve([["000"], [sheetNumber(series.axis.lo)], [sheetNumber(series.axis.hi)]]);
   const delta = new Steady(el("span", { class: "race-delta" }));
   delta.reserve([[signedScore(10)], [signedScore(-10)]]);
-  const element = el("span", { class: "race-tip" }, el("span", { class: "race-face" }, picture), score.element, delta.element);
-  return { element, picture, score, delta };
+  const face = el("span", { class: "race-face" }, picture);
+  const element = el("span", { class: "race-tip" }, face, score.element, delta.element);
+  return { element, face, picture, score, delta };
 }
 
 // The part of a row the scale runs across, and beside it the room for what follows the end of the longest bar.
@@ -62,6 +63,7 @@ function plotFor(series: Series, ...scale: Node[]): HTMLElement {
 
 interface Row {
   element: HTMLElement;
+  picture: HTMLImageElement;
   place: Steady;
   score: Steady;
   delta: Steady;
@@ -71,7 +73,9 @@ interface Row {
 function rowFor(series: Series, seat: number): Row {
   const player = series.players[seat];
   const tip = tipFor(series);
-  setSrc(tip.picture, player.avatar === "" ? null : (portraitUrl(player.avatar) ?? null));
+  const portrait = player.avatar === "" ? null : (portraitUrl(player.avatar) ?? null);
+  setSrc(tip.picture, portrait);
+  tip.face.hidden = portrait === null;
   const place = new Steady(el("span", { class: "race-place" }));
   place.reserve([["00."]]);
   const name = new Steady(el("span", { class: "race-name" }));
@@ -85,7 +89,7 @@ function rowFor(series: Series, seat: number): Row {
     el("span", { class: "race-star", text: "★" }),
     plotFor(series, el("span", { class: "race-bar" }), tip.element),
   );
-  return { element, place, score: tip.score, delta: tip.delta, deltaElement: tip.delta.element };
+  return { element, picture: tip.picture, place, score: tip.score, delta: tip.delta, deltaElement: tip.delta.element };
 }
 
 export class RaceSheet implements Sheet {
@@ -107,6 +111,8 @@ export class RaceSheet implements Sheet {
   private last: number | null = null;
   private shownStep = -1;
   private shownFinished = false;
+  // Whether the slider was moved since a finger last landed on it.
+  private dragged = false;
 
   constructor(handlers: { close(): void }) {
     this.playWord.reserve([[t("scorerace", "Play")], [t("scorerace", "Pause")], [t("scorerace", "Replay")]]);
@@ -130,8 +136,28 @@ export class RaceSheet implements Sheet {
         this.seek(Number(this.slider.value) + by);
       }
     });
-    this.slider.addEventListener("input", () => this.seek(Number(this.slider.value)));
-    undoOnScroll(this.slider);
+    this.slider.addEventListener("input", () => {
+      this.dragged = true;
+      this.seek(Number(this.slider.value));
+    });
+    undoOnScroll(this.slider, () => this.remember());
+  }
+
+  // What takes the race back to where it was before a finger moved it. The race moves the slider too, and what it
+  // went on to by itself under the finger stands.
+  private remember(): () => void {
+    const { clock } = this;
+    const position = clock?.position ?? 0;
+    const playing = clock?.playing === true;
+    this.dragged = false;
+    return () => {
+      if (this.dragged && clock !== null && clock === this.clock) {
+        this.stop();
+        clock.restore(position, playing);
+        this.draw();
+        this.run();
+      }
+    };
   }
 
   // Fills the sheet with a game and starts the race. What it shows stays that game's until it is started again.
@@ -144,6 +170,8 @@ export class RaceSheet implements Sheet {
     const rounds = roundsOf(series);
     const steps = series.steps.map((_, step) => step);
 
+    // A picture that has not come yet is asked for again until it is let go of, also when it is no longer shown.
+    this.rows.forEach((row) => setSrc(row.picture, null));
     this.rows = series.players.map((_, seat) => rowFor(series, seat));
     this.chart.style.setProperty("--players", String(Math.max(1, series.players.length)));
     const guide: HTMLElement[] = [];

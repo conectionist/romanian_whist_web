@@ -92,8 +92,8 @@ function stepAfter(result: RoundResult, before: Step): Step {
   };
 }
 
-// The replay of the rounds played. A round carries seats and no names, which the seating has, and the portraits
-// are the table's.
+// The replay of the rounds played. A round carries seats and no names, which the seating has, and no portraits:
+// "" is a player with none.
 export function seriesFrom(history: readonly RoundResult[], seating: Seating, avatars: readonly string[]): Series {
   const players = seating.names.map((name, seat) => ({ name, avatar: avatars[seat] ?? "", you: seat === seating.you }));
   const zeros = players.map(() => 0);
@@ -373,6 +373,12 @@ export class RaceClock {
   seek(step: number): void {
     this.running = false;
     this.at = msForStep(Math.min(Math.max(step, 0), roundsIn(this.schedule)), this.schedule);
+  }
+
+  // Back to where it was, and running if it was.
+  restore(position: number, running: boolean): void {
+    this.at = position;
+    this.running = running;
   }
 
   advance(ms: number): void {

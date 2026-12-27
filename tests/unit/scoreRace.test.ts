@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { setLanguage } from "../../src/i18n/language";
 import { t } from "../../src/i18n/t";
-import type { RoundResult, RoundSeatResult } from "../../src/net/protocol";
+import type { RoundResult, RoundSeatResult, TableSeat } from "../../src/net/protocol";
 import { PACES } from "../../src/play/motion";
 import {
   RaceClock,
@@ -24,7 +24,8 @@ import {
   type Moment,
   type Series,
 } from "../../src/sheets/scoreRace";
-import type { Seating } from "../../src/sheets/seating";
+import { avatarsOf, type Seating } from "../../src/sheets/seating";
+import { storeFor } from "./support/sheetState";
 
 afterEach(() => setLanguage("en"));
 
@@ -94,6 +95,19 @@ describe("the series of a race", () => {
     const watched = seriesFrom(THREE_ROUNDS, seatingFor(["Ana", "Bogdan", "Cristina"], null), ["man-hat-mustache"]);
     expect(watched.players.map((player) => player.you)).toEqual([false, false, false]);
     expect(watched.players.map((player) => player.avatar)).toEqual(["man-hat-mustache", "", ""]);
+  });
+
+  it("finds a portrait by the player's name, and none for a player who is not known", () => {
+    const sits = (name: string, avatar: string): TableSeat => ({ kind: "human", presence: "here", you: false, name, gender: "male", avatar });
+    const state = storeFor("sheet-game-over").state;
+    const [ana, bogdan] = [state.snapshot!.seats[1].name, state.snapshot!.seats[2].name];
+    // Bogdan has moved to Ana's seat, and a stranger is in his.
+    const players: TableSeat[] = [{ kind: "open" }, sits(bogdan, "man-hat-mustache"), sits("Zoe", "woman-long-red-hair")];
+    expect(avatarsOf({ snapshot: state.snapshot, players })).toEqual(["", "", "man-hat-mustache", "", "", ""]);
+    // Two of one name each have their own.
+    const twins = { ...state.snapshot!, seats: [ana, ana].map((name, at) => ({ ...state.snapshot!.seats[at], name })) };
+    expect(avatarsOf({ snapshot: twins, players: [sits(ana, "one"), sits(ana, "two")] })).toEqual(["one", "two"]);
+    expect(avatarsOf({ snapshot: null, players })).toEqual([]);
   });
 
   it("is the players at nothing before any round, and stands there", () => {
@@ -393,6 +407,20 @@ describe("the race's clock", () => {
     expect([clock.position, clock.playing]).toEqual([100, true]);
     clock.advance(-50);
     expect(clock.position).toBe(100);
+  });
+
+  it("goes back to where it was, and runs on if it was running", () => {
+    const clock = clockFor();
+    clock.play();
+    run(clock, 1000);
+    const { position, playing } = clock;
+    clock.seek(3);
+    clock.restore(position, playing);
+    expect([clock.position, clock.playing, clock.ended]).toEqual([1000, true, false]);
+    clock.seek(2);
+    clock.restore(700, false);
+    run(clock, 1000);
+    expect([clock.position, clock.playing]).toEqual([700, false]);
   });
 
   it("does nothing with no round", () => {

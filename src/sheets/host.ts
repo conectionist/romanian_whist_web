@@ -26,7 +26,7 @@ import { RaceSheet } from "./raceSheet";
 import { RoundSheet, fieldsFor as roundFields } from "./roundSheet";
 import { RulesSheet, configOf, linesFor } from "./rulesSheet";
 import { seriesFrom } from "./scoreRace";
-import { seatingOf } from "./seating";
+import { avatarsOf, seatingOf } from "./seating";
 
 // What the sheets do, which the page binds to the flow and the look tool leaves empty.
 export interface SheetActions extends LobbyActions {
@@ -292,11 +292,9 @@ export class Sheets {
 
   private opened(name: SheetName, state: StoreState, context: RenderContext): void {
     switch (name) {
-      case "race": {
-        const avatars = (state.table?.seats ?? []).map((seat) => (seat.kind === "open" ? "" : seat.avatar));
-        this.race.start(seriesFrom(state.history, seatingOf(state), avatars), this.memory.motion());
+      case "race":
+        this.race.start(seriesFrom(state.history, seatingOf(state), avatarsOf(state)), this.memory.motion());
         break;
-      }
       case "settings": {
         const solo = state.table === null ? this.memory.setup() : state.table.settings;
         const values: SettingsValues = { botSpeed: solo.botSpeed, waitAfterRound: solo.waitAfterRound, pace: this.memory.pace() };

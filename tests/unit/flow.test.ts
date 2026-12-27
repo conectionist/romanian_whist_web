@@ -310,6 +310,20 @@ describe("the score race", () => {
     expect(flow.shown()).toBe("game-over");
   });
 
+  it("closes when a sync finds the next game, played to its end while the connection was lost", () => {
+    const { flow, store, receive } = setup("sheet-game-over", online("finished"));
+    flow.openMenu("race");
+    receive(
+      reconnected((state) => {
+        online("finished")(state);
+        state.game = store.state.game! + 1;
+      }),
+    );
+    expect(flow.shown()).toBe("game-over");
+    flow.openMenu("race");
+    expect(flow.shown()).toBe("race");
+  });
+
   it("closes when a sync finds a game being played", () => {
     const { flow, receive } = setup("sheet-game-over", online("finished"));
     flow.openMenu("race");

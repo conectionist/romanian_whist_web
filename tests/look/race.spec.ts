@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type ElementHandle, type Page } from "@playwright/test";
 
 // The score race as it runs: what drives it, what leaves it alone, and the room it keeps.
 
@@ -33,6 +33,8 @@ async function opened(page: Page, pace = "normal"): Promise<void> {
   await page.goto(`/look.html?shot=sheet-race-start&pace=${pace}`);
   await page.clock.runFor(2000);
   await page.waitForSelector("body[data-ready]");
+  // An installed clock goes on by itself between the times a test moves it, until it is paused.
+  await page.clock.pauseAt(new Date("2026-10-17T11:00:00Z"));
   await openMenu(page, null);
   await openMenu(page, "race");
 }
@@ -105,6 +107,62 @@ test.describe("the race, running", () => {
     await expect(slider(page)).toHaveValue("1");
   });
 
+  // A finger on the slider which the browser then takes for a scroll. `to` is the round it moves the slider to first.
+  const scrolledAway = (page: Page, to: number | null, between: () => Promise<void> = async () => undefined) =>
+    test.step("a finger lands on the slider and scrolls", async () => {
+      await slider(page).dispatchEvent("pointerdown", { isPrimary: true });
+      if (to !== null) {
+        await seek(page, to);
+      }
+      await between();
+      await slider(page).dispatchEvent("pointercancel", { isPrimary: true });
+    });
+
+  test("runs on from where it was after a scroll that began on the slider", async ({ page }) => {
+    await opened(page);
+    await page.clock.runFor(2000);
+    await expect(meta(page)).toHaveText("Round 3 of 32 · 1 card");
+    await scrolledAway(page, 9, async () => {
+      await expect(slider(page)).toHaveValue("9");
+      await expect(word(page)).toHaveText("Play");
+    });
+    await expect(slider(page)).toHaveValue("3");
+    await expect(word(page)).toHaveText("Pause");
+    await page.clock.runFor(700);
+    await expect(meta(page)).toHaveText("Round 4 of 32 · 1 card");
+  });
+
+  test("is not taken back by a scroll that began on the slider and did not move it", async ({ page }) => {
+    await opened(page);
+    await page.clock.runFor(700);
+    await expect(slider(page)).toHaveValue("1");
+    await scrolledAway(page, null, () => page.clock.runFor(1400));
+    await expect(slider(page)).toHaveValue("3");
+    await expect(word(page)).toHaveText("Pause");
+  });
+
+  test("stands where it stood after a scroll that began on the slider while it was paused", async ({ page }) => {
+    await opened(page);
+    await seek(page, 5);
+    await scrolledAway(page, 9);
+    await expect(slider(page)).toHaveValue("5");
+    await expect(word(page)).toHaveText("Play");
+    await page.clock.runFor(3000);
+    await expect(slider(page)).toHaveValue("5");
+  });
+
+  test("lets go of the pictures of the rows it replaces", async ({ page }) => {
+    await opened(page);
+    const pictures = await page.locator(`${SHEET} .race-scale .race-face img`).elementHandles() as ElementHandle<HTMLImageElement>[];
+    expect(pictures.length).toBeGreaterThan(0);
+    await openMenu(page, null);
+    await openMenu(page, "race");
+    for (const picture of pictures) {
+      expect(await picture.evaluate((node) => [node.isConnected, node.hasAttribute("src")])).toEqual([false, false]);
+    }
+    await expect(page.locator(`${SHEET} .race-scale .race-face img[src]`)).toHaveCount(pictures.length);
+  });
+
   test("slides its rows between places", async ({ page }) => {
     await opened(page);
     const places = new Set<string>();
@@ -128,6 +186,51 @@ test.describe("the race, running", () => {
       seen.add((await meta(page).textContent())!);
     }
     expect(seen.size).toBeGreaterThan(10);
+  });
+});
+
+test.describe("the race after an online game", () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+
+  // The table once its game is over: Ana, of the second seat, has left, and Bogdan has moved to it.
+  const { state } = JSON.parse(readFileSync(join(OWN, "sheet-race-end.json"), "utf8"));
+  const [first, , bogdan, ...rest] = state.table.seats;
+  const after = { ...state.table, mode: "online", state: "finished", seats: [first, bogdan, { kind: "open" }, ...rest] };
+  const portraits = (page: Page) =>
+    page.locator(`${SHEET} .race-row`).evaluateAll((all) =>
+      all.map((row) => {
+        const face = row.querySelector<HTMLElement>(".race-scale .race-face")!;
+        return face.checkVisibility() ? face.querySelector("img")!.getAttribute("src") : null;
+      }),
+    );
+  const reopened = async (page: Page, ...messages: object[]) => {
+    await page.evaluate(async (texts) => {
+      const look = (window as unknown as { look: Look }).look;
+      look.openMenu(null);
+      for (const text of texts) {
+        await look.apply(text, false);
+      }
+      look.openMenu("race");
+    }, messages.map((each, seq) => JSON.stringify({ seq, ...each })));
+    return portraits(page);
+  };
+
+  test("has the portraits of those who played, also when they have left or moved", async ({ page }) => {
+    await page.goto("/look.html?shot=sheet-race-end");
+    await page.waitForSelector("body[data-ready]");
+    const played = await portraits(page);
+    expect(played).toHaveLength(6);
+    expect(played).not.toContain(null);
+    expect(await reopened(page, { type: "tableState", ...after })).toEqual(played);
+    expect(await reopened(page, { type: "sync", ...state, table: after })).toEqual(played);
+  });
+
+  test("leaves out the portrait of one who had left before the web app was opened, and gives nobody another's", async ({ page }) => {
+    await page.goto("/look.html?shot=sheet-race-end");
+    await page.waitForSelector("body[data-ready]");
+    const played = await portraits(page);
+    const none = { type: "sync", ...state, table: null, game: null, snapshot: null, history: [], lastTrick: null, prompt: null, held: null };
+    expect(await reopened(page, none, { type: "sync", ...state, table: after })).toEqual(played.map((each, seat) => (seat === 1 ? null : each)));
   });
 });
 
@@ -217,15 +320,27 @@ test.describe("the race on a phone", () => {
   }
 });
 
-test.describe("the race on a phone held upright", () => {
-  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+for (const [width, height] of [
+  [390, 844],
+  [360, 640],
+  [320, 568],
+] as const) {
+  test.describe(`the race on a phone held upright, ${width} by ${height}`, () => {
+    test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
 
-  test("leaves out the portraits, and keeps the names and the bars", async ({ page }) => {
-    await page.goto("/look.html?shot=sheet-race-long");
-    await page.waitForSelector("body[data-ready]");
-    await expect(page.locator(`${SHEET} .race-face:visible`)).toHaveCount(0);
-    const bars = await page.locator(`${SHEET} .race-scale`).evaluateAll((all) => all.map((node) => node.getBoundingClientRect().width));
-    expect(Math.min(...bars)).toBeGreaterThan(60);
-    expect(await page.locator(SHEET).evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+    test("leaves out the portraits, and keeps the names and the bars", async ({ page }) => {
+      await page.goto("/look.html?shot=sheet-race-long");
+      await page.waitForSelector("body[data-ready]");
+      await expect(page.locator(`${SHEET} .race-face:visible`)).toHaveCount(0);
+      const widths = (part: string) => page.locator(`${SHEET} .race-row ${part}`).evaluateAll((all) => all.map((node) => node.getBoundingClientRect().width));
+      expect(Math.min(...(await widths(".race-scale")))).toBeGreaterThanOrEqual(72);
+      expect(Math.min(...(await widths(".race-name")))).toBeGreaterThan(50);
+      expect(await page.locator(SHEET).evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+      const inside = await page.locator(SHEET).evaluate((sheet) => {
+        const right = sheet.getBoundingClientRect().right;
+        return [...sheet.querySelectorAll(".race-row .race-delta")].every((node) => node.getBoundingClientRect().right <= right);
+      });
+      expect(inside).toBe(true);
+    });
   });
-});
+}

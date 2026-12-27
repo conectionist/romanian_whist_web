@@ -11,7 +11,7 @@ and terminal versions, is [ewhist.ro](https://ewhist.ro).
 server sends, in the desktop client's look. The main menu opens on New Game, with the desktop's
 fields, bounds and defaults, and on Play online, which makes a table or joins one by its code or its
 link (`/t/` and the code), waits in a lobby, and plays it. The round, history, last trick, game over,
-score race, rules, settings and pause sheets are the desktop's. The page is in Romanian and English: it asks which
+score race, rules, settings and pause sheets are the desktop's. The web app is in Romanian and English: it asks which
 the first time, with the desktop's language dialog, and keeps the answer in the browser; the flag at
 the top right of the main menu opens the dialog again. The foot of the main menu links to the source
 of the server and of the page, and opens About. [`docs/page-plan.md`](docs/page-plan.md) is the plan

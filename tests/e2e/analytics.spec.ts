@@ -173,6 +173,23 @@ test("a table's link is counted too, from the same settings", async ({ page, con
   expect(said.others).toEqual([]);
 });
 
+// A server that knows nothing of analytics lets a browser keep its answer for an hour.
+test("the settings are asked for afresh at each load", async ({ page, context, baseURL }) => {
+  await deployed(context, baseURL!);
+  await page.addInitScript(() => {
+    const real = window.fetch.bind(window);
+    window.fetch = (input, init) => {
+      if (input === "/analytics.json") {
+        (window as unknown as { cached?: string }).cached = init?.cache;
+      }
+      return real(input, init);
+    };
+  });
+  await menu(page);
+  await expect.poll(() => counted(page)).not.toBeNull();
+  expect(await page.evaluate(() => (window as unknown as { cached?: string }).cached)).toBe("no-cache");
+});
+
 // The test server serves the web app for both, and the web app takes neither for a table's link.
 for (const mistyped of ["/t%2FK7QM4P", "/%74/K7QM4P"]) {
   test(`a mistyped table link, ${mistyped}, is not counted`, async ({ page, context, baseURL }) => {

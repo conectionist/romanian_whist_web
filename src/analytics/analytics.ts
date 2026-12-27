@@ -60,7 +60,8 @@ async function askServer(): Promise<AnalyticsSettings | null> {
   const gaveUp = new AbortController();
   const timer = window.setTimeout(() => gaveUp.abort(), TIMEOUT_MS);
   try {
-    const response = await fetch(SETTINGS_PATH, { signal: gaveUp.signal });
+    // A server that knows nothing of analytics lets a browser keep its null for an hour.
+    const response = await fetch(SETTINGS_PATH, { cache: "no-cache", signal: gaveUp.signal });
     if (!response.ok) {
       throw new Error(`${SETTINGS_PATH} answered ${response.status}`);
     }

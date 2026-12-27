@@ -1,5 +1,6 @@
 // Counts visits with the Rybbit that the web app's own server names, when it names one. Nothing waits for this, and a
 // failure ends in a warning: a Rybbit that is down, slow or broken costs the web app nothing.
+import { isCounted, MASKS } from "./addresses";
 import { readSettings, type AnalyticsSettings } from "./settings";
 
 // Absolute, so that a table's link asks for the same file.
@@ -8,6 +9,10 @@ const TIMEOUT_MS = 5000;
 
 // Starts counting, if it is asked for. Resolves to the host that counts, or to null, and never rejects.
 export function startAnalytics(): Promise<string | null> {
+  // On an address that is not counted nothing is asked for, so there is nothing to warn of.
+  if (!isCounted(window.location.pathname)) {
+    return Promise.resolve(null);
+  }
   return opened()
     .then(loaded)
     .then(count)
@@ -41,7 +46,8 @@ function loaded(): Promise<void> {
 
 async function count(): Promise<string | null> {
   const settings = await askServer();
-  if (settings === null) {
+  // The address can move while the answer is on its way.
+  if (settings === null || !isCounted(window.location.pathname)) {
     return null;
   }
   const { host } = new URL(settings.scriptUrl);
@@ -74,8 +80,7 @@ function addScript({ siteId, scriptUrl }: AnalyticsSettings): void {
   script.async = true;
   script.src = scriptUrl;
   script.dataset.siteId = siteId;
-  // A table's code is an invitation, so every table is counted as one address.
-  script.dataset.maskPatterns = JSON.stringify(["/t/*"]);
+  script.dataset.maskPatterns = JSON.stringify(MASKS);
   // A recording of the session would hold the code and the table, which the mask does not reach.
   script.dataset.replaySampleRate = "0";
   script.onerror = () => console.warn(`Analytics is off: ${scriptUrl} did not load`);

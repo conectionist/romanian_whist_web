@@ -1,7 +1,9 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { isCounted, MASKS } from "../../src/analytics/addresses";
 import { readSettings } from "../../src/analytics/settings";
 import { PAGE_CSP, analyticsOf, policyFor } from "../../tools/smoke.mjs";
+import { reportedPath } from "../rybbit";
 
 const SITE = "site-1";
 const URL_OK = "https://rybbit.example.org/api/script.js";
@@ -70,6 +72,47 @@ describe("what /analytics.json may say", () => {
       expect(analyticsOf(answer), JSON.stringify(answer)).toBeUndefined();
     }
     expect(analyticsOf("invalid")).toBe("invalid");
+  });
+});
+
+// A server serves the web app for the first four of these, and none is a table's link to the web app.
+const MISTYPED = ["//t/K7QM4P", "/t//K7QM4P", "/t%2FK7QM4P", "/%74/K7QM4P", "/T/K7QM4P", "/t/k7qm4p", "/t/K7QM4PX", "/t/K7QM4P//"];
+
+describe("which addresses are counted", () => {
+  it("counts the root, /index.html and a table's link", () => {
+    for (const path of ["/", "/index.html", "/t/K7QM4P", "/t/K7QM4P/"]) {
+      expect(isCounted(path), path).toBe(true);
+    }
+  });
+
+  it("counts neither a mistyped table link nor any other address", () => {
+    for (const path of [...MISTYPED, "//", "/t/", "/index.htm", "/about", "/analytics.json"]) {
+      expect(isCounted(path), path).toBe(false);
+    }
+  });
+});
+
+describe("what Rybbit is told of an address", () => {
+  const told = (pathname: string, hash = "") => reportedPath(pathname, hash, MASKS);
+
+  it("is the address itself at the root and /index.html", () => {
+    expect(told("/")).toBe("/");
+    expect(told("/index.html")).toBe("/index.html");
+  });
+
+  it("is one address for every table", () => {
+    expect(told("/t/K7QM4P")).toBe("/t/*");
+    expect(told("/t/ABC234")).toBe("/t/*");
+  });
+
+  it("holds no code for an address the web app does not know, which can be reached with the script in", () => {
+    for (const path of [...MISTYPED, "/t/K7QM4P/"]) {
+      expect(told(path), path).not.toMatch(/k7qm4p/i);
+    }
+    for (const hash of ["#//t/K7QM4P", "#!//t/K7QM4P", "#/t%2FK7QM4P", "#/K7QM4P"]) {
+      expect(told("/", hash), hash).toBe("/**");
+    }
+    expect(told("/", "#/t/K7QM4P")).toBe("/t/*");
   });
 });
 

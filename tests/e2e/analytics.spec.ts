@@ -1,5 +1,6 @@
 import { expect, test, type BrowserContext, type ConsoleMessage, type Page, type Route } from "@playwright/test";
 import { policyFor } from "../../tools/smoke.mjs";
+import { reportedPath } from "../rybbit";
 import { sheet } from "./online";
 import { answer } from "./support";
 
@@ -18,6 +19,16 @@ const COUNTS = `
     asking: document.querySelector(".lang-page") !== null,
   };
   fetch(new URL("track", script.src), { method: "POST", body: "{}" });
+`;
+
+// What the stand-in would send at each later change of the address, as Rybbit does.
+const FOLLOWS = `
+  ${reportedPath.toString()}
+  const masks = JSON.parse(document.currentScript.dataset.maskPatterns);
+  window.reports = [];
+  const report = () => window.reports.push(reportedPath(location.pathname, location.hash, masks));
+  addEventListener("popstate", report);
+  addEventListener("hashchange", report);
 `;
 
 // Chromium takes a document the test has answered for to be from outside this machine, and would refuse it the
@@ -97,6 +108,8 @@ async function watch(page: Page): Promise<Said> {
 }
 
 const counted = (page: Page) => page.evaluate(() => (window as unknown as { counted?: Record<string, unknown> }).counted ?? null);
+const reports = (page: Page) => page.evaluate(() => (window as unknown as { reports?: string[] }).reports ?? null);
+const MASKS = '["/","/index.html","/t/*","/**"]';
 
 // The web app starts, deals a solo game and takes a move.
 async function playsOn(page: Page): Promise<void> {
@@ -124,7 +137,7 @@ test("a visit is counted once, after load, with the site's id, the tables masked
   const sent = page.waitForRequest(TRACK_URL);
   await playsOn(page);
   await sent;
-  expect(await counted(page)).toEqual({ siteId: "site-1", maskPatterns: '["/t/*"]', replaySampleRate: "0", afterLoad: true, asking: false });
+  expect(await counted(page)).toEqual({ siteId: "site-1", maskPatterns: MASKS, replaySampleRate: "0", afterLoad: true, asking: false });
   await expect(page.locator("script[data-site-id]")).toHaveCount(1);
   expect(said.asked).toEqual(["/analytics.json", "/api/script.js", "/api/track"]);
   expect(said.ours).toEqual([]);
@@ -155,8 +168,58 @@ test("a table's link is counted too, from the same settings", async ({ page, con
   await deployed(context, baseURL!);
   const said = await watch(page);
   await page.goto("/t/K7QM4P");
-  await expect.poll(() => counted(page)).toMatchObject({ siteId: "site-1", maskPatterns: '["/t/*"]' });
+  await expect.poll(() => counted(page)).toMatchObject({ siteId: "site-1", maskPatterns: MASKS });
   expect(said.asked.slice(0, 2)).toEqual(["/analytics.json", "/api/script.js"]);
+  expect(said.others).toEqual([]);
+});
+
+// The test server serves the web app for both, and the web app takes neither for a table's link.
+for (const mistyped of ["/t%2FK7QM4P", "/%74/K7QM4P"]) {
+  test(`a mistyped table link, ${mistyped}, is not counted`, async ({ page, context, baseURL }) => {
+    await deployed(context, baseURL!);
+    const said = await watch(page);
+    await menu(page, mistyped);
+    await page.waitForLoadState("load");
+    await about(page);
+    // Long enough for the settings to be asked for and the script to be added, were they going to be.
+    await page.waitForTimeout(1000);
+    await expect(privacy(page)).toContainText(NOT_COUNTED);
+    await expect(page.locator("script[data-site-id]")).toHaveCount(0);
+    expect(said.asked).toEqual([]);
+    expect(said.ours).toEqual([]);
+    expect(said.others).toEqual([]);
+    await expect(page).toHaveURL(`${baseURL}${mistyped}`);
+  });
+}
+
+test("Back can reach a mistyped link with the script in, and what would be sent holds no code", async ({ page, context, baseURL }) => {
+  await deployed(context, baseURL!, script(COUNTS + FOLLOWS));
+  const said = await watch(page);
+  // A table made from a mistyped link, and then a reload, which is at the table's link and is counted.
+  await menu(page, "/t%2FK7QM4P");
+  await page.locator('[data-menu-page="online"]').click();
+  await sheet(page, "online").locator('input[name="profileName"]').fill("Alice");
+  await sheet(page, "online").getByRole("button", { name: "Create a table" }).click();
+  await sheet(page, "create-table").getByRole("button", { name: "Create", exact: true }).click();
+  await expect(sheet(page, "lobby")).toBeVisible();
+  await expect(page).toHaveURL(/\/t\/[A-Z0-9]{6}$/);
+  expect(said.asked).toEqual([]);
+  await page.reload();
+  await expect.poll(() => reports(page)).not.toBeNull();
+
+  // Back asks before leaving the table, and leaving goes back again, to where the person came from.
+  await expect(sheet(page, "lobby")).toBeVisible();
+  await page.goBack();
+  await sheet(page, "leave").getByRole("button", { name: "Leave table" }).click();
+  await expect(page).toHaveURL(`${baseURL}/t%2FK7QM4P`);
+  // The same document, with the script still in it.
+  await expect(page.locator("script[data-site-id]")).toHaveCount(1);
+  await expect.poll(async () => (await reports(page))?.at(-1)).toBe("/**");
+
+  // A fragment typed into the address counts as its path.
+  await page.evaluate(() => (window.location.hash = "#//t/K7QM4P"));
+  await expect.poll(async () => (await reports(page))?.at(-1)).toBe("/**");
+  expect((await reports(page))!.join(" ")).not.toMatch(/[A-Z0-9]{6}/);
   expect(said.others).toEqual([]);
 });
 

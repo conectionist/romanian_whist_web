@@ -366,12 +366,14 @@ sets the rules. The page's share:
   `RYBBIT_SCRIPT_URL` are both set and usable. Whatever serves the web app answers
   `GET /analytics.json`, with `no-cache`: `{"siteId","scriptUrl"}`, `null` or `"invalid"`. The image's
   Caddy does it from its variables, the server from its own, and the build's `public/analytics.json`
-  says `null` for the dev server and for a server that serves it as a file. The web app asks after
-  load, without waiting for the language question to be answered, so that someone who leaves there is
-  counted, and then adds Rybbit's script, with a table's address masked as `/t/*` and session replay
-  off. Nothing waits for any of it and a failure ends in a console warning: a Rybbit that is down,
-  slow or broken must never affect the web app. It is meant to count page views and the links
-  followed to other sites, nothing else.
+  says `null` for the dev server and for a server that serves it as a file. On the root,
+  `/index.html` and a table's link, the web app asks after load, without waiting for the language
+  question to be answered, so that someone who leaves there is counted, and then adds Rybbit's
+  script, with a table's address masked as `/t/*` and session replay off. Any other address may be a
+  mistyped link that still holds a table's code: nothing is asked for there, and one that the address
+  turns into later is reported as `/**`. Nothing waits for any of it and a failure ends in a console
+  warning: a Rybbit that is down, slow or broken must never affect the web app. It is meant to count
+  page views and the links followed to other sites, nothing else.
 - The token is kept in the browser's storage and sent only in `hello`, never in a URL or a log.
 - **The footer** of the main menu, on the desktop and the phone, reads "Source: server · page ·
   About". Server links to the server at the commit its welcome gives, which is the commit `GET
@@ -389,7 +391,7 @@ sets the rules. The page's share:
   pace, the language, and two notes that last for the tab. The names are one registry, which the
   list and "Forget this browser" both read, and a test holds the source to it. Forget asks first,
   clears exactly those names and reloads. It says there are no accounts and no cookies, and that the
-  web app asks no other site for anything; with analytics on, it says instead who counts the visits
+  web app asks no other site for anything; where visits are counted, it says instead who counts them
   and what is counted. "Report a problem" opens this repository's issues.
 - **A server that restarts** sends `restarting` with the time left, to every page and again right
   after the welcome of one that comes in during the drain. It is about the server, not the table,

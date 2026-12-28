@@ -27,8 +27,8 @@ describe("the desktop's translation as tools/import_ts.py writes it", () => {
     expect(desktop.language).toBe("ro");
   });
 
-  it("holds the 417 translated strings, 9 of them with plural forms", () => {
-    expect(entries).toHaveLength(417);
+  it("holds the 418 translated strings, 9 of them with plural forms", () => {
+    expect(entries).toHaveLength(418);
     expect(entries.filter((entry) => entry.forms !== undefined)).toHaveLength(9);
   });
 

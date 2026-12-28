@@ -86,24 +86,28 @@ export function levelTooltip(level: Level): string {
         "Bids the count with the best expected score, from exact odds on every card, and re-plans every trick which cards win and which go.",
       );
     case "reckoner-alpha":
-      return t("newgame", "Imagines no deals and plays by rule, but plays a random legal card %1% of the time.", [15]);
+      return t(
+        "newgame",
+        "Weighs %1 imagined deals before each card, ignores the other players' points, and often settles for a choice that is not the best, but never one it judges bad.",
+        [60],
+      );
     case "reckoner-beta":
       return t(
         "newgame",
-        "Weighs %1 imagined deals before each card and counts %2% of every point an opponent scores against its own, but plays a random legal card %3% of the time and nudges its bid by up to one %4% of the time.",
-        [60, 15, 5, 5],
+        "Weighs %1 imagined deals before each card, counts %2% of every point an opponent scores against its own, and settles for a good choice rather than the best when there is one.",
+        [60, 15],
       );
     case "reckoner-gamma":
       return t(
         "newgame",
-        "Weighs %1 imagined deals before each card, never plays at random, and counts %2% of every point an opponent scores against its own, %3% of the leader's.",
-        [200, 25, 50],
+        "Weighs %1 imagined deals before each card, counts %2% of every point an opponent scores against its own, %3% of the leader's, and plays the best choice at least %4% of the time, a good one otherwise.",
+        [100, 25, 50, 60],
       );
     case "reckoner-delta":
       return t(
         "newgame",
-        "Weighs %1 imagined deals before each card, never plays at random, and counts %2% of every point an opponent scores against its own, %3% of the leader's.",
-        [400, 40, 60],
+        "Weighs %1 imagined deals before each card, counts %2% of every point an opponent scores against its own, %3% of the leader's, and always plays the best choice.",
+        [200, 40, 60],
       );
   }
 }

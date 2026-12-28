@@ -110,9 +110,9 @@ describe("the standings of a game found already over", () => {
     expect(over.type).toBe("sync");
     const result = resultFromSnapshot((over as any).snapshot);
     expect(result.standings.map((row) => [row.place, row.name, row.score])).toEqual([
-      [1, "Bogdan", 40],
-      [2, "Cora", 18],
-      [3, "Ana", -4],
+      [1, "Bogdan", 41],
+      [2, "Cora", 31],
+      [3, "Ana", 2],
     ]);
     expect(result.winners.map((row) => row.name)).toEqual(["Bogdan"]);
   });

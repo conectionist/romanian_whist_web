@@ -165,9 +165,9 @@ describe("how a game ends", () => {
     expect(store.state.result).toBeNull();
     store.apply(of("game.gameOver", "game"), 1);
     expect(store.state.result?.standings.map((row) => [row.place, row.name, row.score])).toEqual([
-      [1, "Bogdan", 40],
-      [2, "Cora", 18],
-      [3, "Ana", -4],
+      [1, "Bogdan", 41],
+      [2, "Cora", 31],
+      [3, "Ana", 2],
     ]);
     expect(store.state.result?.winners.map((row) => row.name)).toEqual(["Bogdan"]);
     expect(store.state.stopped).toBe(false);

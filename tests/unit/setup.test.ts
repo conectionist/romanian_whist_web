@@ -9,7 +9,9 @@ import {
   firstError,
   isReservedName,
   nameError,
+  LEVEL_ORDER,
   levelName,
+  levelTooltip,
   lineupText,
   loadSetup,
   opponentRange,
@@ -96,6 +98,38 @@ describe("the levels", () => {
     setLanguage("ro");
     expect(levelName("reckoner-alpha")).toBe("Socotitor (Alfa)");
     expect(levelName("first-card")).toBe("Prima carte");
+  });
+
+  it("say what each Reckoner does, with the numbers of its preset", () => {
+    expect(levelTooltip("reckoner-alpha")).toBe(
+      "Weighs 60 imagined deals before each card, ignores the other players' points, and often settles for a choice that is not the best, but never one it judges bad.",
+    );
+    expect(levelTooltip("reckoner-beta")).toBe(
+      "Weighs 60 imagined deals before each card, counts 15% of every point an opponent scores against its own, and settles for a good choice rather than the best when there is one.",
+    );
+    expect(levelTooltip("reckoner-gamma")).toBe(
+      "Weighs 100 imagined deals before each card, counts 25% of every point an opponent scores against its own, 50% of the leader's, and plays the best choice at least 60% of the time, a good one otherwise.",
+    );
+    expect(levelTooltip("reckoner-delta")).toBe(
+      "Weighs 200 imagined deals before each card, counts 40% of every point an opponent scores against its own, 60% of the leader's, and always plays the best choice.",
+    );
+  });
+
+  it("say it in Romanian, with every number in its place", () => {
+    setLanguage("ro");
+    expect(levelTooltip("reckoner-gamma")).toBe(
+      "Cântărește 100 de împărțiri imaginate înaintea fiecărei cărți, socotește 25% din fiecare punct al unui adversar împotriva propriului scor și 50% din ale liderului. Face cea mai bună alegere în cel puțin 60% din cazuri, iar în rest una bună.",
+    );
+  });
+
+  // t() leaves a placeholder whose argument is missing as it is, so a number left out would show as %4.
+  it("leave no placeholder unfilled, in either language", () => {
+    for (const language of ["en", "ro"] as const) {
+      setLanguage(language);
+      for (const level of LEVEL_ORDER) {
+        expect(levelTooltip(level), `${level} in ${language}`).not.toMatch(/%[1-9n]/);
+      }
+    }
   });
 });
 

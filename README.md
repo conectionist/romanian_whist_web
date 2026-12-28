@@ -124,7 +124,9 @@ carries the server it was tested with, in `io.github.conectionist.whist.server-r
 docker image inspect --format '{{ index .Config.Labels "io.github.conectionist.whist.protocol" }}' IMAGE
 ```
 
-Pin both tags in production, and pick two whose labels are equal.
+Pin both tags in production, and pick two whose labels are equal. The label says nothing of the
+computer players, which New Game describes: from 2.3.0 on, the web app describes the Reckoners of the
+server from 1.3.0 on, which play differently from an older server's.
 
 ### Analytics (optional)
 
